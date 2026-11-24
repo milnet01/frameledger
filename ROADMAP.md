@@ -2236,6 +2236,8 @@ re-checked against the source before its fix.
     sample; selftest.py:76 comment says five; selftest.py:111.
   - kit.py:63-69: an error part-way leaves a partial kit that
     blocks a retry.
+  Engines, 2026-11-24 (all three): scenes.py:188 — treat a refused
+  scene's runs as read, as § 4.16 does for variants; fix the code.
   **Layman:** Small wrong answers in comparing, bisecting and printing results are put right.
   Kind: fix.
   Source: review-2026-11-24.
@@ -2252,6 +2254,9 @@ re-checked against the source before its fix.
   - make_kit.py:83, 194 (KeyError on a case with no close
     line), 217, 239.
   - FLED-0001 spec § 4.6: the rounding wording.
+  Engines, 2026-11-24 (all three): the writer refuses malformed UTF-8.
+  Vestige: refuse at open or header time with an error naming the field,
+  never mid-run.
   **Layman:** The add-on that engines use to record runs can no longer write a file the analyser rejects.
   Kind: fix.
   Source: review-2026-11-24.
@@ -2270,6 +2275,8 @@ re-checked against the source before its fix.
     unlike release.yml.
   - launcher/frameledger.cmd:30.
   - release_notes.py:25 accepts a lower-case SHA256 only.
+  Engines, 2026-11-24 (all three): publish only the tested wheel (hash
+  compared before upload), and gate a tag on a green ci.yml.
   **Layman:** Tighten how releases are built and published, and how the local checks handle temporary files.
   Kind: security.
   Source: review-2026-11-24.
@@ -2371,6 +2378,11 @@ re-checked against the source before its fix.
   - Spec § 4.8 "shown whole" against cut paths in runs tables;
     § 4.15 alternate's exit_code null with processes left.
     The engines decide which side is right for each.
+  Engines, 2026-11-24: § 4.11 — change the spec to match bisecting.py. §
+  4.8 — reword: a path is shown whole where it is the subject (detail
+  view, JSON) and may be cut in a table. § 4.15 — the spec is right
+  (null with processes left running); make the code match (code fix,
+  with a test).
   **Layman:** Correct the places where the README, guide and spec promise something the tool does not do.
   Kind: doc-fix.
   Source: review-2026-11-24.
@@ -2406,7 +2418,7 @@ re-checked against the source before its fix.
   Kind: optimize.
   Source: review-2026-11-24.
 
-- 💭 [FLED-0101] **The quoting helpers and the floor block may move to their own files.**
+- 📋 [FLED-0101] **The quoting helpers move to their own module.**
   Review: Debt (readability lanes 01, 05; co-change check only
   partly run).
   - ledger.py's `clip`, `quoted`, `listed`, `listed_names`, used
@@ -2415,6 +2427,9 @@ re-checked against the source before its fix.
     `_windows`, between `report` and its helpers.
   A split updates docs/design.md § The parts and
   tests/test_layout.py, and the new file is git added.
+  Engines, 2026-11-24: yes to moving the quoting helpers to their own
+  module. The floor block stays unless a git co-change check shows it
+  changes apart from report.
   **Layman:** Two groups of code might read better in files of their own; the engines decide.
   Kind: refactor.
   Source: review-2026-11-24.
@@ -2424,6 +2439,8 @@ re-checked against the source before its fix.
   pytest-xdist would be a new test-only dependency, and
   test_alternate.py:477 signals its own process. Measure before
   adopting; the engines decide.
+  Engines, 2026-11-24: measure pytest-xdist as an experiment only; adopt
+  only on the measurement, and with the engines.
   **Layman:** Running tests on several CPU cores at once could cut test time a lot; measure it first.
   Kind: optimize.
   Source: review-2026-11-24.
