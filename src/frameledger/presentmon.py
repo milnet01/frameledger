@@ -240,7 +240,9 @@ def _date_time(text: str | None) -> tuple[datetime, Fraction] | None:
 def _parse_date_time(text: str) -> tuple[datetime, str, bool] | None:
     """(the whole seconds in UTC, the fraction's first DIGITS_MAX digits,
     whether a zone was named), or None when the text is not a date and
-    time that exist. The cut keeps int() from refusing a long fraction."""
+    time that exist. The cut keeps int() from refusing a long fraction;
+    it serves both the header's start and _date_time's order check, where
+    it drops less than 1e-20 s."""
     match = DATE_TIME.fullmatch(text)
     if not match:
         return None

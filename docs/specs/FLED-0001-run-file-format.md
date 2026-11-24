@@ -537,7 +537,9 @@ or `py -I`. The release's launcher, `frameledger` on Linux and
 `frameledger.cmd` on Windows, runs the same as `frameledger <command> …`
 and exits with the analyser's code. Every command takes `--json`, printing the JSON result
 instead of text, and `--markdown`, printing the text as Markdown
-(§ 4.8). Given both, it is a bad argument.
+(§ 4.8). Given both, it is a bad argument. An error inside the
+analyser exits 3 on every command but `bisect` (§ 4.11), its traceback
+on standard error: exit 1 would read as a regression (FLED-0089).
 
 | Command | Does | Exit |
 |---|---|---|

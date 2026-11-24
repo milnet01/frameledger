@@ -178,7 +178,7 @@ def _json(text: str):
 def _deeper_than(value, most: int) -> bool:
     """Whether arrays and objects nest in `value` more than `most` deep,
     found without recursing."""
-    level = [value]  # after n passes, the values inside n arrays or objects
+    level = [value]  # after n passes, the values n containers deep
     for _depth in range(most):
         level = [inner for outer in level if isinstance(outer, (list, dict))
                  for inner in (outer.values() if isinstance(outer, dict) else outer)]

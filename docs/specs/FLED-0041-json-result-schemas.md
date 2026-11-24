@@ -429,7 +429,7 @@ and skips nothing. Nothing under `src/frameledger/` imports it.
   *Test:* `tests/test_schemas.py::test_json_holds_no_nan`, which runs
   `cli.main` with a result patched to hold each.
   *Breaks when:* `allow_nan=False` is dropped; the `ValueError` is
-  left to become a traceback, which is exit 1.
+  left uncaught, so a bare traceback replaces the message.
 
 - **INV-10** — The name given to `schema` is user input. It selects
   from § 4.1's list and never reaches the file system as a path.

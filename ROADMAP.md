@@ -2175,7 +2175,7 @@ kept local in docs/private/reviews/2026-11-24/. Each finding is
 
 re-checked against the source before its fix.
 
-- 📋 [FLED-0089] **Bad input ends in a clear message and exit 3, never a traceback.**
+- ✅ [FLED-0089] **Bad input ends in a clear message and exit 3, never a traceback.**
   Review: Codebase. Findings (review-code lanes 01-03,
   verify-delivery 1, readability lane 03):
   - cli.py `_Parser.error` + `_complain`: usage errors print a
@@ -2192,6 +2192,13 @@ re-checked against the source before its fix.
     times and three copies lack "error" (merge into one).
   - cli.py:971: `_compare_scenes` lacks the LedgerError catch
     its siblings have.
+  Shipped 2026-11-24 in a6540d8 and its review fold. Every finding
+  fixed; the latent KeyError and the missing scenes catch closed by one
+  VERDICT_EXITS table and a docstring. Reviewed by Vestige, UT Ants and
+  DOOM Ants: no bug found. On their call, an error inside the analyser
+  is now exit 3 on every command but bisect (spec § 4.7). Split out:
+  FLED-0103 (alternate's failed-run report), FLED-0104 (--help into a
+  closed pipe, found next door).
   **Layman:** When you type a wrong option or feed a broken file, frameledger says so plainly instead of crashing or printing a jumbled line.
   Kind: fix.
   Source: review-2026-11-24.
@@ -2456,6 +2463,11 @@ re-checked against the source before its fix.
   there, so this needs a spec amendment the engines review. Hazard: if
   the file cannot be removed, § 4.15's promise that DIR holds exactly
   the runs in `stopped.finished` breaks; the sentence must say so.
+  Engines, 2026-11-24 (FLED-0089 review): all three agree a command that
+  cannot start is a failed run, with the § 4.15 amendment. UT Ants'
+  conditions: the stopped report carries the OS cause (such as "B: No
+  such file or directory"), and an alternate where one side never
+  started gives no pass or fail verdict.
   **Layman:** When frameledger cannot start an engine run, or cannot clean up after a failed one, it says which run and keeps the usual failed-run report.
   Kind: fix.
   Source: review-2026-11-24 lane 03, queued by FLED-0089.

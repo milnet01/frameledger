@@ -483,6 +483,9 @@ The exit codes:
 | `survey` | no run is flagged | a run is flagged | a run could not be judged | a bad flag |
 | `import presentmon` | the run file was written | | | a refusal; nothing is written |
 
+A fault inside frameledger itself is exit 3 too, with its traceback on
+standard error, so it never reads as a regression.
+
 `bisect` uses `git bisect run`'s own codes instead: 0 good, 1 bad, 125
 skip, 128 stop.
 

@@ -44,6 +44,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- A fault inside frameledger exits 3, with its traceback on standard
+  error, on every command but bisect (FLED-0089). Before, it was Python's exit 1, which a CI gate reads as a
+  regression. `bisect` already turned one into 128. Decided by Vestige,
+  UT Ants and DOOM Ants.
 - The gate checks that a survey of a million rows takes under a
   minute, on every system CI runs. It took 6 s here (FLED-0046).
 - CI runs the whole gate on Windows as well as Linux and macOS, so the

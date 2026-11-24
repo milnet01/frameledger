@@ -74,7 +74,9 @@ class _UsageError(ledger.LedgerError):
 
 class _WriteFailed(Exception):
     """Writing to standard output raised `error`. Told apart from an
-    OSError raised while a command runs, which names its own cause."""
+    OSError raised while a command runs, which names its own cause. Not an
+    OSError, so a handler meant for one cannot take it; an `except
+    Exception` would, so each sits after the `except _WriteFailed`."""
 
     def __init__(self, error: OSError):
         super().__init__(error)
@@ -470,6 +472,9 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:  # a file or process a command used
         _complain(_os_error(error))
         return ERROR
+    except Exception:  # a bug in the analyser: exit 1 would read as a regression (Vestige, UT Ants, DOOM Ants)
+        traceback.print_exc()
+        return ERROR
     return result["exit_code"]
 
 
@@ -541,13 +546,15 @@ def _complain(error: ledger.LedgerError) -> None:
     (§ 4.8): it can quote a baseline file's line, not only the command
     line (Vestige, UT Ants)."""
     print(f"frameledger: {render.visible(ledger.clip(str(error), STDERR_MOST))}", file=sys.stderr)
-    if isinstance(error, _UsageError):
+    if isinstance(error, _UsageError):  # argparse's text, prog fixed as "frameledger": nothing to clean
         print(error.usage, file=sys.stderr)
 
 
 def _os_error(error: OSError) -> ledger.LedgerError:
-    """An OSError as a setup error: its cause, and the file it names."""
-    return ledger.LedgerError(error.strerror or str(error), None if error.filename is None else str(error.filename))
+    """An OSError as a setup error: its cause, and the files it names, of
+    which a rename has two."""
+    names = [os.fsdecode(name) for name in (error.filename, error.filename2) if name is not None]
+    return ledger.LedgerError(error.strerror or str(error), " -> ".join(names) or None)
 
 
 def _write(text: str) -> None:

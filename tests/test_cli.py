@@ -52,6 +52,29 @@ def test_an_os_error_is_not_a_failed_write(capsys, monkeypatch, command):
     assert capsys.readouterr().err == "frameledger: somewhere: Permission denied\n"
 
 
+def test_an_analyser_fault_is_exit_3(capsys, monkeypatch):
+    """A bug inside the analyser is exit 3 with its traceback, never 1,
+    which a CI gate reads as a regression (FLED-0089; the engines)."""
+    def broken(args):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(cli, "_dispatch", broken)
+    assert cli.main(["check", "x.csv"]) == 3
+    printed = capsys.readouterr()
+    assert printed.out == "" and "RuntimeError: a bug" in printed.err
+
+
+@pytest.mark.parametrize(("error", "said"), [
+    (PermissionError(13, "Permission denied", os.fsencode("café")), "café: Permission denied"),
+    (OSError(18, "Invalid cross-device link", "a", None, "b"), "a -> b: Invalid cross-device link"),
+    (OSError("no errno"), "no errno"),
+], ids=["a path as bytes", "a rename's two paths", "no path"])
+def test_an_os_error_names_its_files(error, said):
+    """A path given as bytes reads as text, and a rename names both files
+    (Vestige, DOOM Ants)."""
+    assert str(cli._os_error(error)) == said
+
+
 def test_text_opens_with_the_sentences(capsys):
     """The text form starts with the same sentences the JSON summary holds."""
     path = str(FIXTURES / "zero-wall.csv")

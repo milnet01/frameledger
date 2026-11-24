@@ -205,7 +205,8 @@ tool, not by any one part.
   other command raises `LedgerError` on it.
 - **Exit codes**, one ladder for every command: 0 pass, 1 regression or
   failed check, 2 inconclusive (worth re-running), 3 file or
-  configuration error, or a comparison refused under S5 (not worth
+  configuration error, an error inside the analyser, or a comparison
+  refused under S5 (not worth
   re-running). The bisect mode uses `git bisect run`'s own codes
   instead: 0 good, 1 bad, and 125 (skip this commit) where the ladder
   gives 2 or where the commit's own run file is missing or breaks the
