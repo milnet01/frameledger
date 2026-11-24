@@ -173,6 +173,10 @@ GOOD = "gpu,x,view,,median,2.000"
     (budget_text(GOOD, header='{"schema":' + "9" * 5000 + "}"), 1, "JSON object"),
     pytest.param(budget_text(GOOD, header='{"schema":' + "[" * 200_000), 1, "JSON object",
                  id="nested too deep"),  # FLED-0069, UT Ants
+    pytest.param(budget_text('"' + "x" * 140_000 + '",x,view,,median,2.000'), 3, "CSV",
+                 id="a field past csv's limit"),  # FLED-0089
+    pytest.param(budget_text("gpu,x\0,view,,median,2.000"), 3, "",
+                 id="a NUL"),  # Python 3.10's csv refuses it, a later one reads it (FLED-0089)
     (budget_text(GOOD, header='{"schema":1,"match":{"inputs":"abc"}}'), 1, "inputs"),
     (budget_text(GOOD, header='{"schema":1,"match":{"inputs":[1,2]}}'), 1, "inputs"),
     (budget_text(GOOD, header='{"schema":1,"match":{"tier":["a"]}}'), 1, "tier"),

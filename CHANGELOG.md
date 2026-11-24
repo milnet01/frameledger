@@ -20,6 +20,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- Bad input ends in a clear message or a verdict, never a traceback
+  (FLED-0089). A bad flag value, such as `floor --fps 0`, again prints its message
+  and then the command's usage on lines of their own, not one line
+  holding `\n` (broken since 0.6.0). A file or folder a command cannot
+  use, such as `kit` on a folder it cannot read, names its own cause and
+  path instead of "the output could not be written". `import presentmon`
+  reads a `CPUStartDateTime` with thousands of fraction digits. A budget
+  file line past csv's field limit is refused on its line, exit 3, and
+  `check --expect` compares an expected file holding such a row, or JSON
+  nested hundreds deep; each of these had ended in a traceback, exit 1.
 - Two broken run files no longer end every command that reads them in a
   traceback. One is a `# frameledger-static` line whose JSON nests
   hundreds deep; the other is a quoted row field longer than 131072

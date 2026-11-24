@@ -2548,7 +2548,9 @@ judges it. Then the two files match when:
 - **the header and the static line hold equal JSON values.** Key
   order and spacing are the writer's. A number is equal to another of
   the same value, so `1` and `1.0` match. `true` and `false` equal only
-  themselves, never `1` or `0`.
+  themselves, never `1` or `0`. A header, static or close line nested
+  more than 100 arrays or objects deep is compared as its text, since
+  walking it would recurse too deep (FLED-0089).
 - **the rows are the same multiset of row lines**, each compared as
   text, without its line ending (Vestige, DOOM Ants). Row order is free
   (§ 4.1). So a repeated row, a missing one of two identical rows, an

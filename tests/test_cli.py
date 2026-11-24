@@ -26,6 +26,32 @@ def test_bad_argument_is_exit_3(capsys):
     assert "no-such-flag" in capsys.readouterr().err
 
 
+def test_a_bad_argument_prints_its_usage(capsys):
+    """The message, cleaned, then the command's usage on lines of its own,
+    never one line holding a literal \\n (FLED-0089)."""
+    assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[0] == "frameledger: argument --fps: '0' must be above zero"
+    assert lines[1].startswith("usage: frameledger floor ")
+    assert "\\n" not in "".join(lines)
+    assert cli.main(["floor", "--fps", "\x1b[31m", "x.csv"]) == 3
+    assert "\x1b" not in capsys.readouterr().err  # the value typed is still cleaned (§ 4.8)
+
+
+@pytest.mark.parametrize("command", ["kit", "bisect"])
+def test_an_os_error_is_not_a_failed_write(capsys, monkeypatch, command):
+    """An OSError while a command runs names its own cause and file; only
+    a failed write says the output could not be written (FLED-0089)."""
+    def denied(*args):
+        raise PermissionError(13, "Permission denied", "somewhere")
+
+    monkeypatch.setattr(cli.kit, "write", denied)
+    monkeypatch.setattr(cli, "_bisect", denied)
+    argv = ["kit", "somewhere"] if command == "kit" else BISECT
+    assert cli.main(argv) == (3 if command == "kit" else 128)
+    assert capsys.readouterr().err == "frameledger: somewhere: Permission denied\n"
+
+
 def test_text_opens_with_the_sentences(capsys):
     """The text form starts with the same sentences the JSON summary holds."""
     path = str(FIXTURES / "zero-wall.csv")
@@ -137,7 +163,9 @@ def test_failed_write():
     assert closed_pipe(BISECT) == 128
     assert closed_pipe(["check", RUN]) == 3
     if os.path.exists("/dev/full"):
-        with open("/dev/full", "w") as full:
-            done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *BISECT],
-                                  stdout=full, stderr=subprocess.PIPE, check=False)
-        assert done.returncode == 128
+        for args, code in ((BISECT, 128), (["schema", "check"], 3)):  # text, then bytes (FLED-0089)
+            with open("/dev/full", "w") as full:
+                done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+                                      stdout=full, stderr=subprocess.PIPE, check=False)
+            assert done.returncode == code, args
+            assert b"the output could not be written" in done.stderr, args

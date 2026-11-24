@@ -197,6 +197,20 @@ def test_json_values_compare_as_json(a, b, same):
     assert expect.same(b, a) is same
 
 
+def test_any_expected_file_is_compared(capsys, tmp_path):
+    """The expected file is not format-checked, so a row past csv's field
+    limit, or JSON nested too deep to walk, is a difference or a match,
+    never a traceback (FLED-0089). Too deep, a line compares as its text."""
+    found = run_file(tmp_path / "found.csv")
+    long_row = run_file(tmp_path / "long.csv", rows=[*ROWS, '"' + "x" * 140_000 + '",1,2,3,4,5,6'])
+    code, out = check(capsys, "--expect", long_row, found)
+    assert (code, out["result"]["expect"]["matches"]) == (1, False)
+    nested = run_file(tmp_path / "nested.csv", header={**HEADER, "extra": {"deep": json.loads("[" * 500 + "]" * 500)}})
+    assert check(capsys, "--expect", nested, nested)[0] == 0
+    code, out = check(capsys, "--expect", nested, found)
+    assert (code, out["result"]["expect"]["matches"]) == (1, False)
+
+
 def test_a_file_breaking_the_format_never_matches(capsys, tmp_path):
     """§ 4.19: FILE must first meet the format. A file holding one row
     twice, which breaks it, against itself is exit 1 and does not match,

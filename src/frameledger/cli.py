@@ -47,6 +47,7 @@ VERSION = "0.9.0"
 # which are git bisect run's: bisecting.VERDICT_CODES. Whatever on a bisect
 # command line is not a verdict is STOP.
 PASS, FAIL, INCONCLUSIVE, ERROR = 0, 1, 2, 3
+VERDICT_EXITS = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}
 STOP = bisecting.VERDICT_CODES["stop"]
 EXPECT_LISTED = 20  # § 4.19: check --expect's JSON lists this many differences
 # The references' floor when no flag sets it; the flags default to None, so
@@ -59,7 +60,25 @@ class _Parser(argparse.ArgumentParser):
     "inconclusive, worth re-running". A bad argument is exit 3."""
 
     def error(self, message: str):
-        raise ledger.LedgerError(f"{message}\n{self.format_usage().rstrip()}")
+        raise _UsageError(message, self.format_usage().rstrip())
+
+
+class _UsageError(ledger.LedgerError):
+    """A bad argument, and the command's usage to print after it. The usage
+    is argparse's own text, so it is printed whole, on its own lines."""
+
+    def __init__(self, message: str, usage: str):
+        super().__init__(message)
+        self.usage = usage
+
+
+class _WriteFailed(Exception):
+    """Writing to standard output raised `error`. Told apart from an
+    OSError raised while a command runs, which names its own cause."""
+
+    def __init__(self, error: OSError):
+        super().__init__(error)
+        self.error = error
 
 
 def _parser() -> _Parser:
@@ -446,8 +465,11 @@ def main(argv: list[str] | None = None) -> int:
         return ERROR
     except SystemExit as stop:  # --help prints and stops
         return stop.code if isinstance(stop.code, int) else ERROR
-    except OSError as error:  # standard output closed early, or the disk is full
-        return _failed_write(error, ERROR)
+    except _WriteFailed as failed:  # standard output closed early, or the disk is full
+        return _failed_write(failed.error, ERROR)
+    except OSError as error:  # a file or process a command used
+        _complain(_os_error(error))
+        return ERROR
     return result["exit_code"]
 
 
@@ -502,8 +524,10 @@ def _bisect_main(argv: list[str]) -> int:
     except SystemExit as stop:  # --help prints and stops; anything else says so
         if stop.code:
             print(f"frameledger: stopped ({stop.code})", file=sys.stderr)
+    except _WriteFailed as failed:
+        return _failed_write(failed.error, STOP)
     except OSError as error:
-        return _failed_write(error, STOP)
+        _complain(_os_error(error))
     except Exception:  # a bug in the analyser must not mark the commit bad
         traceback.print_exc()
     return STOP
@@ -517,6 +541,13 @@ def _complain(error: ledger.LedgerError) -> None:
     (§ 4.8): it can quote a baseline file's line, not only the command
     line (Vestige, UT Ants)."""
     print(f"frameledger: {render.visible(ledger.clip(str(error), STDERR_MOST))}", file=sys.stderr)
+    if isinstance(error, _UsageError):
+        print(error.usage, file=sys.stderr)
+
+
+def _os_error(error: OSError) -> ledger.LedgerError:
+    """An OSError as a setup error: its cause, and the file it names."""
+    return ledger.LedgerError(error.strerror or str(error), None if error.filename is None else str(error.filename))
 
 
 def _write(text: str) -> None:
@@ -524,8 +555,11 @@ def _write(text: str) -> None:
     not at exit, where Python would end with 120."""
     if sys.stdout is None:  # standard output was closed before the start
         return
-    sys.stdout.write(text)
-    sys.stdout.flush()
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except OSError as error:
+        raise _WriteFailed(error) from error
 
 
 def _write_bytes(data: bytes) -> None:
@@ -537,9 +571,12 @@ def _write_bytes(data: bytes) -> None:
     raw = getattr(sys.stdout, "buffer", None)
     if raw is None:  # a caller's own text stream, which has no bytes under it
         return _write(data.decode("utf-8"))
-    sys.stdout.flush()
-    raw.write(data)
-    raw.flush()
+    try:
+        sys.stdout.flush()
+        raw.write(data)
+        raw.flush()
+    except OSError as error:
+        raise _WriteFailed(error) from error
 
 
 def _failed_write(error: OSError, code: int) -> int:
@@ -720,7 +757,7 @@ def _floor(args: argparse.Namespace) -> dict:
     except ledger.LedgerError as error:
         return _result("floor", "error", ERROR, [f"{error}."],
                        [{"code": "file_error", "message": str(error)}], {})
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result("floor", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 
 
@@ -806,7 +843,7 @@ def _compare_paths(command: str, old: list[str], new: list[str], overrides: dict
         return _result(command, "error", ERROR,
                        [*compare.overrides_sentences(listed), compare.absent_sentence(built["absent"])],
                        [], {"runs": built["result"]["runs"], "named_measures": list(named)}, listed)
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result(command, built["verdict"], code, built["summary"], built["warnings"],
                    built["result"], built["overrides"])
 
@@ -868,7 +905,7 @@ def _compare_variants(command: str, sides: dict[str, list[str]], overrides: dict
         listed = _listed(overrides)
         return _result(command, "error", ERROR, [*compare.overrides_sentences(listed), f"{error}."],
                        [{"code": "file_error", "message": str(error)}], {}, listed)
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result(command, built["verdict"], code, built["summary"], built["warnings"],
                    built["result"], built["overrides"])
 
@@ -967,10 +1004,12 @@ def _alternate(args: argparse.Namespace) -> dict:
 def _compare_scenes(args: argparse.Namespace, old: list[str], named: tuple[str, ...], from_baseline: bool) -> dict:
     """§ 4.14: exit 0 every scene passes, 1 a scene fails, 2 a scene is
     inconclusive or unjudged or a file unread, 3 a bad flag or no scene
-    judged. The run counts are checked per scene, not here."""
+    judged. The run counts are checked per scene, not here. No
+    LedgerError is caught, unlike _compare_paths: by_scene turns a file
+    it cannot read into an unread run or an unjudged scene."""
     built = scenes.by_scene(old, args.new, _overrides(args.override), _floors(args), _limits(args),
                             named, baseline=from_baseline, all_frames=args.all_frames)
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result("compare", built["verdict"], code, built["summary"], built["warnings"],
                    built["result"], built["overrides"])
 
@@ -986,7 +1025,7 @@ def _budget(args: argparse.Namespace) -> dict:
     except ledger.LedgerError as error:
         return _result("budget", "error", ERROR, [f"{error}."],
                        [{"code": "file_error", "message": str(error)}], {})
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result("budget", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 
 
@@ -996,7 +1035,7 @@ def _survey(args: argparse.Namespace) -> dict:
     that cannot be read is one of the runs, not an error."""
     budget_us = _frame_time_us(args.fps) if args.budget_ms is None else _budget_us(args.budget_ms)
     built = survey.survey(args.files, budget_us, _warmup_us(args.warmup_s), args.allow_frames, args.all_frames)
-    code = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE}[built["verdict"]]
+    code = VERDICT_EXITS[built["verdict"]]
     return _result("survey", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 
 

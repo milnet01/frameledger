@@ -137,7 +137,11 @@ def _header(text: str, path: str) -> dict:
 
 
 def _budget(text: str, number: int, path: str) -> Budget:
-    fields = next(csv.reader([text]))
+    try:
+        fields = next(csv.reader([text]))
+    except csv.Error as error:  # a field longer than csv's limit, or a NUL on Python 3.10
+        raise ledger.LedgerError(f"the line cannot be read as CSV: {ledger.clip(str(error), 60)}", path,
+                                 number) from None
     if len(fields) != len(COLUMNS.split(",")):
         raise ledger.LedgerError(f"the line has {len(fields)} fields; a budget has "
                                  f"{len(COLUMNS.split(','))}: {COLUMNS}", path, number)

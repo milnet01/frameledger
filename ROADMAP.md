@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=102 -->
+<!-- ants-roadmap-id-high-water: FLED=104 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2444,6 +2444,34 @@ re-checked against the source before its fix.
   **Layman:** Running tests on several CPU cores at once could cut test time a lot; measure it first.
   Kind: optimize.
   Source: review-2026-11-24.
+
+- 📋 [FLED-0103] **An alternate command that cannot start, or a run file that cannot be removed, ends as a failed run.**
+  Split from FLED-0089 (review-code lane 03, cli.py:449). FLED-0089 made
+  any OSError name its own cause, exit 3. Still open: alternate.py:127's
+  Popen (fork failing; CreateProcess failing) and alternate.py:111's
+  os.remove (WinError 32 while a left-behind engine holds the file,
+  FLED-0066's case) end alternate with that message alone: no `stopped`
+  result and no "new-2 failed: ..." sentence. Not fixed in FLED-0089:
+  § 4.15 lists when a run fails, and a command that cannot start is not
+  there, so this needs a spec amendment the engines review. Hazard: if
+  the file cannot be removed, § 4.15's promise that DIR holds exactly
+  the runs in `stopped.finished` breaks; the sentence must say so.
+  **Layman:** When frameledger cannot start an engine run, or cannot clean up after a failed one, it says which run and keeps the usual failed-run report.
+  Kind: fix.
+  Source: review-2026-11-24 lane 03, queued by FLED-0089.
+
+- 📋 [FLED-0104] **--help into a closed pipe exits 120, and 120 under bisect reads as bad.**
+  Found next door during FLED-0089, present at eb40de0 too. argparse's
+  --help buffers its text; the flush at exit fails on a closed pipe, so
+  Python exits 120, outside main's handlers. `frameledger check --help`
+  and `frameledger bisect --help` with standard output a pipe whose
+  reader is gone both exit 120. INV-42 wants 128 from a bisect command
+  line, and INV-52 says a failed write never reads as a verdict; git
+  bisect run reads 120 as bad. Fix: flush standard output inside the
+  SystemExit handlers, through _write, so a failure reaches _failed_write.
+  **Layman:** Asking a bisect run for help with its output cut off must stop the bisect, not mark the commit bad.
+  Kind: fix.
+  Source: FLED-0089 sweep, 2026-11-24.
 
 ## 1.0.0 — fully working
 

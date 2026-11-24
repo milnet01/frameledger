@@ -18,12 +18,14 @@ from pathlib import Path
 import ledger
 
 ABSENT = object()  # a line or key the file does not have, told apart from a JSON null
+DEPTH_MOST = 100  # a header or static line nests a few deep; this leaves room under Python's recursion limit
 
 
 @dataclass
 class Lines:
-    """A run file split into its parts. A JSON line that does not parse is
-    kept as its text, which equals no object."""
+    """A run file split into its parts. A JSON line that does not parse,
+    or nests deeper than DEPTH_MOST, is kept as its text, which equals no
+    object."""
 
     header: object = ABSENT
     static: object = ABSENT
@@ -89,8 +91,12 @@ def first(differences: list[Difference]) -> str:
 
 def _row_key(line: str) -> tuple:
     """A row line's frame, category and name, or the line itself when it
-    does not hold seven fields."""
-    fields = next(csv.reader([line]))
+    does not hold seven fields or cannot be read as CSV, such as one with a
+    field longer than csv's limit: the expected file is not format-checked."""
+    try:
+        fields = next(csv.reader([line]))
+    except csv.Error:
+        return (line,)
     return tuple(fields[2:5]) if len(fields) == 7 else (line,)
 
 
@@ -159,7 +165,21 @@ def _read(path: str) -> Lines:
 
 
 def _json(text: str):
+    """The line's JSON value; its text when it does not parse, or nests
+    deeper than DEPTH_MOST, which `same` and the result's JSON would
+    recurse too deep to walk."""
     try:
-        return json.loads(text)
+        value = json.loads(text)
     except (ValueError, RecursionError):
         return text
+    return text if _deeper_than(value, DEPTH_MOST) else value
+
+
+def _deeper_than(value, most: int) -> bool:
+    """Whether arrays and objects nest in `value` more than `most` deep,
+    found without recursing."""
+    level = [value]  # after n passes, the values inside n arrays or objects
+    for _depth in range(most):
+        level = [inner for outer in level if isinstance(outer, (list, dict))
+                 for inner in (outer.values() if isinstance(outer, dict) else outer)]
+    return any(isinstance(inner, (list, dict)) for inner in level)

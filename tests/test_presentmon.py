@@ -97,6 +97,17 @@ def test_capture_becomes_a_run(capsys, tmp_path):
     assert run.header["unknown"]  # no fact flags, so the header lists what it lacks
 
 
+def test_a_long_start_fraction(capsys, tmp_path):
+    """A CPUStartDateTime fraction longer than int() reads is cut to
+    DIGITS_MAX digits wherever it is read, not only for the header's
+    start (FLED-0089)."""
+    presents = frames(6, CPUStartDateTime="2026-11-15T10:00:00." + "1" * 5000 + "Z")
+    code, out, _ = imported(capsys, tmp_path, capture_text(presents))
+    assert code == 0, out
+    started = ledger.read(str(tmp_path / "run.csv")).header["started_utc"]
+    assert started == "2026-11-15T10:00:00." + "1" * ledger.DIGITS_MAX + "Z"
+
+
 def test_a_bom_and_crlf_are_read(capsys, tmp_path):
     """§ 4.18: a byte-order mark is skipped, CRLF ends a line, and a quoted
     field reads as its text."""

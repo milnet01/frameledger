@@ -238,8 +238,9 @@ def _date_time(text: str | None) -> tuple[datetime, Fraction] | None:
 
 
 def _parse_date_time(text: str) -> tuple[datetime, str, bool] | None:
-    """(the whole seconds in UTC, the fraction's digits, whether a zone was
-    named), or None when the text is not a date and time that exist."""
+    """(the whole seconds in UTC, the fraction's first DIGITS_MAX digits,
+    whether a zone was named), or None when the text is not a date and
+    time that exist. The cut keeps int() from refusing a long fraction."""
     match = DATE_TIME.fullmatch(text)
     if not match:
         return None
@@ -255,7 +256,7 @@ def _parse_date_time(text: str) -> tuple[datetime, str, bool] | None:
             moment = moment.replace(tzinfo=timezone(sign * offset)).astimezone(timezone.utc)
         except (ValueError, OverflowError):
             return None
-    return moment.replace(tzinfo=None), fraction or "", zone is not None
+    return moment.replace(tzinfo=None), (fraction or "")[:ledger.DIGITS_MAX], zone is not None
 
 
 def _header(rows: list[_Row], columns: set[str], facts: dict, engine: str | None, started: str | None,
@@ -312,7 +313,6 @@ def _started(rows: list[_Row], columns: set[str], started: str | None, capture: 
         raise ledger.LedgerError(f"the capture {said}, so the run's start in UTC is unknown; give --started",
                                  capture)
     moment, fraction, _ = parsed
-    fraction = fraction[:ledger.DIGITS_MAX]
     return f"{moment:%Y-%m-%dT%H:%M:%S}{'.' + fraction if fraction else ''}Z"
 
 
