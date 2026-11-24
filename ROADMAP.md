@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=88 -->
+<!-- ants-roadmap-id-high-water: FLED=102 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2161,6 +2161,273 @@ frameledger, wire it into their engine and get help.
   Kind: fix.
   Source: engine-reviews-FLED-0045-2026-11-22.
 
+## Review fixes — the 2026-11-24 full review
+
+Every valid finding of FLED-0048's four reviews (tests, code,
+
+delivery, readability), grouped by subject, one session each.
+
+Fixed in the order listed, before the rest of 1.0. Each item
+
+names its findings; the full text is in the review records,
+
+kept local in docs/private/reviews/2026-11-24/. Each finding is
+
+re-checked against the source before its fix.
+
+- 📋 [FLED-0089] **Bad input ends in a clear message and exit 3, never a traceback.**
+  Review: Codebase. Findings (review-code lanes 01-03,
+  verify-delivery 1, readability lane 03):
+  - cli.py `_Parser.error` + `_complain`: usage errors print a
+    literal `\n` and are clipped (regressed in FLED-0071,
+    0.6.0-0.9.0). Repro: `floor --fps 0 x.csv`.
+  - cli.main catches only LedgerError/SystemExit/OSError, so any
+    other exception exits 1, read as "regression":
+    presentmon.py:237 (5000-digit CPUStartDateTime fraction,
+    ValueError), budgeting.py:140 and expect.py:93 (csv.Error on
+    a NUL), expect.py:97-109 (deep JSON, RecursionError).
+  - cli.py:449: every OSError is reported as an output failure.
+  - cli.py:723, 989, 999: KeyError if floor, budget or survey
+    returns "error"; the verdict-to-exit table is written six
+    times and three copies lack "error" (merge into one).
+  - cli.py:971: `_compare_scenes` lacks the LedgerError catch
+    its siblings have.
+  **Layman:** When you type a wrong option or feed a broken file, frameledger says so plainly instead of crashing or printing a jumbled line.
+  Kind: fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0090] **The reader refuses every malformed line it now lets through.**
+  Review: Codebase. Findings (review-code lane 01,
+  readability lane 01):
+  - ledger.py:426: a non-finite static value ("draws":1e400)
+    passes check, then report --json fails on it.
+  - ledger.py:198: a close line where the column line belongs is
+    dropped unparsed. ledger.py:278: see lane 01.
+  - expect.py:150-153: a second static or close line silently
+    replaces the first.
+  - An indented `#` line is a comment in a baseline file
+    (baseline.py:40) but not a budget file (budgeting.py:95);
+    baseline.py:115.
+  - presentmon.py:309: see lane 01.
+  - atomic.py: no fsync before rename (LOW); a lone surrogate
+    in a path (LOW); the process-wide file-mode mask is changed
+    for a moment (atomic.py:65-68).
+  - docs/design.md § What may depend on what: atomic.py's
+    callers are listed wrong.
+  **Layman:** A few kinds of broken run file are accepted or misread today; each is refused with a reason.
+  Kind: fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0091] **Judging and output edge cases give the documented answer.**
+  Review: Codebase. Findings (review-code lanes 02-03,
+  readability lanes 02-06):
+  - scenes.py:188: a refused scene's runs are handled unlike
+    variants.py:163 (needs the engines' reading of spec 4.14).
+  - bisecting.py:131; bisecting.py:406-409 hand-lists the keys
+    of `compare.run_entry`.
+  - compare.py:1 docstring; compare.py:905.
+  - render.py:307 and 304-311: the verdict column can pass 100
+    columns; render.py:339: from `tested-10` on the run name
+    overflows its column.
+  - alternate.py:34: SIGHUP is not handled like SIGINT/SIGTERM;
+    alternate.py:148.
+  - cli.py:508, cli.py:659.
+  - selftest.py:40 close line says 4 frames for a six-frame
+    sample; selftest.py:76 comment says five; selftest.py:111.
+  - kit.py:63-69: an error part-way leaves a partial kit that
+    blocks a retry.
+  **Layman:** Small wrong answers in comparing, bisecting and printing results are put right.
+  Kind: fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0092] **The C writer and the kit build cannot write a file the reader refuses.**
+  Review: Codebase. Findings (review-code lane 04,
+  readability lane 07):
+  - frameledger.h:279: a run_id starting with `#` makes every
+    row a comment (verified: check refuses every row).
+  - frameledger.h:88: malformed UTF-8 is not refused (the
+    engines decide whether to trust the caller).
+  - frameledger.h:80: `fled__` names are reserved identifiers.
+  - frameledger.h:53: the depth width assumes a 32-bit int.
+  - make_kit.py:83, 194 (KeyError on a case with no close
+    line), 217, 239.
+  - FLED-0001 spec § 4.6: the rounding wording.
+  **Layman:** The add-on that engines use to record runs can no longer write a file the analyser rejects.
+  Kind: fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0093] **The release pipeline and git hooks are hardened.**
+  Review: Codebase. Classes only here; details in the local
+  review records (review-code lane 05, readability lane 09).
+  - release.yml: the published wheel is not the one tested, and
+    a tag is not gated on a green ci.yml.
+  - release.yml: a token is scoped wider than the step using it.
+  - .githooks/pre-commit: a predictable temporary file name; a
+    failed step can pass silently; two further LOW items; the
+    byte count under LC_ALL=C.
+  - check-release.sh:13-18, :33: an unpinned python3 (hash
+    identity across versions) and the version suffix handled
+    unlike release.yml.
+  - launcher/frameledger.cmd:30.
+  - release_notes.py:25 accepts a lower-case SHA256 only.
+  **Layman:** Tighten how releases are built and published, and how the local checks handle temporary files.
+  Kind: security.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0094] **Each test fails when the behaviour it names breaks.**
+  Review: Test. Findings (review-tests lanes 1-5):
+  - test_measure_p99.py:168 and many test_bisect.py asserts
+    check only `== 128`, which a crash also gives (proved by a
+    planted crash).
+  - test_unknown_facts.py:111: the overridden compare's exit
+    code is never asserted.
+  - writer/test_writer.c:113 and :251: fled_row's return value
+    is never checked.
+  - writer/test_compile.sh:35: `|| true` also hides an nm
+    failure, so the forbidden-symbol check can read nothing.
+  - test_alternate.py:318-321 (Windows :378-381): the pid file
+    exists before it is written; :217, :311-326; :477 sends a
+    real SIGTERM to pytest.
+  - test_cli.py:139: the /dev/full leg's skip.
+  - Loose checks: test_generated_frames.py:384, test_trust.py:63
+    and :123, test_check.py:80, test_budget_spans.py:93,
+    test_fuzz.py:38.
+  - Open: does check fail a close line claiming 5 frames over 3
+    rows?
+  **Layman:** Some tests would still pass if the code they check were broken; each is tightened.
+  Kind: audit-fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0095] **Every refusal and error message has a test.**
+  Review: Test (coverage run, review-tests message 2;
+  verify-delivery 4). Untested:
+  - alternate `--out` path refusals ("may hold only ASCII") and
+    "no run file is overwritten".
+  - cli.py `_resolution` and `_scale` argument errors.
+  - A budget file that is not UTF-8, or empty.
+  - An expect file that is not UTF-8.
+  - render.py's "Static facts that differ" block.
+  - cli.py `_selftest`'s failure summary.
+  - The "missing from this copy" paths in schemas.py, kit.py.
+  - tests/test_guide.py lists compare in NOT_RUN, so the
+    guide's compare samples are never checked.
+  **Layman:** About twenty error messages are never exercised by a test; each gets one.
+  Kind: audit-fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0096] **Repeated code is merged into one copy each.**
+  Review: Debt (readability lanes 01-06, 09).
+  - The text-line reader (BOM, splitting, UTF-8) is written five
+    times; baseline.py:71-81 and budgeting.py:76-86 are exact
+    copies, as are their header checks (baseline.py:86-95,
+    budgeting.py:116-125).
+  - The file-error result is built by hand at seven cli.py sites.
+  - Hand-kept copies of one constant: alternate.py:25 (three
+    runs), survey.py:20 (100 frames), bisecting.py:27 (judged
+    frame names).
+  - The "why incomplete" reasons have drifted: budgeting.py:380
+    against run_report.py:240-248.
+  - Measure names are written three ways in render.py.
+  - The workflows repeat the checkout pin, the uv install, the
+    `py()` wrapper and the tag-to-version step.
+  **Layman:** Code written several times over is kept in one place, so a fix cannot miss a copy.
+  Kind: refactor.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0097] **Names and comments say what the code does.**
+  Review: Debt (readability, all lanes). Every readability
+  finding not named in another item of this section, including:
+  - HIGH: local-ci.sh:29-31 (the hook reads git config, set
+    once by setup-hooks.sh:15); release.yml:42 (the checkout pin
+    is at four sites, not two); check-release.sh:6 (release.yml
+    does not repeat every check on the tag).
+  - release.yml:47 misdescribes ci.yml's Windows uv install.
+  - build_release.py docstrings omit schemas/; freeze_schemas.py
+    :30 omits `missing_keys`; budgeting.py:312 annotation says
+    str where it returns a Stop.
+  - Misleading names: BUDGET_LIMIT, needing_p99, _frames,
+    render.py:588's "measure" column; compare.py:535, 558, 614
+    shadow module-level names.
+  - local-ci.sh: dead CONFIGURED branches (138-144, 186-188),
+    empty `types` and `build` steps, and an unknown argument
+    runs the whole gate (58-59).
+  - check_docs.py:43-44, 81, 98.
+  **Layman:** Fix comments that are wrong and names that mislead, so the next person reading the code is not misled.
+  Kind: review-fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0098] **The documents match what the commands do.**
+  Review: Document (verify-delivery 2-5, review-code,
+  readability).
+  - README § Status: `import presentmon` and `kit` shipped in
+    0.6.0, not "in the next".
+  - guide § Several variants: `--measure` adds no per-run table
+    with --base/--variant.
+  - guide § Reading a compare: the sample heading is out of date.
+  - README, guide, `survey --help`: survey ranks by p99, not
+    "slowest frames".
+  - CLAUDE.md § Build and test: the gate's legs are incomplete.
+  - Spec § 4.11: enum order against bisecting.py:253-261.
+  - Spec § 4.8 "shown whole" against cut paths in runs tables;
+    § 4.15 alternate's exit_code null with processes left.
+    The engines decide which side is right for each.
+  **Layman:** Correct the places where the README, guide and spec promise something the tool does not do.
+  Kind: doc-fix.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0099] **Measured slow spots in the analyser and writer are made faster.**
+  Review: Codebase (review-code lanes 06-07; none measured).
+  Measure first; drop a candidate that measures small.
+  - frameledger.h:345 fled_row: inside the engine's frame, first.
+  - ledger.py:81, 144, 321, 372 (per-row work on the read path).
+  - run_report.Costs built more than once per run:
+    compare.py:432 and :610, variants.py:151 (3 + 2V times),
+    scenes.py:209; the same file parsed twice at scenes.py:168
+    and cli.py:607.
+  - compare.py:165, presentmon.py:149, run_report.py:124,
+    generated.py:62, strict.py:136.
+  **Layman:** Time the places the review suspects are slow, and speed up only those that measure slow.
+  Kind: perf.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0100] **The slowest tests run faster with the same checks.**
+  Review: Test (review-tests dim 12; times taken at load 8-13,
+  so profile before fixing). Suite: 154 s on one CPU, 170 MB.
+  - test_measure_p99.py:15 FRAMES 4000, about 22 s.
+  - test_schemas.py:214: validator rebuilt and output deep-
+    copied per probe; test_schemas.py:543.
+  - test_compare_variants.py:443 (2.5 s; its suggested fix
+    would check the plan, not the run order INV-94 names) and
+    :455 (9 subprocesses).
+  - test_noisy_run.py:75: a 20001-frame run.
+  - test_alternate.py:228, test_generated_frames.py:21,
+    test_compare_measure.py:95.
+  **Layman:** Cut the time the test suite takes without checking any less.
+  Kind: optimize.
+  Source: review-2026-11-24.
+
+- 💭 [FLED-0101] **The quoting helpers and the floor block may move to their own files.**
+  Review: Debt (readability lanes 01, 05; co-change check only
+  partly run).
+  - ledger.py's `clip`, `quoted`, `listed`, `listed_names`, used
+    by ten modules.
+  - run_report.py's `floor`, `frame_check`, `timeline`,
+    `_windows`, between `report` and its helpers.
+  A split updates docs/design.md § The parts and
+  tests/test_layout.py, and the new file is git added.
+  **Layman:** Two groups of code might read better in files of their own; the engines decide.
+  Kind: refactor.
+  Source: review-2026-11-24.
+
+- 💭 [FLED-0102] **The test suite may run in parallel.**
+  Review: Test (review-tests question). The suite uses one CPU.
+  pytest-xdist would be a new test-only dependency, and
+  test_alternate.py:477 signals its own process. Measure before
+  adopting; the engines decide.
+  **Layman:** Running tests on several CPU cores at once could cut test time a lot; measure it first.
+  Kind: optimize.
+  Source: review-2026-11-24.
+
 ## 1.0.0 — fully working
 
 Every sign in docs/discovery.md met, measured and reviewed.
@@ -2205,9 +2472,15 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: test.
   Source: engine-answers-2026-11-10.
 
-- 📋 [FLED-0048] **Full code, test, security and README reviews before 1.0.**
+- 🚧 [FLED-0048] **Full code, test, security and README reviews before 1.0.**
   review-code, review-tests, review-readability and review-readme
   over the whole project, with every finding closed or recorded.
+  2026-11-24: review-tests, review-code (with performance),
+  verify-delivery and review-readability ran over the whole tree. No
+  CRITICAL or HIGH bug; 1807 tests pass. Every finding is queued in §
+  Review fixes as FLED-0089 to FLED-0102; records are kept local in
+  docs/private/reviews/2026-11-24/. review-readme has not run yet. This
+  item ships when those items close and review-readme has run.
   **Layman:** A full independent check of the whole tool before calling it finished.
   Kind: audit-fix.
   Source: engine-answers-2026-11-10.

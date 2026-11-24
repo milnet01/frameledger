@@ -79,3 +79,6 @@ screenshot*.png
 # True high-water mark is the highest ID across ROADMAP.md +
 # CHANGELOG.md + docs/roadmap/*.md (roadmap-format.md § 3.5.1).
 .roadmap-counter
+
+# Codebase review records — kept local, never pushed (owner, 2026-11-24).
+docs/private/
