@@ -276,10 +276,12 @@ def test_static_diff_text(capsys, tmp_path):
     changed = {f"k{i:02d}": "b" for i in range(1, 21)}
     sets = old([10.0] * 3, static=static), new([10.0] * 3, static=static)
     sets[1][1] = sets[1][1].replace(json.dumps(static), json.dumps(changed))
-    compare(capsys, tmp_path, *sets)
+    # The helper writes old-1.csv to new-3.csv, which the text run below
+    # reads; its JSON is test_static_diff's subject, not this test's.
+    code, _ = compare(capsys, tmp_path, *sets)
     runs = [f"{s}-{i}" for s in ("old", "new") for i in (1, 2, 3)]
-    cli.main(["compare", "--old", *(str(tmp_path / f"{r}.csv") for r in runs[:3]),
-              "--new", *(str(tmp_path / f"{r}.csv") for r in runs[3:])])
+    assert cli.main(["compare", "--old", *(str(tmp_path / f"{r}.csv") for r in runs[:3]),
+                     "--new", *(str(tmp_path / f"{r}.csv") for r in runs[3:])]) == code == 0
     text = capsys.readouterr().out
     shown = ["Static facts that differ between runs:",
              "  k00: old-1 a, old-2 a, old-3 a, new-1 a, new-2 absent, new-3 a",

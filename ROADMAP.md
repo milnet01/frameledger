@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=108 -->
+<!-- ants-roadmap-id-high-water: FLED=109 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2375,6 +2375,18 @@ re-checked against the source before its fix.
   **Layman:** About twenty error messages are never exercised by a test; each gets one.
   Kind: audit-fix.
   Source: review-2026-11-24.
+
+- 📋 [FLED-0109] **Refusals tested by exit code alone also check their message.**
+  ExperiRays' cold read of 17a0463 (FLED-0095), note 8: many
+  refusals are tested by exit code only, such as
+  test_floor.py test_bad_options_are_exit_3, test_bisect.py
+  test_stop_codes and test_compare_variants.py test_setup_errors.
+  A wrong refusal with the same code passes them. Not taken in
+  FLED-0095: that item closed the review's named list, and this
+  spans many files. Each case asserts the words of its refusal.
+  **Layman:** Some tests only check that a bad command fails, not that it says the right thing; each gets its message checked.
+  Kind: test.
+  Source: review-experirays-2026-11-25.
 
 - 📋 [FLED-0096] **Repeated code is merged into one copy each.**
   Review: Debt (readability lanes 01-06, 09).

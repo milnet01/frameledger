@@ -180,6 +180,8 @@ GOOD = "gpu,x,view,,median,2.000"
     (budget_text(GOOD, header='{"schema":1,"match":{"inputs":"abc"}}'), 1, "inputs"),
     (budget_text(GOOD, header='{"schema":1,"match":{"inputs":[1,2]}}'), 1, "inputs"),
     (budget_text(GOOD, header='{"schema":1,"match":{"tier":["a"]}}'), 1, "tier"),
+    ('# frameledger-budget {"schema":1}\n\n', 2, f"the file has no column line '{COLUMNS}'"),
+    (budget_text("gpu,x,view,median,2.000"), 3, f"the line has 5 fields; a budget has 6: {COLUMNS}"),
 ])
 def test_bad_budget_files(capsys, tmp_path, text, line, says):
     """INV-59: a bad budget file exits 3 and names its line."""
@@ -193,22 +195,22 @@ def test_bad_budget_files(capsys, tmp_path, text, line, says):
     assert (code, len(out["result"]["budgets"])) == (0, 2)  # a blank line is skipped
 
 
-EMPTY = "budgets.csv: the file is empty; its first line must be '# frameledger-budget {...}'"
+EMPTY = ": the file is empty; its first line must be '# frameledger-budget {...}'"
 
 
 @pytest.mark.parametrize(("data", "says"), [
     (b"", EMPTY),
     (b"\xef\xbb\xbf", EMPTY),  # a byte-order mark alone
-    (budget_text(GOOD).encode().replace(b"gpu,x", b"gpu,x\xff"), "budgets.csv, line 3: the line is not UTF-8 text"),
+    (budget_text(GOOD).encode().replace(b"gpu,x", b"gpu,x\xff"), ", line 3: the line is not UTF-8 text"),
 ], ids=["empty", "a byte-order mark alone", "not UTF-8"])
 def test_unreadable_budget_files(capsys, tmp_path, data, says):
     """INV-59: a budget file that is empty, or holds a line that is not
-    UTF-8, exits 3 and says which."""
+    UTF-8, exits 3 and says which, after the path as given."""
     run_path, budget_path = tmp_path / "run.csv", tmp_path / "budgets.csv"
     run_path.write_text(run_text([frame(x=1.0)] * 101), encoding="utf-8")
     budget_path.write_bytes(data)
     assert cli.main(["budget", str(run_path), "--budgets", str(budget_path), "--json"]) == 3
-    assert json.loads(capsys.readouterr().out)["summary"][-1].endswith(f"/{says}.")
+    assert json.loads(capsys.readouterr().out)["summary"][-1].endswith(f"{budget_path}{says}.")
 
 
 def test_few_frames_warns(capsys, tmp_path):

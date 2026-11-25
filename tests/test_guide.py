@@ -6,7 +6,7 @@ guide's, byte for byte, so a change to the analyser or the header that
 breaks an example fails here. `frameledger` runs this tree's analyser,
 and `frameledger/include` is this tree's include/. The compare
 example's run files, which the guide does not give, are made here
-(ILLUSTRATION). A missing compiler fails: a check that did not run must
+(COMPARE_RUN_OFFSETS). A missing compiler fails: a check that did not run must
 not read as a pass.
 """
 
@@ -18,16 +18,24 @@ import sys
 import textwrap
 from pathlib import Path
 
-from test_compare import alike, run_text
+from test_compare import run_text
 
 ROOT = Path(__file__).parent.parent
 GUIDE = ROOT / "docs" / "guide.md"
 # A fenced block, indented or not: its indent, its language, its body.
 BLOCK = re.compile(r"^( *)```(\w*)\n(.*?)^\1```", re.M | re.S)
-# § Reading a compare's runs: each run's wall, gpu_span and opaque pass are
-# 16, 12 and 4 ms plus its offset, so the old runs' median rises 0.890 ms
-# to the new runs', across a spread of 0.090 ms.
-ILLUSTRATION = {"a1": 0.0, "a2": 0.02, "a3": 0.09, "b1": 0.89, "b2": 0.91, "b3": 0.98}
+# § Reading a compare's runs, each 120 frames of compare_run_rows(offset).
+# The old runs' median (compare's "centre") rises 0.890 ms to the new
+# runs', across a spread of 0.090 ms on each side. run_text writes
+# test_compare's header, whose fields the compare output does not show.
+COMPARE_RUN_OFFSETS = {"a1": 0.0, "a2": 0.02, "a3": 0.09, "b1": 0.89, "b2": 0.91, "b3": 0.98}
+
+
+def compare_run_rows(offset: float) -> dict:
+    """One frame's rows: wall, gpu_span and the opaque pass move by
+    `offset`; cpu_span and the sim pass do not."""
+    return {("frame", "wall"): 16.0 + offset, ("frame", "cpu_span"): 8.0, ("frame", "gpu_span"): 12.0 + offset,
+            ("cpu", "sim"): 5.0, ("gpu", "opaque"): 4.0 + offset}
 
 
 def blocks() -> list[tuple[str, str]]:
@@ -70,9 +78,8 @@ def test_every_command_prints_what_the_guide_shows(tmp_path):
         assert shutil.which(tool), f"{tool} is not installed, so the guide's examples cannot be built"
     for name, body in files().items():
         (tmp_path / name).write_text(body, encoding="utf-8")
-    for name, offset in ILLUSTRATION.items():
-        rows = alike(4.0 + offset, wall=16.0 + offset, gpu_span=12.0 + offset)
-        (tmp_path / f"{name}.csv").write_text(run_text(rows), encoding="utf-8")
+    for name, offset in COMPARE_RUN_OFFSETS.items():
+        (tmp_path / f"{name}.csv").write_text(run_text(compare_run_rows(offset), frames=120), encoding="utf-8")
     analyser = f"{shlex.quote(sys.executable)} -I {shlex.quote(str(ROOT / 'src' / 'frameledger'))}"
     # which(), not a bare "bash": Windows looks in System32 first, and finds
     # WSL's launcher there. Under Git Bash, as CI runs, Git's bash is first

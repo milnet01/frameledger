@@ -32,6 +32,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import pkgutil
 import subprocess
 import sys
 import zipfile
@@ -251,15 +252,15 @@ def test_schema_refuses_a_command_it_does_not_name(capsys, args, says):
     assert says in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("missing", [None, OSError], ids=["no data", "a read error"])
-def test_a_copy_missing_a_schema_says_so(capsys, monkeypatch, missing):
+@pytest.mark.parametrize("failure", [None, OSError], ids=["no data", "a read error"])
+def test_a_copy_missing_a_schema_says_so(capsys, monkeypatch, failure):
     """A copy of frameledger missing a schema file says which, exit 3."""
-    def get_data(package, resource):
-        if missing:
-            raise missing("gone")
+    def get_data(package, resource):  # every resource is missing
+        if failure:
+            raise failure("gone")
         return None
 
-    monkeypatch.setattr(schemas.pkgutil, "get_data", get_data)
+    monkeypatch.setattr(pkgutil, "get_data", get_data)
     assert cli.main(["schema", "compare"]) == 3
     assert "the schema of compare is missing from this copy of frameledger" in capsys.readouterr().err
 

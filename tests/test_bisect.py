@@ -234,6 +234,14 @@ def test_stop_codes(capsys, tmp_path, flags):
     assert captured.err or flags in (["--help"], ["-h"])
 
 
+@pytest.mark.parametrize("given", ["--good", "--bad"])
+def test_good_and_bad_go_together(capsys, tmp_path, given):
+    """§ 4.11: --good without --bad, or --bad without --good, stops, naming
+    the pair."""
+    assert cli.main(stop_args(tmp_path, *OPAQUE, given, "x.csv")) == 128
+    assert "--good and --bad go together" in capsys.readouterr().err
+
+
 def test_stop_before_the_command(capsys, tmp_path, monkeypatch):
     assert cli.main(["--version", "bisect"]) == 128
     assert cli.main(["--selftest", *stop_args(tmp_path, *OPAQUE, "--bad-above", "10")]) == 128

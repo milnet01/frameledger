@@ -101,6 +101,12 @@ def test_setup_errors(capsys, monkeypatch, args):
     assert captured.out == "" and captured.err.startswith("frameledger: ")
 
 
+def test_variant_needs_a_name(capsys):
+    """INV-90: a bare --variant, with no name or files, says what it needs."""
+    assert cli.main(["compare", "--base", *FILES, "--variant", "--json"]) == 3
+    assert "--variant needs a name: --variant NAME ..." in capsys.readouterr().err
+
+
 def test_longest_name_is_allowed(capsys, tmp_path):
     """INV-90's other side: 32 characters, digits and _ are a name."""
     files = Files(tmp_path)

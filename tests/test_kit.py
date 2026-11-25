@@ -7,6 +7,7 @@ tests/writer/test_kit.sh.
 """
 
 import json
+import pkgutil
 import subprocess
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -88,20 +89,22 @@ def test_kit_refuses_a_full_directory(capsys, tmp_path):
     assert [path.name for path in tmp_path.iterdir()] == ["notes.txt"]
 
 
-@pytest.mark.parametrize("missing", [None, OSError], ids=["no data", "a read error"])
-def test_a_copy_missing_a_kit_file_writes_nothing(capsys, tmp_path, monkeypatch, missing):
+@pytest.mark.parametrize("failure", [None, OSError], ids=["no data", "a read error"])
+def test_a_copy_missing_a_kit_file_writes_nothing(capsys, tmp_path, monkeypatch, failure):
     """A copy of frameledger missing one kit file says which, exit 3, and
-    writes nothing, not even the directory: every file is read first."""
-    real = kit.pkgutil.get_data
+    writes nothing, not even the directory: every file is read first.
+    hitch.csv comes after README.txt and other cases, so a kit read file
+    by file would already have written those."""
+    real = pkgutil.get_data
 
     def get_data(package, resource):
         if resource != "kit/hitch.csv":
             return real(package, resource)
-        if missing:
-            raise missing("gone")
+        if failure:
+            raise failure("gone")
         return None
 
-    monkeypatch.setattr(kit.pkgutil, "get_data", get_data)
+    monkeypatch.setattr(pkgutil, "get_data", get_data)
     target = tmp_path / "kit"
     assert cli.main(["kit", str(target)]) == 3
     assert "the kit's hitch.csv is missing from this copy of frameledger" in capsys.readouterr().err

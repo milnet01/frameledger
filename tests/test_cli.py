@@ -142,7 +142,7 @@ def test_a_check_that_fails_without_raising_says_only_its_name(capsys, monkeypat
     assert cli.main(["--selftest", "--json"]) == 1
     out = json.loads(capsys.readouterr().out)
     failed = [s for s in out["summary"] if s.startswith("Self-test check failed: ")]
-    assert failed and all(s.endswith(".") and "(raised" not in s for s in failed), failed
+    assert failed == ["Self-test check failed: a pass at its budget holds, and one over it fails."]
 
 
 def test_directory_run_form():
