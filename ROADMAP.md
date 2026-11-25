@@ -2300,7 +2300,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0093] **The release pipeline and git hooks are hardened.**
+- ✅ [FLED-0093] **The release pipeline and git hooks are hardened.**
   Review: Codebase. Classes only here; details in the local
   review records (review-code lane 05, readability lane 09).
   - release.yml: the published wheel is not the one tested, and
@@ -2317,6 +2317,9 @@ re-checked against the source before its fix.
   Engines, 2026-11-24 (all three): publish only the tested wheel (hash
   compared before upload), and gate a tag on a green ci.yml.
   Fixed at c942177, every class above; in engine review (2026-11-25).
+  Three engine reviews folded at dde390a (2026-11-25). The workflow's
+  new jobs first run on the next tag; a candidate exercises all of them
+  but the PyPI upload. FLED-0107 filed from the review.
   **Layman:** Tighten how releases are built and published, and how the local checks handle temporary files.
   Kind: security.
   Source: review-2026-11-24.
