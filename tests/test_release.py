@@ -451,3 +451,14 @@ def test_check_release_refuses_a_suffixed_version(tmp_path):
     done, _ = check_release(tag_ready(tmp_path, "9.9.9-rc.1"), tmp_path)
     assert done.returncode == 1
     assert "9.9.9-rc.1" in done.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_says_when_cli_py_has_no_version(tmp_path):
+    tree = tag_ready(tmp_path, "9.9.9")
+    cli = tree / "src" / "frameledger" / "cli.py"
+    cli.write_text(re.sub(r"^VERSION = .*$", "", cli.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")
+    done, calls = check_release(tree, tmp_path)
+    assert done.returncode == 1
+    assert "no VERSION line" in done.stderr
+    assert calls == []

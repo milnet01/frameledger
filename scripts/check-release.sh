@@ -8,6 +8,10 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
 version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' src/frameledger/cli.py)
+if [[ -z $version ]]; then
+    echo "check-release: no VERSION line found in src/frameledger/cli.py" >&2
+    exit 1
+fi
 # release.yml wants the analyser to report the tag's plain triple, a
 # candidate's (v0.1.0-rc.1) too: the suffix is the tag's alone.
 if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

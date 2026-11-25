@@ -7,8 +7,8 @@ the 0.1.0 section. The section runs from its `## [VERSION]` heading, dated
 or not, to the next `## [` heading, with the heading itself left out.
 
 With --sha256, the section must carry HASH, the archive just built, and no
-other SHA256, in either case. So the hash in the notes is one an independent build
-reproduced, not one typed in.
+other SHA256, in either case. So the hash in the notes is one an
+independent build reproduced, not one typed in.
 
 Standard library only. Exit 0 with the notes on stdout; 1 when the section
 is missing or empty, or its hash differs from HASH, naming both; 2 on a

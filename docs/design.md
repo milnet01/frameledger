@@ -260,7 +260,8 @@ tool, not by any one part.
   from the files in the `.pyz` and `__init__.py`, reproducibly, with no
   build tool. release.yml uploads it to PyPI after the GitHub release,
   for a final release only, in a job of its own so a failed upload can
-  be re-run, and only when its bytes are the wheel the release tested.
+  be re-run. It uploads the wheel file the release tested, once the
+  Linux and Windows builds have tested the same wheel.
 - **Our tests: pytest, and `jsonschema`** to hold each JSON result to
   its schema with the validator a script's author would use
   (FLED-0041 § 4.8). Both are test-time tools only, pinned in

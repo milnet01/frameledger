@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=106 -->
+<!-- ants-roadmap-id-high-water: FLED=107 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2550,6 +2550,18 @@ re-checked against the source before its fix.
   **Layman:** If the terminal is gone, frameledger still ends with its own error code instead of a generic crash code.
   Kind: fix.
   Source: ut-ants-review-2026-11-25.
+
+- 📋 [FLED-0107] **The pre-commit hook is the skeleton's current one.**
+  .githooks/pre-commit is an older copy of
+  ~/.claude/skeleton/files/.githooks/pre-commit, which checks links
+  against the index, skips fenced code and follows renames. Two gaps
+  the newer hook closes: a failing `git diff` in the staged-name loop
+  passes the hook silently, and a renamed .md is not checked
+  (--diff-filter=ACM). Keep tests/test_hooks.py passing.
+  Engines, 2026-11-25 (all three): file it apart from FLED-0093.
+  **Layman:** Bring this project's document check up to date with the shared starter version.
+  Kind: chore.
+  Source: review-2026-11-25-FLED-0093.
 
 ## 1.0.0 — fully working
 
