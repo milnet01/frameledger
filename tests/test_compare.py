@@ -219,6 +219,20 @@ def test_static_diff_text(capsys, tmp_path):
     assert text.endswith("\n".join(shown) + "\n"), text
 
 
+def test_long_path_is_cut_in_the_runs_table(capsys, tmp_path):
+    """§ 4.8: in plain text a runs list's line, path included, is cut at
+    100 columns with "..." at its right; --json holds the path whole."""
+    deep = tmp_path / ("d" * 120)
+    deep.mkdir()
+    same = [10.0, 10.01, 10.02]
+    code, result = compare(capsys, deep, old(same), new(same))
+    assert code == 0 and result["result"]["runs"][0]["path"] == str(deep / "old-1.csv")
+    paths = [str(deep / f"{s}-{i}.csv") for s in ("old", "new") for i in (1, 2, 3)]
+    assert cli.main(["compare", "--old", *paths[:3], "--new", *paths[3:]]) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("  old-1 "))
+    assert len(line) == 100 and line.endswith("...") and f"  old-1     {paths[0]}".startswith(line[:-3])
+
+
 @pytest.mark.parametrize("opaque", [[10.01, 10.02, 10.03], [11.0, 11.01, 11.02]])
 def test_text_matches_json(capsys, tmp_path, opaque):
     """INV-13 for compare: the text opens with the JSON summary, and no

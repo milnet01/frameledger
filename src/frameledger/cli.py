@@ -151,7 +151,7 @@ def _parser() -> _Parser:
                         help="seconds at the start that are not judged, as floor's (default 0)")
     _add_all_frames(budget)
     _add_output_flags(budget)
-    survey_cmd = commands.add_parser("survey", help="rank many runs by their slowest frames, and flag "
+    survey_cmd = commands.add_parser("survey", help="rank many runs by their 99th-percentile frame time, and flag "
                                      "those floor's single-frame check fails")
     survey_cmd.add_argument("files", nargs="+", metavar="FILE")
     budget_of = survey_cmd.add_mutually_exclusive_group(required=True)

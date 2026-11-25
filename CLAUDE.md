@@ -31,8 +31,10 @@ is one C header. `docs/design.md` § The stack, and what it rules out.
 ### Build and test
 
 - `./scripts/local-ci.sh` — the gate, and all GitHub CI runs: document
-  links and cited tests, ruff, pytest, then `--selftest`, each under the
-  uv, Python and tool versions the script pins. `--docs` runs only the
+  links and cited tests, ruff, pytest, the C writer and the kit under
+  each compiler, `--selftest`, then pytest and `--selftest` again on the
+  newest Python, each under the uv, Python and tool versions the script
+  pins. `--docs` runs only the
   document checks; the pre-push hook picks it for a documentation-only
   push.
 - `pytest` — the tests alone. `pyproject.toml` puts `src/frameledger`

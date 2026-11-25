@@ -799,8 +799,12 @@ lines are joined, and nowhere else:
   whole and only shown cut. The cut counts characters before they are
   shown as escapes, so a value of nothing but control characters is up
   to six times as wide. `--json`'s `message` is cut the same way.
-- **Shown whole:** a path, and a scene's name in § 4.14's table. Each
-  is what a reader looks the run up by.
+- **Shown whole:** a path in a sentence and in `--json`, and a scene's
+  name in § 4.14's table. Each is what a reader looks the run up by.
+  In plain text a line of a runs list or of `bisect`'s runs table,
+  path included, is cut at 100 columns with `...` at its right, so it
+  fits the width; § 4.13's table cuts a path from the left instead.
+  `--json` holds the path whole (Vestige, UT Ants).
 - **`check` adds no breach**: its text is cleaned and cut as any
   other. A refusal could not reach a path, and each new quoted field
   would need its own rule.
@@ -1380,10 +1384,10 @@ an engine that prefers a visible skip to a silent wrong turn
 whatever its value: a tested file that is missing, cannot be read or
 breaks the format (UT Ants); a tested run with dropped rows or no close
 line (docs/design.md: "nor a compare that uses them"); a tested run
-without the measure in the chosen frames; under `--statistic p99`, a
-tested run holding it in fewer than 1000 of them, since a longer run
-cures it (FLED-0076); and tested runs at another
-depth, as above. The depth is settled before the frames are counted,
+without the measure in the chosen frames; tested runs at another
+depth, as above; and, under `--statistic p99`, a tested run holding it
+in fewer than 1000 of them, since a longer run cures it (FLED-0076).
+The depth is settled before the frames are counted,
 since they are counted at it, so a commit both short and at two depths
 skips as `depth` (Vestige). An empty file, the commonest
 remains of a crashed benchmark, is one that breaks the format. Each
@@ -1430,7 +1434,7 @@ between the good runs' 10.000 ms and the bad runs' 12.300 ms: bad
   "value", "bad_above",
   "references": {"good_centre", "bad_centre", "spread", "floor"},
   "refused": [{"field", "values": {}}],
-  "skip_reason": "unreadable | incomplete | missing | short | depth | straddle"
+  "skip_reason": "unreadable | incomplete | missing | depth | short | straddle"
 }
 ```
 
@@ -1963,7 +1967,8 @@ exit 3.
 `out` is `DIR` as an absolute path. `warmup` is `--warmup`. `stopped`
 is null when every run finished. When a run failed, `command` is its
 filled command; `exit_code` is its command's code, or null when it
-wrote no file, was killed by a signal or was stopped; `finished` names the runs before it,
+wrote no file, was killed by a signal, left processes running or was
+stopped; `finished` names the runs before it,
 warm-ups included, in the order they ran. The result then holds only
 `commands`, `out`, `warmup` and `stopped`.
 
@@ -3727,8 +3732,8 @@ breaks.
   reason is "the command exited with code 137, as the shell reports a
   command killed by signal 9 (SIGKILL)" and `exit_code` is 137. On
   Linux and macOS, new-2's command exiting 0 with a child sleeping 30 seconds:
-  the reason is "the command left processes running", and the child
-  has ended; with a child sleeping 0.3 seconds, every run finishes. A SIGTERM delivered while new-2's command is being started
+  the reason is "the command left processes running", `exit_code` is
+  null, and the child has ended; with a child sleeping 0.3 seconds, every run finishes. A SIGTERM delivered while new-2's command is being started
   still ends it, and one delivered as the last run's command exits
   fails that run. With SIGHUP ignored, as `nohup` leaves it, a SIGHUP
   during a run stops nothing. A process group that refuses a signal is waited for

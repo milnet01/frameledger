@@ -231,6 +231,7 @@ def test_left_processes_fail_the_run(tmp_path):
         assert done.returncode == 3
         out = json.loads(done.stdout)
         assert out["summary"][0] == "new-2 failed: the command left processes running."
+        assert out["result"]["stopped"]["exit_code"] is None  # § 4.15: exited 0, yet no code is its
         assert bench.files() == ["new-1.csv", "old-1.csv"]
         assert engine_ended(int(Path(str(bench.log) + ".pid").read_text(encoding="utf-8")))
     finally:

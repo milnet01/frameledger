@@ -624,8 +624,8 @@ Each variant is judged against the base as `compare` judges new
 against old. The variants are ranked by how much frame time each
 saved. A variant that cannot be judged does not stop the others.
 
-`--measure`, given once per measure, judges only the measures named,
-and adds a table of each run's value of each. The first one named
+`--measure`, given once per measure, judges only the measures named.
+The first one named
 ranks the variants, in place of `frame/wall`. Name a measure every
 variant has: with `--measure gpu/bloom`, `no_bloom` has no bloom pass,
 so it is not judged.
@@ -735,7 +735,7 @@ and run again.
 - `budget` says whether any pass, or a frame's whole CPU or GPU span,
   went over its time budget
   ([§ 4.12](specs/FLED-0001-run-file-format.md#412-pass-budgets)).
-- `survey` ranks many runs by their slowest frames
+- `survey` ranks many runs by their 99th-percentile frame time
   ([§ 4.13](specs/FLED-0001-run-file-format.md#413-surveying-many-runs)).
 - `frameledger schema COMMAND` prints the JSON Schema of that command's
   `--json` result, for a script that reads it.

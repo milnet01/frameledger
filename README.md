@@ -25,11 +25,8 @@ These commands are built:
 - `budget` says whether any pass, or a frame's whole CPU or GPU span, went
   over its time budget.
 - `alternate` runs an old and a new build in turn, then compares them.
-- `survey` ranks many runs by their slowest frames, and flags those
-  with a frame over budget.
-
-Built since the last release, and in the next:
-
+- `survey` ranks many runs by their 99th-percentile frame time, and
+  flags those with a frame over budget.
 - `import presentmon` turns a PresentMon capture into a run file.
 - `kit` writes the files that prove a writer made from the spec alone,
   checked with `check --expect` and `check --strict`.
