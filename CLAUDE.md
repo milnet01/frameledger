@@ -66,6 +66,10 @@ Ants, and their sessions decide and review its work.
   goes to the three engine sessions for review instead.
 - **Code goes to them for review too, and the request asks for
   readability as well as correctness** (the owner, 2026-10-24).
+- **ExperiRays cold-reads every change sent to the engines for
+  review**, in the same round (the owner, 2026-11-25). Send it the
+  commit range and the questions only, so the read stays cold. It
+  reviews; the engines still decide.
 
 ### Overrides
 
