@@ -625,10 +625,9 @@ against old. The variants are ranked by how much frame time each
 saved. A variant that cannot be judged does not stop the others.
 
 `--measure`, given once per measure, judges only the measures named.
-The first one named
-ranks the variants, in place of `frame/wall`. Name a measure every
-variant has: with `--measure gpu/bloom`, `no_bloom` has no bloom pass,
-so it is not judged.
+The first one named ranks the variants, in place of `frame/wall`.
+Name a measure every variant has: with `--measure gpu/bloom`,
+`no_bloom` has no bloom pass, so it is not judged.
 
 Runs are named by the order their files are given: `base-1`,
 `base-2`, and so on.

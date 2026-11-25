@@ -22,10 +22,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 - `survey --help` says survey ranks runs by their 99th-percentile
   frame time, not by their slowest frames, and so do the README and the
-  guide (FLED-0098). The README lists `import presentmon` and `kit`
-  with the other commands: both shipped in 0.6.0. The guide no longer
-  says `--measure` adds a per-run table under `--base` and
-  `--variant`; only `--old` and `--new` print one.
+  guide (FLED-0098).
+- The README lists `import presentmon` and `kit` with the other
+  built commands: both shipped in 0.6.0 (FLED-0098).
+- The guide no longer says `--measure` adds a per-run table under
+  `--base` and `--variant`; only `--old` and `--new` print one
+  (FLED-0098).
 - Releases are published only from a commit ci.yml passed on main, and
   PyPI gets only the wheel the release tested (FLED-0093). The Windows
   launcher names its folder whole when no analyser is beside it, even

@@ -634,3 +634,17 @@ def test_file_lists(capsys, tmp_path):
     capsys.readouterr()
     code, result = bisect(capsys, tmp_path, [""], *OPAQUE, "--bad-above", "10")
     assert str(tmp_path) not in " ".join(result["summary"])
+
+
+def test_long_path_is_cut_in_the_runs_table(capsys, tmp_path):
+    """§ 4.8: in plain text bisect's runs table cuts a line, path included,
+    to the width with "..." at its right; --json holds the path whole."""
+    deep = tmp_path / ("d" * 120)
+    deep.mkdir()
+    code, result = bisect(capsys, deep, [run(10.0)], *OPAQUE, "--bad-above", "12")
+    path = str(deep / "tested-1.csv")
+    assert code == 0 and result["result"]["runs"][0]["path"] == path
+    assert cli.main(["bisect", "--tested", path, *OPAQUE, "--bad-above", "12"]) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("  tested-1 "))
+    assert len(line) == render.WIDTH and line.endswith("...") and path not in line
+    assert path.startswith(line[:-3].split()[-1])  # the path's start, cut at the right

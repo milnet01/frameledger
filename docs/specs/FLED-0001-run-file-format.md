@@ -799,12 +799,12 @@ lines are joined, and nowhere else:
   whole and only shown cut. The cut counts characters before they are
   shown as escapes, so a value of nothing but control characters is up
   to six times as wide. `--json`'s `message` is cut the same way.
-- **Shown whole:** a path in a sentence and in `--json`, and a scene's
-  name in § 4.14's table. Each is what a reader looks the run up by.
-  In plain text a line of a runs list or of `bisect`'s runs table,
-  path included, is cut at 100 columns with `...` at its right, so it
-  fits the width; § 4.13's table cuts a path from the left instead.
-  `--json` holds the path whole (Vestige, UT Ants).
+- **Shown whole:** a path in a sentence and in `--json`, since it is
+  what a reader looks the run up by (Vestige, UT Ants).
+- **Cut to fit:** in plain text, a line of the runs table of `compare`,
+  `alternate` or `bisect` is cut at 100 columns, path included, with
+  `...` at its right. § 4.13's file column and § 4.14's scene column
+  are cut from the left, as those sections say.
 - **`check` adds no breach**: its text is cleaned and cut as any
   other. A refusal could not reach a path, and each new quoted field
   would need its own rule.
@@ -1385,12 +1385,12 @@ whatever its value: a tested file that is missing, cannot be read or
 breaks the format (UT Ants); a tested run with dropped rows or no close
 line (docs/design.md: "nor a compare that uses them"); a tested run
 without the measure in the chosen frames; tested runs at another
-depth, as above; and, under `--statistic p99`, a tested run holding it
+depth, as above; and under `--statistic p99`, a tested run holding it
 in fewer than 1000 of them, since a longer run cures it (FLED-0076).
-The depth is settled before the frames are counted,
-since they are counted at it, so a commit both short and at two depths
-skips as `depth` (Vestige). An empty file, the commonest
-remains of a crashed benchmark, is one that breaks the format. Each
+The depth is settled before the frames are counted, since they are
+counted at it, so a commit both short and at two depths skips as
+`depth` (Vestige). An empty file, the commonest remains of a crashed
+benchmark, is one that breaks the format. Each
 such run has its own sentence naming it and why. For a missing
 measure it also names the segment kinds the run has, or with
 `--segment` its segments, so a wrong `--kind` shows on the first skip.
@@ -1967,9 +1967,9 @@ exit 3.
 `out` is `DIR` as an absolute path. `warmup` is `--warmup`. `stopped`
 is null when every run finished. When a run failed, `command` is its
 filled command; `exit_code` is its command's code, or null when it
-wrote no file, was killed by a signal, left processes running or was
-stopped; `finished` names the runs before it,
-warm-ups included, in the order they ran. The result then holds only
+wrote no file, was killed by a signal or was stopped, and null, though
+the command exited 0, when it left processes running; `finished` names
+the runs before it, warm-ups included, in the order they ran. The result then holds only
 `commands`, `out`, `warmup` and `stopped`.
 
 ### 4.16 Variants against one base

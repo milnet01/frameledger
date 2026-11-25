@@ -12,6 +12,7 @@ import pytest
 
 import cli
 import compare as comparing
+import render
 from compare_runs import alike, compare, new, old, run_text
 
 
@@ -220,8 +221,8 @@ def test_static_diff_text(capsys, tmp_path):
 
 
 def test_long_path_is_cut_in_the_runs_table(capsys, tmp_path):
-    """§ 4.8: in plain text a runs list's line, path included, is cut at
-    100 columns with "..." at its right; --json holds the path whole."""
+    """§ 4.8: in plain text a runs table's line, path included, is cut to
+    the width with "..." at its right; --json holds the path whole."""
     deep = tmp_path / ("d" * 120)
     deep.mkdir()
     same = [10.0, 10.01, 10.02]
@@ -230,7 +231,8 @@ def test_long_path_is_cut_in_the_runs_table(capsys, tmp_path):
     paths = [str(deep / f"{s}-{i}.csv") for s in ("old", "new") for i in (1, 2, 3)]
     assert cli.main(["compare", "--old", *paths[:3], "--new", *paths[3:]]) == 0
     line = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("  old-1 "))
-    assert len(line) == 100 and line.endswith("...") and f"  old-1     {paths[0]}".startswith(line[:-3])
+    assert len(line) == render.WIDTH and line.endswith("...") and paths[0] not in line
+    assert paths[0].startswith(line[:-3].split()[-1])  # the path's start, cut at the right
 
 
 @pytest.mark.parametrize("opaque", [[10.01, 10.02, 10.03], [11.0, 11.01, 11.02]])

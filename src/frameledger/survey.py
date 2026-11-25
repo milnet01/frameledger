@@ -1,5 +1,5 @@
-"""Many runs ranked by their slowest frames, and those floor would fail
-flagged (S9, S19).
+"""Many runs ranked by the 99th-percentile frame time of their worst
+segment kind, and those floor would fail flagged (S9, S19).
 
 Builds the `survey` command's sentences and result, in the shape of
 docs/specs/FLED-0001-run-file-format.md § 4.13. The flag is
