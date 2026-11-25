@@ -2562,6 +2562,9 @@ re-checked against the source before its fix.
   passes the hook silently, and a renamed .md is not checked
   (--diff-filter=ACM). Keep tests/test_hooks.py passing.
   Engines, 2026-11-25 (all three): file it apart from FLED-0093.
+  ExperiRays' cold read (2026-11-25) found the same unchecked git diff
+  in the staged-name loop, and the survivor check's git diff pipelines
+  likewise (no pipefail, stderr to /dev/null). Both belong here.
   **Layman:** Bring this project's document check up to date with the shared starter version.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.

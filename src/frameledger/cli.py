@@ -462,7 +462,10 @@ def main(argv: list[str] | None = None) -> int:
             return PASS
         result = _dispatch(args)
         text = print_as(result)
-        if getattr(args, "page", None) is not None:  # report --html: rendered, so only printing can fail now
+        # A command that writes a page (today report --html) renders it and
+        # leaves it on args.page, as _report does; it is written here, after
+        # rendering, so only printing can fail now (spec § 4.21).
+        if getattr(args, "page", None) is not None:
             atomic.write(args.html, args.page, overwrite=True)
         _write(text)
     except ledger.LedgerError as error:

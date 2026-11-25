@@ -394,12 +394,22 @@ def test_a_static_number_past_a_double_is_shown_as_its_digits(capsys, tmp_path, 
     assert json.loads(capsys.readouterr().out)["result"]["static"] == shown
 
 
-def test_a_row_with_too_few_fields_is_only_a_breach(capsys, tmp_path):
-    """The quoting warning is for a row that is read; one breached is not
-    also forgiven (Vestige)."""
-    path = edited(tmp_path, lambda ls: ls.insert(2, 'r1,vi"ew:1,0,event,cut,0'))
+@pytest.mark.parametrize(("after", "row", "rule"), [
+    (2, 'r1,vi"ew:1,0,event,cut,0', "row"),
+    (2, 'r1,vi"ew:1,0,event,cut,0,1.0', None),
+    (3, 'r1,vi"ew:1,0,frame,cpu_span,0,8.000', "duplicate"),
+    (2, 'r1,vi"ew:1,1,frame,wall,0,0.000', "wall"),
+], ids=["too few fields", "a bad value", "a duplicate", "a zero wall"])
+def test_a_breached_row_is_not_also_forgiven(capsys, tmp_path, after, row, rule):
+    """The quoting warning is for a row that is read; one breached, by any
+    rule, is not also forgiven (Vestige; ExperiRays)."""
+    path = edited(tmp_path, lambda ls: ls.insert(after, row))
     code, out = run_check(capsys, path)
-    assert (code, found(out), out["warnings"]) == (1, [(3, "row")], [])
+    assert code == 1
+    assert [line for line, _ in found(out)] == [after + 1]
+    if rule:
+        assert found(out)[0][1] == rule
+    assert out["warnings"] == []
 
 
 @pytest.mark.parametrize(("old", "new", "rule"), [

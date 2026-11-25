@@ -306,8 +306,8 @@ static void test_utf8(void)
 }
 
 /* INV-29 for text that is not UTF-8: fled_json_escape writes each byte of
-   a malformed sequence as �, so fled_open still takes the result, and
-   well-formed characters pass through. */
+   a malformed sequence as the escape \ufffd, so fled_open still takes
+   the result, and well-formed characters pass through. */
 static void test_escape_mends_utf8(void)
 {
     static char buf[4096];

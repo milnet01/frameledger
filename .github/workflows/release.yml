@@ -213,18 +213,23 @@ jobs:
       - name: Install uv
         run: pipx install "uv==$(./scripts/local-ci.sh --uv-version)"
 
-      # The write token reaches this step alone, not the installs before it.
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Everything that fetches or runs code, Python's download included,
+      # happens here, with no token; dist/ carries the result on.
+      - name: Build the archive and its notes
         run: |
           python_version=$(./scripts/local-ci.sh --python-version)
           py() { uv run --quiet --no-project --managed-python --python "$python_version" -- "$@"; }
           version=${TAG#v}; version=${version%%-*}
-          archive=dist/frameledger-$TAG.zip
           sha=$(py python -I scripts/build_release.py dist "$TAG" | tail -n 1)
-          echo "publishing $archive, SHA256 $sha"
+          echo "built dist/frameledger-$TAG.zip, SHA256 $sha"
           py python -I scripts/release_notes.py "$version" --sha256 "$sha" > dist/notes.md
+
+      # The write token reaches this step alone, which runs only gh.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=dist/frameledger-$TAG.zip
           theme=$(sed -n 's/^\*\*Theme:\*\* *//p' dist/notes.md | head -n 1)
           title="${TAG#v}${theme:+ — $theme}"
           if [[ $TAG == *-* ]]; then

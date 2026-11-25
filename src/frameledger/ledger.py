@@ -300,6 +300,18 @@ class _Reader:
                         "buffer was full", number)
 
     def row(self, number: int, text: str) -> None:
+        """Read one row line. A bad quote is forgiven only on a row every
+        rule accepts: one breached is not also forgiven (Vestige,
+        ExperiRays)."""
+        breaches = len(self.run.breaches)
+        self._read_row(number, text)
+        if len(self.run.breaches) == breaches and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
+            # read as releases before FLED-0090 read it
+            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
+                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
+                        "forgives it", number, "row_quoting")
+
+    def _read_row(self, number: int, text: str) -> None:
         try:
             fields = next(csv.reader([text])) if '"' in text else text.split(",")
         except csv.Error as error:  # such as a field longer than csv's limit (ExperiRays)
@@ -308,10 +320,6 @@ class _Reader:
         if len(fields) != 7:
             self.breach(number, "row", f"a row has 7 fields; this line has {len(fields) if text else 0}")
             return
-        if '"' in text and not QUOTED_ROW_RE.fullmatch(text):  # read as releases before FLED-0090 read it
-            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
-                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
-                        "forgives it", number, "row_quoting")
         run_id, segment, frame, category, name, depth, value = fields
         problem = _row_problem(run_id, segment, frame, category, name, depth, value, self.run_id)
         if problem:

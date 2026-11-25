@@ -503,6 +503,22 @@ def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []  # its file is deleted, as a stopped run's is
 
 
+@pytest.mark.parametrize("command", ["true", "exit 4"], ids=["no file", "a failing exit"])
+def test_a_stop_as_the_command_exits_is_named_first(tmp_path, monkeypatch, command):
+    """INV-80: a stop that arrives as the command exits is the reason given,
+    whatever else the command did (ExperiRays)."""
+    real_wait = alternate._wait
+
+    def wait_then_stop(process, stops):
+        code = real_wait(process, stops)
+        os.kill(os.getpid(), signal.SIGTERM)
+        return code
+
+    monkeypatch.setattr(alternate, "_wait", wait_then_stop)
+    stopped = alternate.run_all({"old": command}, alternate.plan(str(tmp_path), ["old"], 1, 0))
+    assert stopped is not None and "SIGTERM" in stopped["reason"], stopped
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="SIGHUP is POSIX")
 def test_an_ignored_hangup_stays_ignored(tmp_path):
     """INV-80: under nohup, SIGHUP starts ignored, so a closed terminal must

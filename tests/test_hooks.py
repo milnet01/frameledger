@@ -58,6 +58,7 @@ def test_a_link_to_an_anchor_in_a_file_that_exists_passes(tmp_path):
     assert done.returncode == 0, done.stderr
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes through a read-only folder")
 def test_a_hook_that_cannot_keep_its_list_fails(tmp_path):
     repo(tmp_path)
     (tmp_path / "fine.md").write_text("Nothing to check.\n", encoding="utf-8")

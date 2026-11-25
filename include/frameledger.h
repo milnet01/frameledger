@@ -268,9 +268,10 @@ static inline size_t fled_i_put_text(char *dst, const char *src)
 /* Copies src into dst, which holds cap bytes, with every quote, backslash,
    control character and DEL escaped for a JSON string, so fled_open
    always takes the result. A byte that does not begin a well-formed UTF-8
-   character, such as a Latin-1 one, is written as �, the
-   replacement character. It adds no surrounding quotes, and NUL-terminates
-   dst when cap is above zero. Other bytes, UTF-8 included, pass through.
+   character, such as a Latin-1 one, is written as the six characters
+   \ufffd, the JSON escape of the replacement character. It adds no
+   surrounding quotes, and NUL-terminates dst when cap is above zero.
+   Other bytes, UTF-8 included, pass through.
    Returns the length the whole escaped text needs, not counting the NUL,
    so a result of cap or more means dst was cut short; never inside an
    escape or a character. */

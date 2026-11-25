@@ -30,7 +30,7 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   or static line that is not UTF-8; `fled_row` refuses a segment that is
   not UTF-8. After any refusal, the writer's new `refused` field names
   the parameter. `fled_json_escape` writes a byte that is not UTF-8 as
-  `�`, so its output still opens. `FLED_ROW_MAX` now has room for
+  the escape `\ufffd`, so its output still opens. `FLED_ROW_MAX` now has room for
   a depth where `int` is 64 bits, and the header's internal names are no longer ones C++
   reserves. The kit's build script fails when a driver's output cannot
   be written, rather than keeping a cut-short expected file, and names
@@ -52,8 +52,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   from `tested-10` on.
 - The reader no longer misreads or silently lets through malformed lines
   (FLED-0090). A static-line number too large for a double, such as `1e400`, and a
-  row quoted against RFC 4180 now give the new warning
-  `forgiven_breach`, whose `--json` entry names the rule in a new
+  row quoted against RFC 4180, where it breaks no other rule, now give
+  the new warning `forgiven_breach`, whose `--json` entry names the rule in a new
   `rule` field; schema 1 still reads them, as before. Such a number is
   shown as its digits in a JSON string, so `report --json` no longer
   fails on it. A close line where the column line belongs is read as the close
