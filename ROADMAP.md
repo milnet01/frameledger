@@ -2421,7 +2421,7 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0097] **Names and comments say what the code does.**
+- ✅ [FLED-0097] **Names and comments say what the code does.**
   Review: Debt (readability, all lanes). Every readability
   finding not named in another item of this section, including:
   - HIGH: local-ci.sh:29-31 (the hook reads git config, set
@@ -2447,6 +2447,12 @@ re-checked against the source before its fix.
   FLED-0089 to FLED-0096 is fixed, or queued: the pre-commit hook's
   repeated sed on FLED-0107, the workflow repeats on FLED-0113, the
   floor block's place on FLED-0101.
+  Shipped 2026-11-25: 98cf8b8 (the fixes; it replaced ec0d1ca, which had
+  left most files unstaged) and 15cb16d (Vestige's, UT Ants', DOOM Ants'
+  and ExperiRays' reviews folded: check_docs' fence and citation rules,
+  the last positional Timed read, comments made true). Queued from it:
+  FLED-0115 (the variants header); notes on FLED-0101, FLED-0107 and
+  FLED-0113.
   **Layman:** Fix comments that are wrong and names that mislead, so the next person reading the code is not misled.
   Kind: review-fix.
   Source: review-2026-11-24.
