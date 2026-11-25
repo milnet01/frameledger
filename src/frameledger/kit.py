@@ -11,6 +11,7 @@ bytes they are.
 
 from __future__ import annotations
 
+import contextlib
 import pkgutil
 from pathlib import Path
 
@@ -52,7 +53,8 @@ def names() -> list[str]:
 def write(directory: str) -> list[str]:
     """Write the kit into `directory`, made when missing, and return the
     names written. Raises LedgerError, writing nothing, when `directory`
-    holds anything."""
+    holds anything; and when a write fails, after removing what it wrote,
+    so a second try is not refused as a full directory."""
     target = Path(directory)
     if target.exists() and not target.is_dir():
         raise ledger.LedgerError("is not a directory", directory)
@@ -60,14 +62,28 @@ def write(directory: str) -> list[str]:
         raise ledger.LedgerError("already holds files; the kit is written only into an empty or missing "
                                  "directory", directory)
     contents = {name: _data(name) for name in names()}  # all read first, so a missing one writes nothing
+    made = not target.exists()
+    written: list[Path] = []
     try:
         target.mkdir(parents=True, exist_ok=True)
         for name, data in contents.items():
             with open(target / name, "xb") as stream:
+                written.append(target / name)  # created, so ours to remove, even if the write fails
                 stream.write(data)
     except OSError as error:
+        _take_back(written, target if made else None)
         raise ledger.LedgerError(error.strerror or "cannot be written", str(error.filename or directory)) from error
     return list(contents)
+
+
+def _take_back(written: list[Path], made: Path | None) -> None:
+    """Remove the files a failed write made, and the directory when it made
+    that too. Best effort: the write's own error is the one reported."""
+    with contextlib.suppress(OSError):
+        for path in written:
+            path.unlink(missing_ok=True)
+        if made is not None:  # parents made with it stay; only DIR was asked for
+            made.rmdir()
 
 
 def _data(name: str) -> bytes:

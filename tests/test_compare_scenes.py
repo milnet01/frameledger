@@ -189,6 +189,22 @@ def test_nothing_judged(capsys, tmp_path):
     assert out["summary"][1].startswith("No scene could be judged:")
 
 
+def test_a_refused_scenes_runs_count_as_read(capsys, tmp_path):
+    """§ 4.14 step 2: --measure is refused only when a named measure is in
+    no scene's runs, and a refused scene's runs were read, as § 4.16 says
+    of a refused variant's. Here gpu/water is only in `d`, refused for its
+    device, so `c`, judged on gpu/fog, gives the command its verdict."""
+    files = Files(tmp_path)
+    water, fog = {**alike(10.0), ("gpu", "water"): 1.0}, {**alike(10.0), ("gpu", "fog"): 1.0}
+    slower_fog = {**alike(10.0), ("gpu", "fog"): 2.0}
+    old = [*(files.run("c", {"view:1": fog}) for _ in range(3)), *(files.run("d", {"view:1": water}) for _ in range(3))]
+    new = [*(files.run("c", {"view:1": slower_fog}) for _ in range(3)),
+           *(files.run("d", {"view:1": water}, device="NVIDIA GeForce RTX 5080") for _ in range(3))]
+    code, out = by_scene(capsys, old, new, "--measure", "gpu/water", "--measure", "gpu/fog")
+    assert (code, out["verdict"]) == (1, "fail"), out["summary"]
+    assert (scene(out, "c")["verdict"], scene(out, "d")["verdict"]) == ("fail", "unjudged")
+
+
 def three_segments(view_1: float, view_2: float, view_3: float) -> dict:
     """A view kind whose gpu/opaque median is view:3's, which holds most frames."""
     return {"view:1": (alike(view_1), 50), "view:2": (alike(view_2), 50), "view:3": (alike(view_3), 150)}

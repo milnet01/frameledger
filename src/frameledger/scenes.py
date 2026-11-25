@@ -149,9 +149,9 @@ def _judge(name: str, old: list[str], new: list[str], overrides: dict[str, str],
            all_frames: bool) -> tuple[dict, set[str] | None, set[str] | None]:
     """One scene's entry; the overridden fields that differed in none of
     its runs, None when its runs were not read; and the names in
-    `named_measures` none of its runs has: every name for a scene left
-    out for lacking them all, and None for any other unjudged scene,
-    which says nothing of which names it has."""
+    `named_measures` none of its runs has, for a scene whose runs were
+    read: judged, refused, or left out for lacking them all. None for
+    any other unjudged scene, which says nothing of which names it has."""
     entry = {"scene": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
              "segment": None, "compare": None, "warnings": [], "generated": []}
     missing = [label for label, paths in (("old", old), ("new", new)) if not paths]
@@ -183,9 +183,9 @@ def _judge(name: str, old: list[str], new: list[str], overrides: dict[str, str],
         return entry, unused, absent
     entry["compare"] = built["result"]
     entry["warnings"] = [w for w in built["warnings"] if w["code"] != "override_unused"]
-    if built["verdict"] == "error":  # refused
+    if built["verdict"] == "error":  # refused, so its compare looked for no measure; its runs were still read
         entry["reason"] = built["reason"]
-        return entry, unused, None
+        return entry, unused, set(compare.absent_names(old_runs + new_runs, named_measures))
     entry["verdict"], entry["reason"] = built["verdict"], built["reason"]
     if built["verdict"] == "fail":
         entry["measure"] = compare.worse_measure(built["result"]["measures"])

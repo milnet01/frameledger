@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 import cli
+import ledger
+import selftest
 
 ROOT = Path(__file__).parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -64,6 +66,23 @@ def test_an_analyser_fault_is_exit_3(capsys, monkeypatch):
     assert printed.out == "" and "RuntimeError: a bug" in printed.err
 
 
+@pytest.mark.parametrize(("argv", "code"), [
+    (["check", "x.csv"], 3),
+    (["bisect", "--tested", "x.csv", "--measure", "gpu/opaque", "--kind", "view", "--bad-above", "10"], 128),
+], ids=["a command", "bisect"])
+def test_a_faults_traceback_is_cleaned(capsys, monkeypatch, argv, code):
+    """§ 4.8: standard error is cleaned, a traceback's too. Its message can
+    quote a run file, so an escape in it is shown, never obeyed."""
+    def broken(*args):
+        raise RuntimeError("\x1b[2Jengine")
+
+    monkeypatch.setattr(cli, "_dispatch", broken)
+    monkeypatch.setattr(cli, "_bisect", broken)
+    assert cli.main(argv) == code
+    err = capsys.readouterr().err
+    assert "\x1b" not in err and "RuntimeError: \\x1b[2Jengine" in err, err
+
+
 @pytest.mark.parametrize(("error", "said"), [
     (PermissionError(13, "Permission denied", os.fsencode("café")), "café: Permission denied"),
     (OSError(18, "Invalid cross-device link", "a", None, "b"), "a -> b: Invalid cross-device link"),
@@ -92,6 +111,21 @@ def test_selftest(capsys):
     assert cli.main(["--selftest", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert (out["command"], out["verdict"]) == ("selftest", "pass")
+
+
+def test_a_check_that_raises_fails_alone(capsys, monkeypatch):
+    """§ 4.7: --selftest exits 0 or 1. A check that raises, as a broken
+    copy's can, fails by name, and the other checks still run."""
+    def broken(data):
+        raise ledger.LedgerError("a reader fault")
+
+    monkeypatch.setattr(selftest, "_report", broken)
+    assert cli.main(["--selftest", "--json"]) == 1
+    checks = json.loads(capsys.readouterr().out)["result"]["checks"]
+    failed = [c["name"] for c in checks if not c["pass"]]
+    assert failed == ["a missing GPU result is left out, not counted as zero",
+                      "the remainder subtracts depth-0 rows only"]
+    assert len(checks) > len(failed)
 
 
 def test_directory_run_form():

@@ -31,7 +31,10 @@ POSIX = os.name == "posix"
 SAFE_CHARS = "._-/:" if POSIX else "._-/\\:~"
 SAFE_DIR = re.compile(f"[A-Za-z0-9{re.escape(SAFE_CHARS)}]+")
 # Windows' Ctrl-Break arrives as SIGBREAK, which stops a run as Ctrl-C does.
-STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM) + ((signal.SIGBREAK,) if hasattr(signal, "SIGBREAK") else ())
+# A hangup (a closed terminal, a dropped SSH session) stops one too: the
+# command has its own session, so only alternate hears it.
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM) + tuple(
+    getattr(signal, name) for name in ("SIGHUP", "SIGBREAK") if hasattr(signal, name))
 # Windows has no SIGKILL, and KILL must differ from every stop signal there
 # too (UT Ants), so it is None and _signal_windows_tree kills.
 KILL = getattr(signal, "SIGKILL", None)
@@ -91,7 +94,7 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
     § 4.15's `stopped`, after ending the failed command's processes and
     deleting its file.
 
-    While the commands run, Ctrl-C and SIGTERM are only recorded, never
+    While the commands run, a stop signal is only recorded, never
     raised, so a stop cannot land between two steps; each wait checks
     for one (POLL_S)."""
     stops: list[int] = []
@@ -140,6 +143,8 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
         return (None if code < 0 else code), _exit_reason(code) + stuck
     if not os.path.exists(path):
         return None, f"the command wrote no file at {path}"
+    if stops:  # it came as the command exited; after the last run, nothing else would see it
+        return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
     return code, None
 
 

@@ -88,6 +88,30 @@ def test_kit_refuses_a_full_directory(capsys, tmp_path):
     assert [path.name for path in tmp_path.iterdir()] == ["notes.txt"]
 
 
+@pytest.mark.parametrize("made", [True, False], ids=["an empty directory", "a missing one"])
+def test_a_failed_kit_leaves_nothing(capsys, tmp_path, monkeypatch, made):
+    """A kit that fails part-way, as on a full disk, takes back what it
+    wrote, so a second try is not refused as a full directory."""
+    target = tmp_path / "kit"
+    if made:
+        target.mkdir()
+    opened = []
+
+    def full_disk(path, mode):
+        opened.append(path)
+        if len(opened) == 3:
+            raise OSError(28, "No space left on device", str(path))
+        return open(path, mode)
+
+    monkeypatch.setattr(kit, "open", full_disk, raising=False)
+    assert cli.main(["kit", str(target)]) == 3
+    assert "No space left on device" in capsys.readouterr().err
+    assert (list(target.iterdir()) == []) if made else not target.exists()
+    monkeypatch.undo()
+    assert cli.main(["kit", str(target)]) == 0
+    capsys.readouterr()
+
+
 def test_kit_from_the_release(tmp_path):
     """INV-116: run from the release .pyz, kit writes the same files as
     from the tree."""

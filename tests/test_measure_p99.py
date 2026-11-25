@@ -127,6 +127,10 @@ def test_too_few_frames(capsys, tmp_path):
     assert any("999 frames" in sentence for sentence in out["summary"])
     code, text = compare(capsys, old, new, "gpu/X:p99", json_out=False)
     assert "too few, 999 frames" in text  # listed, never absent
+    table = text.split("old and new as the runs' centre:\n")[1].split("\n\n")[0].splitlines()
+    table = [line for line in table if line.startswith("  ")]  # the sentence after it is not the table's
+    assert any("too few, 999 frames" in line for line in table)
+    assert max(len(line) for line in table) <= 100, table  # § 4.8, with the frames in the verdict cell
 
     old, new = sets(tmp_path, holding=1000)
     code, out = compare(capsys, old, new, "gpu/X:p99")

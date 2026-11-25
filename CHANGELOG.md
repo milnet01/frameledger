@@ -20,6 +20,20 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- Judging and printing give the documented answer in edge cases
+  (FLED-0091). `compare --by-scene --measure` no longer calls a measure
+  missing when only a scene refused for a differing field has it. A
+  `bisect --skip-straddle` skip now says its warnings, as its JSON did.
+  `alternate` stops on a hangup (a closed terminal or SSH session), as on
+  Ctrl-C, instead of dying and leaving the engine running, and a stop as
+  the last run ends is no longer ignored. `report --html` leaves the old
+  page in place when the report fails before printing. A fault's
+  traceback is cleaned as other error text is. `--selftest` counts a
+  check that crashes as failed and still runs the rest, rather than
+  exiting 3. `kit` removes what it wrote when a write fails part-way, so
+  a retry is not refused. A compare's table of measures stays within 100
+  columns with a `:p99` verdict, and bisect's runs table stays lined up
+  from `tested-10` on.
 - The reader no longer misreads or silently lets through malformed lines
   (FLED-0090). A static-line number too large for a double, such as `1e400`, and a
   row quoted against RFC 4180 now give the new warning

@@ -471,6 +471,18 @@ def test_tested_straddle(capsys, tmp_path):
     capsys.readouterr()
 
 
+def test_a_straddle_skip_says_its_warnings(capsys, tmp_path):
+    """§ 4.11's opening sentences: why it skips, then one per kind of
+    warning, so a --skip-straddle skip says the warnings its JSON holds."""
+    tested = [run(10.0, dirty=True), run(10.001)]
+    code, result = bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "10.000", "--skip-straddle")
+    assert code == 125
+    assert [w["code"] for w in result["warnings"]] == ["dirty_build"]
+    said = result["summary"]
+    assert said[0].startswith("The tested runs fall on both sides of the line")
+    assert said[1].startswith("Warning: tested-1:") and said[-1] == bisecting.SKIP_SENTENCE, said
+
+
 def test_text_names_the_verdict(capsys, tmp_path):
     path = tmp_path / "t.csv"
     path.write_text(run(12.3), encoding="utf-8")
@@ -478,6 +490,20 @@ def test_text_names_the_verdict(capsys, tmp_path):
     out = capsys.readouterr().out
     assert "gpu/opaque median in view segments is 12.300 ms, above the threshold of 11.000 ms: " \
            "bad (exit 1)." in out
+
+
+def test_runs_table_fits_long_names(capsys, tmp_path):
+    """The runs table keeps its columns lined up from tested-10 on, the
+    first name wider than the usual 8 characters."""
+    paths = []
+    for i in range(1, 11):
+        path = tmp_path / f"t{i}.csv"
+        path.write_text(run(12.3), encoding="utf-8")
+        paths.append(str(path))
+    assert cli.main(["bisect", "--tested", *paths, *OPAQUE, "--bad-above", "11.000"]) == 1
+    lines = capsys.readouterr().out.split("Runs, with their ms:\n")[1].splitlines()
+    values = [line.index("12.300") for line in lines if line.startswith("  tested-")]
+    assert len(values) == 10 and len(set(values)) == 1, lines
 
 
 # INV-41: every tested run is checked, and an empty or headerless file skips.
@@ -503,6 +529,15 @@ def test_skip_any_tested_run(capsys, tmp_path):
     code, result = bisect(capsys, tmp_path, [run(10.0)], "--measure", "gpu/opaque", "--segment", "view:9",
                           "--bad-above", "10.000")
     assert code == 125 and "its segments are view:1" in result["summary"][0]
+
+
+def test_a_broken_runs_entry_has_every_key(capsys, tmp_path):
+    """FLED-0041 § 4.5: a run that breaks the format gives the short entry,
+    with every key a readable run's entry has, the rest null."""
+    code, result = bisect(capsys, tmp_path, [run(20.0), "not a run\n"], *OPAQUE, "--bad-above", "10.000")
+    whole, broken = result["result"]["runs"]
+    assert code == 125 and list(broken) == list(whole)
+    assert {k for k, v in broken.items() if v is not None} == {"name", "set", "path"}
 
 
 # INV-42: a broken reference stops, by name and without its path.

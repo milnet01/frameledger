@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 WIDTH = 100  # § 4.8: text tables no wider than 100 columns
 GAP = 2  # spaces between a per-run table's columns
+MEASURE_WIDTH = 40  # a compare's measure column, unless a long verdict needs some of it
 STATIC_LINES = 20  # UT Ants' review: a large static line must not bury the ranking
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
 
@@ -301,14 +302,19 @@ def _compare_body(result: dict) -> list[Block]:
     for unit, title in (("ms", "Measures"), ("MB", "Memory measures")):
         rows = [m for m in changed if m["unit"] == unit]
         if rows:
+            verdicts = [_verdict_cell(m) for m in rows]
+            # Besides the measure, a line is 52 wide before its verdict: the indent and four 10-wide
+            # numbers, each after two spaces, then two more. A long verdict ("too few, 412 frames")
+            # narrows the measure, so the line stays within WIDTH (§ 4.8).
+            named = min(MEASURE_WIDTH, WIDTH - 52 - max(map(len, verdicts)))
             blocks.append(Table(
                 f"{title} that moved, are too noisy to judge or have too few frames, old and new as the runs' "
                 "centre:",
-                [Column("measure", 40, fit=_fitter(40)), Column(f"old {unit}", 10, True),
+                [Column("measure", named, fit=_fitter(named)), Column(f"old {unit}", 10, True),
                  Column(f"new {unit}", 10, True), Column("change", 10, True), Column("spread", 10, True),
                  Column("verdict")],
                 [[_measure_name(m), f"{m['old_centre']:.3f}", f"{m['new_centre']:.3f}", f"{m['change']:+.3f}",
-                  f"{m['spread']:.3f}", _verdict_cell(m)] for m in rows]))
+                  f"{m['spread']:.3f}", verdict] for m, verdict in zip(rows, verdicts, strict=True)]))
     unchanged = len(compared["measures"]) - len(changed)
     blocks += [f"{unchanged} of {len(compared['measures'])} measures unchanged.", ""]
     if compared.get("named_measures") and compared["measures"]:
@@ -333,10 +339,11 @@ def _bisect_body(result: dict) -> list[Block]:
     if not bisected["runs"]:  # a threshold dry run reads no runs
         return []
     unit = bisected["measure"]["unit"]
+    named = max(8, *(len(r["name"]) for r in bisected["runs"]))  # tested-10 on is 9 wide
     return [Table(f"Runs, with their {unit}:", [Column("run"), Column(unit, right=True), Column("path")],
                   [[r["name"], "-" if r["value"] is None else format(r["value"], ".3f"), r["path"]]
                    for r in bisected["runs"]],
-                  text_layout=lambda t: [_fit(f"  {name:<8}  {value:>14}  {path}", WIDTH)
+                  text_layout=lambda t: [_fit(f"  {name:<{named}}  {value:>14}  {path}", WIDTH)
                                          for name, value, path in t.rows])]
 
 

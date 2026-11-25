@@ -461,7 +461,10 @@ def main(argv: list[str] | None = None) -> int:
             _write(f"frameledger {VERSION}\n")
             return PASS
         result = _dispatch(args)
-        _write(print_as(result))
+        text = print_as(result)
+        if getattr(args, "page", None) is not None:  # report --html: rendered, so only printing can fail now
+            atomic.write(args.html, args.page, overwrite=True)
+        _write(text)
     except ledger.LedgerError as error:
         _complain(error)
         return ERROR
@@ -473,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
         _complain(_os_error(error))
         return ERROR
     except Exception:  # a bug in the analyser: exit 1 would read as a regression (Vestige, UT Ants, DOOM Ants)
-        traceback.print_exc()
+        _print_fault()
         return ERROR
     return result["exit_code"]
 
@@ -534,7 +537,7 @@ def _bisect_main(argv: list[str]) -> int:
     except OSError as error:
         _complain(_os_error(error))
     except Exception:  # a bug in the analyser must not mark the commit bad
-        traceback.print_exc()
+        _print_fault()
     return STOP
 
 
@@ -548,6 +551,13 @@ def _complain(error: ledger.LedgerError) -> None:
     print(f"frameledger: {render.visible(ledger.clip(str(error), STDERR_MOST))}", file=sys.stderr)
     if isinstance(error, _UsageError):  # argparse's text, prog fixed as "frameledger": nothing to clean
         print(error.usage, file=sys.stderr)
+
+
+def _print_fault() -> None:
+    """The traceback of the exception being handled, cleaned line by line
+    as all standard error is (§ 4.8): its message can quote a run file."""
+    for line in traceback.format_exc().splitlines():
+        print(render.visible(line), file=sys.stderr)
 
 
 def _os_error(error: OSError) -> ledger.LedgerError:
@@ -679,7 +689,7 @@ def _check(args: argparse.Namespace) -> dict:
 
 def _kit(directory: str) -> dict:
     """§ 4.19: exit 0 when the kit is written; 3, writing nothing, when the
-    directory holds anything."""
+    directory holds anything, or when a write fails part-way."""
     written = kit.write(directory)
     return _result("kit", "none", PASS, [f"Wrote the kit to {directory}; its README.txt says how to use it."], [],
                    {"kit": {"directory": directory, "files": written}})
@@ -687,8 +697,10 @@ def _kit(directory: str) -> dict:
 
 def _report(args: argparse.Namespace) -> dict:
     """§ 4.7: exit 0, or 3 when the file cannot be read or breaks the format.
-    § 4.21: with --html the page is written first, whole or not at all, so
-    a page that cannot be written is exit 3 with nothing printed."""
+    § 4.21: with --html the page is made here and kept as args.page; main
+    writes it, whole or not at all, once the output is rendered and before
+    it is printed. So a page that cannot be written is exit 3 with nothing
+    printed, and a report that fails before printing leaves PAGE as it was."""
     budget = _page_budget(args)
     if args.html is not None:
         _refuse_page(args.html, args.file)
@@ -700,7 +712,7 @@ def _report(args: argparse.Namespace) -> dict:
                        [{"code": "file_error", "message": str(error)}], {})
     result = _result("report", "none", PASS, built["summary"], built["warnings"], built["result"])
     if args.html is not None:
-        atomic.write(args.html, picture.page(result, run, budget), overwrite=True)
+        args.page = picture.page(result, run, budget)
     return result
 
 

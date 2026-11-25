@@ -1,12 +1,11 @@
-"""Compare labelled sets of runs (S4, S5's refusal half, S16), and give
-one commit's bisect verdict (S17).
+"""Compare labelled sets of runs (S4, S5's refusal half, S16). The bisect
+verdict (S17, § 4.11) is bisecting.py's, built on this module's values.
 
-The rules are docs/specs/FLED-0001-run-file-format.md § 4.10 and, for
-the bisect, § 4.11. Each run gives one value per measure; a measure is
-judged by its own spread and a floor, so a pass that moved is found even
-when the frame total is too noisy to judge. Runs are named by set and
-order (old-1, new-2, tested-1), never by path, in every sentence and
-warning.
+The rules are docs/specs/FLED-0001-run-file-format.md § 4.10. Each
+run gives one value per measure; a measure is judged by its own spread
+and a floor, so a pass that moved is found even when the frame total
+is too noisy to judge. Runs are named by set and order (old-1, new-2,
+tested-1), never by path, in every sentence and warning.
 """
 
 from __future__ import annotations
@@ -265,6 +264,17 @@ def run_entry(named: Named, limits: LoadLimits = DEFAULT_LIMITS) -> dict:
             "rows_dropped": close["rows_dropped"] if close else None, "finished": close is not None,
             "under_load": [peak for peak, _, _ in limits.under_load(header)],
             "generated_frames": generated.count(named.run)}
+
+
+# run_entry's keys after name, set and path; tests/test_bisect.py checks the two agree.
+_RUN_FACTS = ("run_id", "commit", "dirty", "started_utc", "rows_dropped", "finished", "under_load",
+              "generated_frames")
+
+
+def short_run_entry(name: str, label: str, path: str) -> dict:
+    """run_entry's keys for a run with no header to give them: its name,
+    set and path, the rest null (FLED-0041 § 4.5)."""
+    return {"name": name, "set": label, "path": path, **dict.fromkeys(_RUN_FACTS)}
 
 
 def known(run: ledger.Run, field: str):

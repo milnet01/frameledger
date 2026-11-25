@@ -7,6 +7,7 @@ and an engine can run the checks on any machine with Python alone.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from decimal import Decimal
 
 import bisecting
@@ -37,7 +38,8 @@ def _gpu(f: int) -> list[str]:
 
 
 def _sample(rows: list[str], header: str = _HEADER) -> bytes:
-    lines = [header, ledger.COLUMNS, *rows, '# frameledger-close {"rows_dropped":0,"frames":4}']
+    frames = len({row.split(",")[2] for row in rows})
+    lines = [header, ledger.COLUMNS, *rows, f'# frameledger-close {{"rows_dropped":0,"frames":{frames}}}']
     return ("\n".join(lines) + "\n").encode()
 
 
@@ -71,7 +73,8 @@ _GPU_MISSING = _sample([row for row in _IN_ORDER if row != "s1,view:1,1,frame,gp
 # A depth-1 row under each frame's shadows pass, which the remainder must not subtract.
 _NESTED = _sample(_IN_ORDER + [f"s1,view:1,{f},gpu,shadows/inner,1,2.000" for f in range(4)])
 
-# Five frames of 250 ms: three end inside the first second; the fourth
+# Six frames, the first five with a 250 ms wall and the last with none, as
+# a real run's last frame: three end inside the first second; the fourth
 # ends exactly at 1 s, so it is the next window's.
 _QUARTERS = _sample([row for f in range(6) for row in
                      [f"s1,,{f},frame,cpu_span,0,1.000"] + ([f"s1,,{f},frame,wall,0,250.000"] if f < 5 else [])])
@@ -106,31 +109,48 @@ def _budget_verdict(limit: str) -> str:
 
 
 def run() -> list[tuple[str, bool]]:
-    """Each check's name and whether it passed."""
-    good = ledger.read_bytes(_GOOD, "sample")
+    """Each check's name and whether it passed. A check that raises fails,
+    alone: a broken copy must still list what works (§ 4.7's 0 or 1)."""
+    return [(name, _passes(check)) for name, check in _checks()]
+
+
+def _passes(check: Callable[[], bool]) -> bool:
+    try:
+        return check()
+    except Exception:  # any fault in this copy is a failed check, never a crash
+        return False
+
+
+def _good() -> ledger.Run:
+    return ledger.read_bytes(_GOOD, "sample")
+
+
+def _checks() -> list[tuple[str, Callable[[], bool]]]:
     return [
-        ("a conforming sample has no breaches", good.breaches == []),
+        ("a conforming sample has no breaches", lambda: _good().breaches == []),
         ("a negative GPU value is kept and warned on",
-         [n.code for n in good.notices] == ["negative_value"] * 4
-         and good.frames[0][("gpu", "shadows")].thousandths == -4),
+         lambda: [n.code for n in _good().notices] == ["negative_value"] * 4
+         and _good().frames[0][("gpu", "shadows")].thousandths == -4),
         ("CRLF line endings read the same as LF",
-         ledger.read_bytes(_GOOD.replace(b"\n", b"\r\n"), "sample") == good),
+         lambda: ledger.read_bytes(_GOOD.replace(b"\n", b"\r\n"), "sample") == _good()),
         ("GPU rows written late join their own frame",
-         ledger.read_bytes(_sample(_GPU_LATE), "sample").frames == good.frames),
-        ("a missing header is a breach on line 1", _rules(_GOOD.split(b"\n", 1)[1]) == [(1, "header")]),
+         lambda: ledger.read_bytes(_sample(_GPU_LATE), "sample").frames == _good().frames),
+        ("a missing header is a breach on line 1", lambda: _rules(_GOOD.split(b"\n", 1)[1]) == [(1, "header")]),
         ("a comma decimal point is a breach",
-         _rules(_GOOD.replace(b"5.250", b'"5,250"', 1)) == [(4, "value")]),
-        ("a zero frame/wall is a breach", _rules(_GOOD.replace(b"16.667", b"0.000", 1)) == [(5, "wall")]),
-        ("a newer schema is refused", _newer_schema_refused()),
+         lambda: _rules(_GOOD.replace(b"5.250", b'"5,250"', 1)) == [(4, "value")]),
+        ("a zero frame/wall is a breach", lambda: _rules(_GOOD.replace(b"16.667", b"0.000", 1)) == [(5, "wall")]),
+        ("a newer schema is refused", _newer_schema_refused),
         ("a missing GPU result is left out, not counted as zero",
-         _report(_GPU_MISSING)["missing_gpu_frames"] == 1 and _gpu_figure(_report(_GPU_MISSING), "gpu_span") == 12.0),
-        ("the remainder subtracts depth-0 rows only", _gpu_figure(_report(_NESTED), "gpu_remainder") == 11.004),
+         lambda: _report(_GPU_MISSING)["missing_gpu_frames"] == 1
+         and _gpu_figure(_report(_GPU_MISSING), "gpu_span") == 12.0),
+        ("the remainder subtracts depth-0 rows only", lambda: _gpu_figure(_report(_NESTED), "gpu_remainder") == 11.004),
         ("a window counts the frames ending inside it",
-         _floor_windows(_QUARTERS) == [{"start_s": 0.0, "frames": 3, "fps": 3, "mean_ms": 250.0, "pass": True}]),
+         lambda: _floor_windows(_QUARTERS)
+         == [{"start_s": 0.0, "frames": 3, "fps": 3, "mean_ms": 250.0, "pass": True}]),
         ("a compare of a run with itself passes, and a slower pass fails it",
-         _compare_verdict(_GOOD) == "pass" and _compare_verdict(_GOOD.replace(b"5.250", b"6.250")) == "fail"),
+         lambda: _compare_verdict(_GOOD) == "pass" and _compare_verdict(_GOOD.replace(b"5.250", b"6.250")) == "fail"),
         ("a bisect calls a value at the threshold good and one above it bad",
-         _bisect_verdict("5.250") == "good" and _bisect_verdict("5.249") == "bad"),
+         lambda: _bisect_verdict("5.250") == "good" and _bisect_verdict("5.249") == "bad"),
         ("a pass at its budget holds, and one over it fails",
-         _budget_verdict("5.250") == "pass" and _budget_verdict("5.249") == "fail"),
+         lambda: _budget_verdict("5.250") == "pass" and _budget_verdict("5.249") == "fail"),
     ]

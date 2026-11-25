@@ -137,8 +137,9 @@ def bisect(wanted: Wanted, tested: list[Loaded], good: list[Loaded], bad: list[L
             notices = _unused_overrides(refs, overrides)
     except _Stop as stop:
         verdict, sentences, value, refused = "stop", [str(stop), STOP_SENTENCE], None, stop.refused
-    except _Skip as skip:
-        verdict, sentences, value, refused = "skip", [*skip.sentences, SKIP_SENTENCE], None, []
+    except _Skip as skip:  # a straddle skips after the tested runs' notices are made; § 4.11 says them
+        sentences = [*skip.sentences, *run_report.warning_sentences(notices), SKIP_SENTENCE]
+        verdict, value, refused = "skip", None, []
         skip_reason = skip.reason
     else:
         verdict, refused = ("bad" if value > line else "good"), []
@@ -404,9 +405,7 @@ def _entry(r: _Run, value: int | None) -> dict:
     format, may have no header, so it gives only its name, set and path:
     the short entry, with compare's other keys null (FLED-0041 § 4.5)."""
     if r.run is None or r.run.breaches:
-        entry = {"name": r.name, "set": r.set, "path": r.path, "run_id": None, "commit": None,
-                 "dirty": None, "started_utc": None, "rows_dropped": None, "finished": None,
-                 "under_load": None, "generated_frames": None}
+        entry = compare.short_run_entry(r.name, r.set, r.path)
     else:
         entry = compare.run_entry(r)
     return {**entry, "value": None if value is None else _number(value)}

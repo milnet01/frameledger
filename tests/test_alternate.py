@@ -300,11 +300,12 @@ def test_macos_refuses_a_signal_to_an_ended_group():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGTERM are POSIX")
 @pytest.mark.parametrize("target, stop", [("group", signal.SIGINT), ("analyser", signal.SIGINT),
-                                          ("analyser", signal.SIGTERM)])
+                                          ("analyser", signal.SIGTERM),
+                                          ("analyser", getattr(signal, "SIGHUP", None))])  # Windows has none
 def test_interrupted_run_stops(tmp_path, target, stop):
     """INV-80: a stop during new-2 ends it as a failure would, whether the
     signal went to the terminal's whole group (Ctrl-C) or to the analyser
-    alone (kill, timeout, a service manager). The command is compound, so
+    alone (kill, timeout, a service manager, a closed terminal). The command is compound, so
     the shell stays between the analyser and the engine; the engine must
     still end, and its file, written before the stop, be deleted."""
     bench = Bench(tmp_path)
@@ -482,3 +483,21 @@ def test_stop_while_starting(tmp_path, capfd, monkeypatch):
     stopped = alternate.run_all({"old": "sleep 30; : {run}", "new": "sleep 30; : {run}"}, planned)
     assert stopped["run"] == "old-1" and "SIGTERM" in stopped["reason"]
     assert started[0].poll() is not None  # the shell was ended and reaped, not left running
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGTERM are POSIX")
+def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch):
+    """INV-80: a stop that arrives as the last run's command exits fails
+    that run, as one during it would; nothing after it would catch it."""
+    real_wait = alternate._wait
+
+    def wait_then_stop(process, stops):
+        code = real_wait(process, stops)
+        os.kill(os.getpid(), signal.SIGTERM)  # recorded, not raised: the command has already exited
+        return code
+
+    monkeypatch.setattr(alternate, "_wait", wait_then_stop)
+    planned = alternate.plan(str(tmp_path), ["old"], 1, 0)
+    stopped = alternate.run_all({"old": "echo x > {run}"}, planned)
+    assert stopped is not None and stopped["run"] == "old-1" and "SIGTERM" in stopped["reason"]
+    assert list(tmp_path.iterdir()) == []  # its file is deleted, as a stopped run's is

@@ -209,6 +209,23 @@ def test_the_page_is_a_new_file(tmp_path):
         assert page.stat().st_mode & 0o777 == 0o644
 
 
+def test_a_failed_render_leaves_the_page(capsys, tmp_path, monkeypatch):
+    """§ 4.21: a report that ends in exit 3 before printing leaves PAGE as
+    it was. Here the text cannot be rendered, as an analyser fault would
+    leave it."""
+    run, page = tmp_path / "run.csv", tmp_path / "page.html"
+    run.write_text(hundred(), encoding="utf-8")
+    page.write_text(EARLIER_PAGE, encoding="utf-8", newline="\n")
+
+    def broken(result):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(cli, "_renderer", lambda args: broken)
+    assert cli.main(["report", str(run), "--html", str(page)]) == cli.ERROR
+    capsys.readouterr()
+    assert page.read_text(encoding="utf-8") == EARLIER_PAGE
+
+
 class HalfWritten:
     """A stream that takes half of what it is given, then fails as a full disk does."""
 

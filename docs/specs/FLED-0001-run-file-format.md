@@ -1754,7 +1754,8 @@ The flags are § 4.10's, with its defaults and bounds.
    (UT Ants). The opening sentence says so plainly: "No scene could be
    judged:", then each scene's reason and each unread file's (DOOM
    Ants, Vestige). It is also `error`, checked first, when a named
-   measure is in no scene's runs. Then the text is only the overrides
+   measure is in no scene's runs, a refused scene's runs included, as
+   § 4.16 counts a refused variant's. Then the text is only the overrides
    sentence and § 4.10's sentence naming it, and the result is only
    `named_measures`, every name given, as for a plain compare (UT Ants,
    DOOM Ants). When some file or some scene's runs went unread, the
@@ -1868,9 +1869,11 @@ Linux and macOS a run also fails when its command exits 0 but a
 process it started is still running 2 seconds later, since that
 process would overlap the next run (UT Ants). The 2 seconds let a
 headless display finish tearing down (DOOM Ants).
-Stopping `alternate` with SIGINT (Ctrl-C) or SIGTERM (`kill`,
-`timeout`, a service manager) fails the running command the same way
-(DOOM Ants).
+Stopping `alternate` with SIGINT (Ctrl-C), SIGTERM (`kill`,
+`timeout`, a service manager) or, on Linux and macOS, SIGHUP (a closed
+terminal or a dropped SSH session) fails the running command the same
+way (DOOM Ants). So does a stop that arrives as the command exits, the
+last run's included.
 
 - **On Linux and macOS each command runs in its own process group**, so
   a stop reaches every process it started, the engine behind a wrapper
@@ -2491,7 +2494,9 @@ check --strict FILE…
 
 **`kit DIR`** writes the kit into `DIR`, from inside the analyser, so
 every release carries it. `DIR` is made when missing. It is exit 3,
-writing nothing, when `DIR` holds anything. The kit is:
+writing nothing, when `DIR` holds anything. A write that fails part-way
+is exit 3 too, and removes the files it wrote, and `DIR` when it made
+it, so a second try is not refused. The kit is:
 
 - `README.txt`, saying how to use it, in plain words.
 - For each case, `NAME.json`, what an engine measured, and `NAME.csv`,
@@ -3696,7 +3701,8 @@ breaks.
   command was killed by signal 9 (SIGKILL)" and `exit_code` is null.
   On Linux and macOS, with new-2's command `cd . && …` writing its file and
   then waiting: SIGINT to `alternate`'s whole process group, SIGINT to
-  `alternate` alone, and SIGTERM to `alternate` alone each give exit
+  `alternate` alone, SIGTERM to `alternate` alone and SIGHUP to
+  `alternate` alone each give exit
   3, `exit_code` null, the signal named in the reason,
   `stopped.finished` old-1, new-1, no `new-2.csv`, and the engine's
   process ended.
@@ -3706,7 +3712,8 @@ breaks.
   Linux and macOS, new-2's command exiting 0 with a child sleeping 30 seconds:
   the reason is "the command left processes running", and the child
   has ended; with a child sleeping 0.3 seconds, every run finishes. A SIGTERM delivered while new-2's command is being started
-  still ends it. A process group that refuses a signal is waited for
+  still ends it, and one delivered as the last run's command exits
+  fails that run. A process group that refuses a signal is waited for
   as one still ending: macOS refuses one to a group whose processes
   have ended and are not yet collected (FLED-0038). One that refuses
   through both waits is reported as a group that did not end.
@@ -3716,6 +3723,7 @@ breaks.
   `tests/test_alternate.py::test_left_processes_fail_the_run`,
   `tests/test_alternate.py::test_brief_leftover_is_waited_for`,
   `tests/test_alternate.py::test_stop_while_starting`,
+  `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`,
   `tests/test_alternate.py::test_interrupted_run_stops`,
   `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`,
   `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, and
@@ -5015,7 +5023,7 @@ it on each release they pin.
 | INV-77 | `tests/test_compare_scenes.py::test_judged_count` |
 | INV-78 | `tests/test_alternate.py::test_alternates_and_compares`, `tests/test_alternate.py::test_text_is_compares` |
 | INV-79 | `tests/test_alternate.py::test_setup_errors_run_nothing` |
-| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group` |
+| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group` |
 | INV-81 | `tests/test_alternate.py::test_engine_output_to_stderr` |
 | INV-82 | `tests/test_compare_load.py::test_peak_is_a_number` |
 | INV-83 | `tests/test_compare_load.py::test_under_load_inconclusive`, `tests/test_compare_load.py::test_load_limit_bounds` |
