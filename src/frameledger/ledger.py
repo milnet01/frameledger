@@ -21,6 +21,8 @@ from typing import NamedTuple
 SCHEMA = 1
 COLUMNS = "run_id,segment,frame,category,name,depth,value"
 HEADER, STATIC, CLOSE = "# frameledger ", "# frameledger-static ", "# frameledger-close "
+BOM = b"\xef\xbb\xbf"
+NOT_UTF8 = "the line is not UTF-8 text"
 
 NAME_MAX = 64
 PART_MAX = 32  # category; segment kind; segment id
@@ -152,22 +154,56 @@ def read(path: str | Path) -> Run:
 def read_bytes(data: bytes, path: str) -> Run:
     """Read a run file's contents; `path` names it in breaches and errors."""
     reader = _Reader(Run(path))
-    lines = data.split(b"\n")
-    if lines[-1] == b"":
-        lines.pop()  # the final line ending, not an empty line
-    if data.startswith(b"\xef\xbb\xbf"):
-        lines[0] = lines[0][3:]  # some Windows editors add a byte-order mark
+    lines = raw_lines(data)
     for number, raw in enumerate(lines, start=1):
-        if raw.endswith(b"\r"):
-            raw = raw[:-1]
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
-            reader.breach(number, "encoding", "the line is not UTF-8 text")
+            reader.breach(number, "encoding", NOT_UTF8)
             continue
         reader.line(number, text)
     reader.finish(len(lines))
     return reader.run
+
+
+def raw_lines(data: bytes) -> list[bytes]:
+    """A text file's lines, undecoded: a byte-order mark at the start
+    skipped (some Windows editors add one), and each line's LF or CRLF
+    taken off. A final line ending ends the last line; it does not start
+    an empty one."""
+    lines = data.removeprefix(BOM).split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    return [line.removesuffix(b"\r") for line in lines]
+
+
+def text_lines(data: bytes, path: str) -> list[str]:
+    """raw_lines(), decoded. Raises LedgerError naming the first line
+    that is not UTF-8."""
+    texts = []
+    for number, raw in enumerate(raw_lines(data), start=1):
+        try:
+            texts.append(raw.decode("utf-8"))
+        except UnicodeDecodeError:
+            raise LedgerError(NOT_UTF8, path, number) from None
+    return texts
+
+
+def keyword_header(text: str, path: str, keyword: str, schema: int) -> dict:
+    """The JSON object after `keyword` on line 1 of a baseline or budget
+    file (§ 4.17, § 4.12). Raises LedgerError unless it is one object
+    whose schema is `schema`."""
+    found, _, rest = text.partition(" {")
+    if found != keyword:
+        raise LedgerError(f"the first line must be '{keyword} {{\"schema\":{schema}}}'", path, 1)
+    try:
+        header = json.loads("{" + rest)
+    except (ValueError, RecursionError):  # a huge integer is a plain ValueError; deep nesting recurses (UT Ants)
+        raise LedgerError("the header is not one JSON object", path, 1) from None
+    value = header.get("schema") if isinstance(header, dict) else None
+    if type(value) is not int or value != schema:  # not True, not 1.0
+        raise LedgerError(f"schema must be {schema}, not {json.dumps(value)}", path, 1)
+    return header
 
 
 class _Reader:

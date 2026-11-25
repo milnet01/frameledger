@@ -310,8 +310,9 @@ def _add_bisect(commands) -> None:
     # Every file list follows its own flag, so a file cannot join the wrong
     # set by being written after --bad (UT Ants).
     bisect.add_argument("--tested", nargs="+", metavar="FILE", help="the runs of the commit under test")
+    frame_measures = ", ".join(f"frame/{n}" for n in bisecting.FRAME_NAMES)
     bisect.add_argument("--measure", required=True, metavar="CATEGORY/NAME",
-                        help="frame/wall, frame/cpu_span, frame/gpu_span, a cpu or gpu pass, or a mem row")
+                        help=f"{frame_measures}, a cpu or gpu pass, or a mem row")
     frames = bisect.add_mutually_exclusive_group(required=True)
     frames.add_argument("--kind", metavar="KIND", help="judge the frames of this segment kind")
     frames.add_argument("--segment", metavar="KIND:ID", help="judge the frames of this one segment")
@@ -626,6 +627,18 @@ def _result(command: str, verdict: str, exit_code: int, summary: list[str],
     }
 
 
+def _file_error_warning(error: ledger.LedgerError) -> dict:
+    return {"code": "file_error", "message": str(error)}
+
+
+def _file_error(command: str, error: ledger.LedgerError, overrides: Sequence[dict] = ()) -> dict:
+    """A command's result when a file it needs cannot be read: exit 3,
+    the error as the summary's last sentence and as the one warning.
+    Any --override is named before it (S5)."""
+    return _result(command, "error", ERROR, [*compare.overrides_sentences(overrides), f"{error}."],
+                   [_file_error_warning(error)], {}, overrides)
+
+
 def _check(args: argparse.Namespace) -> dict:
     """§ 4.7, and § 4.19's --strict and --expect: exit 0 when every file
     conforms, and under --strict has no warning, and under --expect
@@ -641,7 +654,7 @@ def _check(args: argparse.Namespace) -> dict:
         except ledger.LedgerError as error:
             unreadable += 1
             summary.append(f"{error}.")
-            warnings.append({"code": "file_error", "message": str(error)})
+            warnings.append(_file_error_warning(error))
             continue
         files.append({"path": path, "breaches": [
             {"line": b.line, "rule": b.rule, "message": b.message} for b in run.breaches]})
@@ -711,8 +724,7 @@ def _report(args: argparse.Namespace) -> dict:
         run = generated.read(args.file, args.all_frames)
         built = _say_generated(run_report.report(run), run, args.all_frames)
     except ledger.LedgerError as error:
-        return _result("report", "error", ERROR, [f"{error}."],
-                       [{"code": "file_error", "message": str(error)}], {})
+        return _file_error("report", error)
     result = _result("report", "none", PASS, built["summary"], built["warnings"], built["result"])
     if args.html is not None:
         args.page = picture.page(result, run, budget)
@@ -777,8 +789,7 @@ def _floor(args: argparse.Namespace) -> dict:
                                                 windows=not args.no_windows, frames=not args.no_frames,
                                                 allowed=args.allow_frames), run, args.all_frames)
     except ledger.LedgerError as error:
-        return _result("floor", "error", ERROR, [f"{error}."],
-                       [{"code": "file_error", "message": str(error)}], {})
+        return _file_error("floor", error)
     code = VERDICT_EXITS[built["verdict"]]
     return _result("floor", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 
@@ -857,9 +868,7 @@ def _compare_paths(command: str, old: list[str], new: list[str], overrides: dict
                                 [generated.read(p, args.all_frames) for p in new], overrides, _floors(args),
                                 _limits(args), named, baseline=from_baseline, all_frames=args.all_frames)
     except ledger.LedgerError as error:  # S5: the overrides are named even here
-        listed = _listed(overrides)
-        return _result(command, "error", ERROR, [*compare.overrides_sentences(listed), f"{error}."],
-                       [{"code": "file_error", "message": str(error)}], {}, listed)
+        return _file_error(command, error, _listed(overrides))
     if built["absent"]:  # a misspelt name must not pass by judging nothing
         listed = _listed(overrides)
         return _result(command, "error", ERROR,
@@ -924,9 +933,7 @@ def _compare_variants(command: str, sides: dict[str, list[str]], overrides: dict
                                       named, unread_is_unjudged=unread_is_unjudged, baseline=from_baseline,
                                       all_frames=args.all_frames)
     except ledger.LedgerError as error:  # S5: the overrides are named even here
-        listed = _listed(overrides)
-        return _result(command, "error", ERROR, [*compare.overrides_sentences(listed), f"{error}."],
-                       [{"code": "file_error", "message": str(error)}], {}, listed)
+        return _file_error(command, error, _listed(overrides))
     code = VERDICT_EXITS[built["verdict"]]
     return _result(command, built["verdict"], code, built["summary"], built["warnings"],
                    built["result"], built["overrides"])
@@ -1045,8 +1052,7 @@ def _budget(args: argparse.Namespace) -> dict:
         built = _say_generated(budgeting.judge(run, budgeting.read(args.budgets), _warmup_us(args.warmup_s)),
                                run, args.all_frames)
     except ledger.LedgerError as error:
-        return _result("budget", "error", ERROR, [f"{error}."],
-                       [{"code": "file_error", "message": str(error)}], {})
+        return _file_error("budget", error)
     code = VERDICT_EXITS[built["verdict"]]
     return _result("budget", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 

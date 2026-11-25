@@ -4,7 +4,7 @@ INV-65 to INV-67. Every run is built by test_compare's helpers."""
 import re
 
 import cli
-from test_compare import alike, compare, new, old
+from compare_runs import alike, compare, new, old
 
 
 def rows(gpu_mb, opaque=10.0, **more_mem):

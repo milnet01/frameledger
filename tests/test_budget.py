@@ -9,6 +9,8 @@ import json
 import pytest
 
 import cli
+import ledger
+import run_report
 
 HEADER = {
     "schema": 1, "run_id": "r", "engine": "doom-ants", "tool": {"name": "bench", "version": "1.0"},
@@ -156,6 +158,27 @@ def test_dropped_and_unfinished(capsys, tmp_path, incomplete):
 
 
 GOOD = "gpu,x,view,,median,2.000"
+
+
+WHOLE = [frame(x=1.0)] * 201  # frames 49 to 200 end at 0.5 s or later
+HOLED = WHOLE[:100] + [None] + WHOLE[101:]
+
+
+@pytest.mark.parametrize(("frames", "incomplete", "says"), [
+    (WHOLE, {"dropped": 3}, "the writer dropped 3 rows, so the file does not hold the whole run"),
+    (WHOLE, {"close": False}, "the file has no close line, so the run did not finish"),
+    (HOLED, {}, "frame 100 is missing, so the timeline stops there"),
+], ids=["dropped", "unfinished", "a hole"])
+def test_incomplete_in_floors_words(capsys, tmp_path, frames, incomplete, says):
+    """INV-58 and INV-63: budget says why a run is inconclusive in the
+    words floor's frame check uses (run_report.incomplete)."""
+    text = run_text(frames, **incomplete)
+    code, out = budget(capsys, tmp_path, text, budget_text(GOOD), "--warmup-s", "0.5")
+    assert (code, out["summary"][-1]) == (2, f"No budget is over, but the verdict is inconclusive: {says}.")
+    check = run_report.frame_check(ledger.read_bytes(text.encode(), "run.csv"), 500_000, 1_000_000, 0)
+    assert check.reasons == [f"{says[0].upper()}{says[1:]}."]
+
+
 
 
 @pytest.mark.parametrize(("text", "line", "says"), [
@@ -342,7 +365,8 @@ def test_text_and_errors(capsys, tmp_path):
     budget_path.write_text(budget_text(GOOD), encoding="utf-8")
     assert cli.main(["budget", str(run_path), "--budgets", str(budget_path)]) == 0
     text = capsys.readouterr().out
-    assert "Every budget holds" in text and "view: gpu/x median" in text
+    assert "Every budget holds" in text and "view: gpu/x " in text
+    assert "median" not in text  # a median goes unsaid, as in compare's table (render._measure)
     assert all(len(line) <= 100 for line in text.splitlines())
 
     assert cli.main(["budget", str(run_path), "--budgets", str(tmp_path / "none.csv")]) == 3

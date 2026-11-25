@@ -284,12 +284,13 @@ def test_any_expected_file_is_compared(capsys, tmp_path):
 
 
 def test_an_expected_file_not_utf8_is_refused(capsys, tmp_path):
-    """An expected file that is not UTF-8 text is exit 3, naming it."""
+    """An expected file that is not UTF-8 text is exit 3, naming it and the
+    line, as the run, budget and baseline readers do."""
     found = run_file(tmp_path / "found.csv")
     expected = tmp_path / "expected.csv"
     expected.write_bytes(found.read_bytes().replace(b'"s"', b'"s\xff"'))
     assert cli.main(["check", "--expect", str(expected), str(found)]) == 3
-    assert f"{expected}: is not UTF-8 text" in capsys.readouterr().err
+    assert f"{expected}, line 1: the line is not UTF-8 text" in capsys.readouterr().err
 
 
 def test_a_file_breaking_the_format_never_matches(capsys, tmp_path):

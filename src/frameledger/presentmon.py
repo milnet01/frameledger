@@ -116,10 +116,8 @@ def import_capture(capture: str, run_path: str, chosen: Chosen, facts: dict, eng
 def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
     """The capture's column names and its rows, refusing a capture whose
     columns are not PresentMon 2's."""
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]
     try:
-        text = data.decode("utf-8")
+        text = data.removeprefix(ledger.BOM).decode("utf-8")  # whole, as a quoted field may hold a line end
     except UnicodeDecodeError:
         raise ledger.LedgerError("the capture is not UTF-8 text", capture) from None
     reader = csv.reader(io.StringIO(text, newline=""))

@@ -355,8 +355,7 @@ def _budget_body(result: dict) -> list[Block]:
                   [Column("budget", 40, fit=_fitter(40)), Column("limit ms", 10, True),
                    Column("value ms", 10, True), Column("over ms", 10, True), Column("frames", 8, True),
                    Column("verdict")],
-                  [[f"{_kind_name(b['segment_kind'])}: {'  ' * (b['depth'] or 0)}{b['category']}/{b['name']} "
-                    f"{b['statistic']}", f"{b['limit_ms']:.3f}", f"{b['value_ms']:.3f}", f"{b['over_ms']:+.3f}",
+                  [[_measure_name(b), f"{b['limit_ms']:.3f}", f"{b['value_ms']:.3f}", f"{b['over_ms']:+.3f}",
                     str(b["frames"]), "over" if b["over"] else "holds"] for b in budgets["budgets"]])]
 
 
@@ -417,7 +416,7 @@ def _per_run_headers(measures: list[dict]) -> list[str]:
         depths.setdefault((m["category"], m["name"]), set()).add(m["depth"])
     headers = []
     for m in measures:
-        header = f"{m['category']}/{m['name']}" + (" p99" if m["statistic"] == "p99" else "")
+        header = _measure(m)
         if len(kinds) > 1:
             header += f" {_kind_name(m['segment_kind'])}"
         if len(depths[(m["category"], m["name"])]) > 1:
@@ -440,10 +439,16 @@ def _verdict_cell(measure: dict) -> str:
     return f"{verdict}, {min(measure['old_frames'] + measure['new_frames'])} frames"
 
 
+def _measure(measure: dict) -> str:
+    """`gpu/opaque`, or `gpu/opaque p99`: a median goes unsaid."""
+    return f"{measure['category']}/{measure['name']}" + (" p99" if measure["statistic"] == "p99" else "")
+
+
 def _measure_name(measure: dict) -> str:
-    statistic = " p99" if measure["statistic"] == "p99" else ""
-    indent = "  " * measure["depth"]
-    return f"{_kind_name(measure['segment_kind'])}: {indent}{measure['category']}/{measure['name']}{statistic}"
+    """A table row's name: the segment kind, the depth as an indent, then
+    the measure, as `view:   gpu/ssao p99`."""
+    indent = "  " * (measure["depth"] or 0)  # a budget with no depth: the one its name is at, or a span
+    return f"{_kind_name(measure['segment_kind'])}: {indent}{_measure(measure)}"
 
 
 def _fact(value) -> str:

@@ -144,15 +144,8 @@ def _read(path: str) -> Lines:
         data = Path(path).read_bytes()
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be read", path) from error
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]  # a byte-order mark, which check also allows
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise ledger.LedgerError("is not UTF-8 text", path) from error
     lines = Lines()
-    for line in text.split("\n"):
-        line = line.removesuffix("\r")
+    for line in ledger.text_lines(data, path):
         if line.startswith(ledger.HEADER) and lines.header is ABSENT:
             lines.header = _json(line[len(ledger.HEADER):])
         elif line.startswith(ledger.STATIC) and lines.static is ABSENT:

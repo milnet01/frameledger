@@ -7,7 +7,6 @@ else, and never opens a run.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path
@@ -30,11 +29,11 @@ def read(path: str) -> list[str]:
         data = Path(path).read_bytes()
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be read", path) from error
-    texts = _lines(data, path)
+    texts = ledger.text_lines(data, path)
     if not texts:
         raise ledger.LedgerError(f"the file is empty; its first line must be '{KEYWORD} {{\"schema\":{SCHEMA}}}'",
                                  path)
-    _check_header(texts[0], path)
+    ledger.keyword_header(texts[0], path, KEYWORD, SCHEMA)
 
     listed: dict[object, int] = {}  # a run file's _identity -> the line that names it
     runs = []
@@ -67,34 +66,6 @@ def _identity(run: str) -> object:
     system gives one, else its path with links followed."""
     status = os.stat(run)
     return (status.st_dev, status.st_ino) if status.st_ino else os.path.normcase(os.path.realpath(run))
-
-
-def _lines(data: bytes, path: str) -> list[str]:
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]  # some Windows editors add a byte-order mark
-    lines = data.split(b"\n")
-    if lines[-1] == b"":
-        lines.pop()  # the final line ending, not an empty line
-    texts = []
-    for number, raw in enumerate(lines, start=1):
-        try:
-            texts.append(raw.removesuffix(b"\r").decode("utf-8"))
-        except UnicodeDecodeError:
-            raise ledger.LedgerError("the line is not UTF-8 text", path, number) from None
-    return texts
-
-
-def _check_header(text: str, path: str) -> None:
-    keyword, _, rest = text.partition(" {")
-    if keyword != KEYWORD:
-        raise ledger.LedgerError(f"the first line must be '{KEYWORD} {{\"schema\":{SCHEMA}}}'", path, 1)
-    try:
-        header = json.loads("{" + rest)
-    except (ValueError, RecursionError):  # a huge integer is a plain ValueError; deep nesting recurses (UT Ants)
-        raise ledger.LedgerError("the header is not one JSON object", path, 1) from None
-    schema = header.get("schema") if isinstance(header, dict) else None
-    if type(schema) is not int or schema != SCHEMA:  # not True, not 1.0
-        raise ledger.LedgerError(f"schema must be {SCHEMA}, not {json.dumps(schema)}", path, 1)
 
 
 def _resolve(written: str, folder: str) -> str | None:

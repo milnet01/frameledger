@@ -17,7 +17,7 @@ import ledger
 import pytest
 import render
 from test_baseline import started, write_baseline, write_runs
-from test_compare import alike, new, old, run_text
+from compare_runs import alike, new, old, run_text
 from test_compare_scenes import Files, by_scene
 
 

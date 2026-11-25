@@ -237,17 +237,24 @@ def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int) -> F
     timed, _cuts, stop, _end = timeline(run)
     judged = [t for t in timed if t[2] >= warmup_us]
     slow = [t for t in judged if t[3] > budget]
-    reasons = []
-    dropped = run.close["rows_dropped"] if run.close else None
-    if dropped:
-        reasons.append(f"The writer dropped {counted(dropped, 'row')}, so frames may be missing "
-                       "from the timeline.")
-    if run.close is None:
-        reasons.append("The file has no close line, so the run did not finish.")
-    if stop:
-        reasons.append(f"Frame {stop.frame} {stop.why}, so the timeline stops there.")
+    reasons = [f"{reason[0].upper()}{reason[1:]}." for reason in incomplete(run, stop)]
     state = "fail" if len(slow) > allowed else "inconclusive" if reasons or not judged else "pass"
     return FrameCheck(state, judged, slow, reasons)
+
+
+def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
+    """Why a run's frames cannot all be trusted, as clauses for a sentence
+    to join: no close line, dropped rows, and a stop in its timeline.
+    floor, budget and bisect all say it in these words."""
+    reasons = []
+    if run.close is None:
+        reasons.append("the file has no close line, so the run did not finish")
+    elif run.close["rows_dropped"]:
+        reasons.append(f"the writer dropped {counted(run.close['rows_dropped'], 'row')}, so the file does not "
+                       "hold the whole run")
+    if stop:
+        reasons.append(f"{stop}, so the timeline stops there")
+    return reasons
 
 
 def judged_notices(run: ledger.Run, judged: list[tuple]) -> list[ledger.Notice]:

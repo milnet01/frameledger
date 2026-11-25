@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import alternate
-from test_compare import alike, run_text
+from compare_runs import alike, run_text
 
 
 def command_line(words: list[str]) -> str:

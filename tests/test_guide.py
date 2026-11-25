@@ -18,7 +18,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from test_compare import run_text
+from compare_runs import run_text
 
 ROOT = Path(__file__).parent.parent
 GUIDE = ROOT / "docs" / "guide.md"

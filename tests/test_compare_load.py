@@ -10,7 +10,7 @@ import json
 import pytest
 
 import cli
-from test_compare import HEADER, alike, compare, run_text
+from compare_runs import HEADER, alike, compare, run_text
 
 
 def sets(old_wall: float, new_wall: float, old_headers=None, new_headers=None) -> tuple[list, list]:

@@ -9,7 +9,7 @@ import json
 import pytest
 
 import cli
-from test_compare import HEADER, compare, run_text
+from compare_runs import HEADER, compare, run_text
 
 LONG_KIND = "loading_screen_with_a_long_name1"  # 32 bytes, the most a segment kind may hold
 LONG_PASS = "p" * 64  # 64 bytes, the most a name may hold

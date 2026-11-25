@@ -188,6 +188,10 @@ def test_skip(capsys, tmp_path, broken):
     assert code == 125
     assert result["verdict"] == "skip"
     assert "tested-1" in result["summary"][0]
+    why = {"dropped": "the writer dropped 1 row, so the file does not hold the whole run",
+           "unclosed": "the file has no close line, so the run did not finish"}.get(broken)
+    if why:  # in floor's and budget's words (run_report.incomplete)
+        assert result["summary"][0] == f"tested-1 cannot be judged: {why}."
 
 
 def test_skip_names_the_kinds(capsys, tmp_path):
@@ -271,6 +275,17 @@ def test_stop_on_an_internal_error(capsys, tmp_path, monkeypatch):
     monkeypatch.setattr(render, "to_json", broken)
     assert cli.main(stop_args(tmp_path, *OPAQUE, "--bad-above", "10", "--json")) == 128
     capsys.readouterr()
+
+
+def test_a_frame_measure_compare_does_not_judge_is_refused(capsys, tmp_path):
+    """bisect judges the frame measures compare judges, and its refusal
+    names them: a frame row such as fence_wait stops the bisect."""
+    path = tmp_path / "tested.csv"
+    path.write_text(run(1.0), encoding="utf-8")
+    assert cli.main(["bisect", "--tested", str(path), "--measure", "frame/fence_wait", "--kind", "view",
+                     "--bad-above", "1"]) == 128
+    assert capsys.readouterr().err == ("frameledger: --measure frame/fence_wait is not judged; the frame measures "
+                                       "are frame/cpu_span, frame/gpu_span, frame/wall\n")
 
 
 def test_reference_refusal(capsys, tmp_path):

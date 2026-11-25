@@ -8,7 +8,7 @@ segment kind's frame/wall values are exactly those written.
 import json
 
 import cli
-from test_compare import HEADER, compare
+from compare_runs import HEADER, compare
 
 CALM = [("view:1", 16.0)] * 1000
 VERDICT = (0, "pass")  # every run's frame/wall median is 16 ms, so the compare passes

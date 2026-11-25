@@ -10,7 +10,7 @@ from pathlib import Path
 
 import cli
 import scenes
-from test_compare import HEADER, alike
+from compare_runs import HEADER, alike
 
 FRAMES = 120  # per segment: above § 4.10's 100, so a noisy wall can make a scene inconclusive
 

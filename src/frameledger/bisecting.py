@@ -24,7 +24,7 @@ import stats
 VERDICT_CODES = {"good": 0, "bad": 1, "skip": 125, "stop": 128}
 STOP_SENTENCE = "The bisect stops (exit 128)."
 SKIP_SENTENCE = "This commit is skipped (exit 125)."
-FRAME_NAMES = ("wall", "cpu_span", "gpu_span")  # § 4.10's frame measures
+FRAME_NAMES = tuple(dict.fromkeys(name for name, _ in compare.FRAME_MEASURES))  # the frame measures compare judges
 CATEGORIES = ("frame", "cpu", "gpu", "mem")
 FEWEST_REFERENCES = compare.FEWEST_RUNS  # one noisy reference would move the line for every commit
 
@@ -181,7 +181,7 @@ def _judge_references(wanted: Wanted, refs: list[_Run], overrides: dict[str, str
                         f"at least {FEWEST_REFERENCES}, since one noisy reference would move the line "
                         "for every commit.")
     for r in refs:
-        problem = _unreadable(r) or _incomplete(r)
+        problem = _unreadable(r) or "; ".join(run_report.incomplete(r.run))
         if problem:
             raise _Stop(f"{r.name} is a broken reference file: {problem}.")
     refused, _ = compare.refusals(refs, overrides)
@@ -241,7 +241,7 @@ def _tested_values(wanted: Wanted, refs: list[_Run], tested_runs: list[_Run], ov
     if refused:
         raise _Stop(compare.refusal_sentence(refused), refused)
     incomplete = [f"{r.name} cannot be judged: {problem}." for r in tested_runs
-                  if (problem := _incomplete(r))]
+                  if (problem := "; ".join(run_report.incomplete(r.run)))]
     if incomplete:
         raise _Skip(incomplete, "incomplete")
     found = {r.name: _times_by_depth(wanted, r.run) for r in tested_runs}
@@ -271,16 +271,6 @@ def _unreadable(r: _Run) -> str | None:
     if r.run.breaches:
         first = r.run.breaches[0]
         return f"it breaks the run-file format at line {first.line}: {first.message}"
-    return None
-
-
-def _incomplete(r: _Run) -> str | None:
-    """Why a conforming run's rows cannot all be trusted, or None (docs/design.md:
-    "nor a compare that uses them")."""
-    if r.run.close is None:
-        return "it has no close line, so the run did not finish"
-    if r.run.close["rows_dropped"]:
-        return f"the writer dropped {run_report.counted(r.run.close['rows_dropped'], 'row')}"
     return None
 
 

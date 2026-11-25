@@ -93,6 +93,17 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- Messages that said one thing several ways now say it one way (FLED-0096).
+  `floor`, `report`, `budget` and `bisect` give an incomplete run's
+  reasons in the same words: "the writer dropped 3 rows, so the file
+  does not hold the whole run", "the file has no close line, so the run
+  did not finish", "frame 70 is missing, so the timeline stops there".
+  `budget`'s table names a measure as `compare`'s does, leaving a median
+  unsaid (`view: gpu/ssao`, `view: gpu/ssao p99`). A `--expect` file
+  that is not UTF-8 is refused naming the line, as other files are. A
+  run file holding only a byte-order mark is an empty file, as a budget
+  or baseline file already was. `bisect --measure` lists the frame
+  measures in `compare`'s order.
 - A fault inside frameledger exits 3, with its traceback on standard
   error, on every command but bisect (FLED-0089). Before, it was Python's exit 1, which a CI gate reads as a
   regression. `bisect` already turned one into 128. Decided by Vestige,

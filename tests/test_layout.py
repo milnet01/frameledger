@@ -23,7 +23,7 @@ ALLOWED = {
     "survey": {"generated", "run_report", "trust", "stats", "ledger"},
     "scenes": {"compare", "generated", "run_report", "trust", "stats", "ledger"},
     "variants": {"compare", "generated", "run_report", "trust", "stats", "ledger"},
-    "alternate": {"ledger"},
+    "alternate": {"compare", "ledger"},
     "baseline": {"ledger"},
     "atomic": {"ledger"},
     "presentmon": {"atomic", "ledger"},

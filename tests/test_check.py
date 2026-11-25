@@ -47,6 +47,18 @@ def test_missing_header(capsys):
     assert out["verdict"] == "error" and "line 1" in out["summary"][0]
 
 
+@pytest.mark.parametrize("data", [b"", b"\xef\xbb\xbf"], ids=["empty", "a byte-order mark alone"])
+def test_an_empty_file(capsys, tmp_path, data):
+    """§ 4.1: a byte-order mark is skipped, so one alone leaves an empty
+    file, as for a budget or baseline file: one breach, not a first line
+    that is neither header nor column line."""
+    path = tmp_path / "run.csv"
+    path.write_bytes(data)
+    code, out = run_check(capsys, path)
+    assert code == 1
+    assert out["result"]["files"][0]["breaches"] == [{"line": 1, "rule": "header", "message": "the file is empty"}]
+
+
 def test_schema_versions(capsys):
     """INV-2: a newer schema is an error naming both versions; schema 1 reads."""
     code, out = run_check(capsys, FIXTURES / "schema-99.csv")

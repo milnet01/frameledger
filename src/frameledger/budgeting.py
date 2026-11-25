@@ -10,7 +10,6 @@ limits are exact thousandths; a single frame never breaches.
 from __future__ import annotations
 
 import csv
-import json
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -73,17 +72,7 @@ def read(path: str | Path) -> BudgetFile:
 
 def read_bytes(data: bytes, path: str) -> BudgetFile:
     """Read a budget file's contents; `path` names it in errors."""
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]  # some Windows editors add a byte-order mark
-    lines = data.split(b"\n")
-    if lines[-1] == b"":
-        lines.pop()  # the final line ending, not an empty line
-    texts = []
-    for number, raw in enumerate(lines, start=1):
-        try:
-            texts.append(raw.removesuffix(b"\r").decode("utf-8"))
-        except UnicodeDecodeError:
-            raise ledger.LedgerError("the line is not UTF-8 text", path, number) from None
+    texts = ledger.text_lines(data, path)
     if not texts:
         raise ledger.LedgerError(f"the file is empty; its first line must be '{KEYWORD} {{...}}'", path)
     match = _header(texts[0], path)
@@ -113,16 +102,7 @@ def read_bytes(data: bytes, path: str) -> BudgetFile:
 
 
 def _header(text: str, path: str) -> dict:
-    keyword, _, rest = text.partition(" {")
-    if keyword != KEYWORD:
-        raise ledger.LedgerError(f"the first line must be '{KEYWORD} {{\"schema\":{SCHEMA}}}'", path, 1)
-    try:
-        header = json.loads("{" + rest)
-    except (ValueError, RecursionError):  # a huge integer is a plain ValueError; deep nesting recurses (UT Ants)
-        raise ledger.LedgerError("the header is not one JSON object", path, 1) from None
-    schema = header.get("schema") if isinstance(header, dict) else None
-    if type(schema) is not int or schema != SCHEMA:  # not True, not 1.0
-        raise ledger.LedgerError(f"schema must be {SCHEMA}, not {json.dumps(schema)}", path, 1)
+    header = ledger.keyword_header(text, path, KEYWORD, SCHEMA)
     match = header.get("match", {})
     if not isinstance(match, dict):
         raise ledger.LedgerError("match must be an object of compare-blocking fields", path, 1)
@@ -193,7 +173,7 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
     entries, unmatched, few = _judge_lines(_measured(costs), budget_file)
     notices += few
 
-    reasons = _incomplete(run, stop)
+    reasons = run_report.incomplete(run, stop)
     over = sorted((e for e in entries if e["over"]), key=lambda e: -e["over_ms"])
     summary = run_report.warning_sentences(notices)
     summary += [f"{_label(e['category'], e['name'], e['statistic'], e['segment_kind'])} is "
@@ -379,16 +359,3 @@ def _unmatched_sentence(budget: Budget) -> str:
             f"so its {budget.statistic} budget cannot be judged: the "
             f"{'span' if budget.category == FRAME else 'pass'} is in none of those frames, "
             "so a re-run gives the same: fix the budget file or the engine.")
-
-
-def _incomplete(run: ledger.Run, stop: ledger.Stop | None) -> list[str]:
-    """Why holding budgets cannot pass: dropped rows, no close line, or,
-    with a warm-up, a timeline that stops early."""
-    reasons = []
-    if run.close is None:
-        reasons.append("the file has no close line, so the run did not finish")
-    elif run.close["rows_dropped"]:
-        reasons.append(f"the writer dropped {run_report.counted(run.close['rows_dropped'], 'row')}")
-    if stop:
-        reasons.append(f"{stop}, so the frames after the warm-up cannot be placed")
-    return reasons

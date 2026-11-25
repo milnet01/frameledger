@@ -10,7 +10,7 @@ import json
 import pytest
 
 import cli
-from test_compare import alike, compare, run_text
+from compare_runs import alike, compare, run_text
 from test_compare_load import sets
 from test_trust import PASSING, run, trust, with_header
 

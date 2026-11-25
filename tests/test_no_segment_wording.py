@@ -11,7 +11,7 @@ import render
 import run_report
 from test_budget import budget, budget_text, frame
 from test_budget import run_text as budget_run
-from test_compare import compare
+from compare_runs import compare
 from test_noisy_run import CALM, run_text
 
 NONE = [("", wall) for _, wall in CALM]

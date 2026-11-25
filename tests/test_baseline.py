@@ -17,7 +17,7 @@ import baseline as baseline_reader  # `baseline` below is always a baseline file
 import cli
 import compare
 from test_alternate import Bench, analyser, without_added
-from test_compare import new, old
+from compare_runs import new, old
 from test_compare_scenes import Files
 
 KEYWORD = "# frameledger-baseline"

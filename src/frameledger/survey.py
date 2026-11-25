@@ -16,8 +16,8 @@ import generated
 import ledger
 import run_report
 import stats
+import trust
 
-FEWEST_FRAMES = 100  # a kind ranks from this many judged frames, as trust.FEWEST_FRAMES makes a kind short (§ 4.10)
 VERDICTS = {"fail": "flagged", "pass": "clean", "inconclusive": "inconclusive"}
 
 
@@ -92,7 +92,7 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
 
 def _kinds(judged: list[tuple]) -> tuple[list[dict], dict | None]:
     """Each segment kind's frame/wall figures over the judged frames, and
-    the worst kind of FEWEST_FRAMES or more with its worst segment (UT
+    the worst kind of trust.FEWEST_FRAMES or more with its worst segment (UT
     Ants), or None when no kind has that many."""
     by_kind: dict[str | None, list[int]] = defaultdict(list)
     by_segment: dict[str, list[int]] = defaultdict(list)
@@ -104,7 +104,7 @@ def _kinds(judged: list[tuple]) -> tuple[list[dict], dict | None]:
     for kind in sorted(by_kind, key=run_report.kind_order):
         median, p99 = stats.percentiles(by_kind[kind], 50, 99)
         kinds.append({"segment_kind": kind, "median_ms": median / 1000, "p99_ms": p99 / 1000,
-                      "frames": len(by_kind[kind]), "ranked": len(by_kind[kind]) >= FEWEST_FRAMES})
+                      "frames": len(by_kind[kind]), "ranked": len(by_kind[kind]) >= trust.FEWEST_FRAMES})
     eligible = [k for k in kinds if k["ranked"]]
     if not eligible:
         return kinds, None
