@@ -2324,7 +2324,7 @@ re-checked against the source before its fix.
   Kind: security.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0094] **Each test fails when the behaviour it names breaks.**
+- ✅ [FLED-0094] **Each test fails when the behaviour it names breaks.**
   Review: Test. Findings (review-tests lanes 1-5):
   - test_measure_p99.py:168 and many test_bisect.py asserts
     check only `== 128`, which a crash also gives (proved by a
@@ -2349,6 +2349,9 @@ re-checked against the source before its fix.
   passes a close line claiming more frames than its rows hold (§ 4.5
   ties the count to nothing), so test_writer.c now checks each fled_row.
   Out for engine and ExperiRays review.
+  2026-11-25: reviews of 513c74f folded in bcbf343 (Vestige, UT Ants,
+  DOOM Ants; ExperiRays' cold read). The close-line frame count is
+  FLED-0108.
   **Layman:** Some tests would still pass if the code they check were broken; each is tightened.
   Kind: audit-fix.
   Source: review-2026-11-24.
