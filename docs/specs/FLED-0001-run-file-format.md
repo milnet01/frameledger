@@ -423,8 +423,10 @@ Segment kind and id are at most 32 bytes each; category at most 32.
 Fields are quoted only when they hold a comma or a quote, CSV-style
 (RFC 4180). A quote RFC 4180 does not allow, in an unquoted field or
 after a closing quote, passed before FLED-0090: in schema 1 the row is
-read as before, with the warning `forgiven_breach`, unless it breaches
-another rule; then it is that breach alone.
+read as before, with the warning `forgiven_breach`, unless the row
+itself breaches another rule; then it is that breach alone. A breach of
+its frame's rules, such as a missing `frame/cpu_span`, is the frame's and
+leaves the warning.
 
 Units by category: `frame`, `cpu`, `gpu` — milliseconds; `mem` —
 megabytes; `event` — a count; `ext.<engine>` — the engine's own unit.

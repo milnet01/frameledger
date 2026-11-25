@@ -141,11 +141,13 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
             return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
         return None, "the command left processes running" + _end_group(process, signal.SIGTERM, stops)
     # A stop that came as the command exited is the reason, whatever else
-    # the command did (ExperiRays); after the last run, run_all's loop
-    # would not see it. One in the instant left before run_all restores
+    # the command did; after the last run, run_all's loop would not see it.
+    # An exit of the command's own is kept beside it; a shell's 128 + N is
+    # only the stop's echo. One in the instant left before run_all restores
     # the handlers is still missed (DOOM Ants: leave it).
     if stops:
-        return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
+        own = f"; the command had exited with code {code}" if 0 < code != 128 + stops[0] else ""
+        return None, _stopped_reason(stops[0]) + own + _end_group(process, stops[0], stops)
     if code != 0:
         stuck = _end_group(process, signal.SIGTERM, stops)  # nothing left may write the file later
         return (None if code < 0 else code), _exit_reason(code) + stuck

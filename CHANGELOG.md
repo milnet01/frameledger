@@ -42,7 +42,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   `alternate` stops on a hangup (a closed terminal or SSH session), as on
   Ctrl-C, instead of dying and leaving the engine running (under `nohup`
   it still runs on), and a stop as
-  the last run ends is no longer ignored. `report --html` leaves the old
+  the last run ends is no longer ignored. A stop that arrives as a
+  command exits is the reason given, with the command's own failing
+  exit code beside it, never hidden behind a missing file. `report --html` leaves the old
   page in place when the report fails before printing. A fault's
   traceback is cleaned as other error text is. `--selftest` counts a
   check that crashes as failed and still runs the rest, rather than

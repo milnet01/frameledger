@@ -396,7 +396,7 @@ def test_a_static_number_past_a_double_is_shown_as_its_digits(capsys, tmp_path, 
 
 @pytest.mark.parametrize(("after", "row", "rule"), [
     (2, 'r1,vi"ew:1,0,event,cut,0', "row"),
-    (2, 'r1,vi"ew:1,0,event,cut,0,1.0', None),
+    (2, 'r1,vi"ew:1,0,event,cut,0,1.0', "value"),
     (3, 'r1,vi"ew:1,0,frame,cpu_span,0,8.000', "duplicate"),
     (2, 'r1,vi"ew:1,1,frame,wall,0,0.000', "wall"),
 ], ids=["too few fields", "a bad value", "a duplicate", "a zero wall"])
@@ -406,11 +406,20 @@ def test_a_breached_row_is_not_also_forgiven(capsys, tmp_path, after, row, rule)
     path = edited(tmp_path, lambda ls: ls.insert(after, row))
     code, out = run_check(capsys, path)
     assert code == 1
-    assert [line for line, _ in found(out)] == [after + 1]
-    if rule:
-        assert found(out)[0][1] == rule
+    assert found(out) == [(after + 1, rule)]
     assert out["warnings"] == []
 
+
+
+def test_a_frames_breach_leaves_its_rows_warning(capsys, tmp_path):
+    """Spec § 4.4: a frame's rules are the frame's, judged at the end of the
+    file, so a quoted row that breaks none of its own keeps its warning."""
+    path = edited(tmp_path, lambda ls: ls.insert(3, 'r1,vi"ew:1,2,cpu,scene,0,1.000'))
+    code, out = run_check(capsys, path)
+    assert code == 1
+    assert [rule for _, rule in found(out)] == ["cpu_span"]
+    forgiven = [w for w in out["warnings"] if w["code"] == "forgiven_breach"]
+    assert [(w["rule"], "line 4:" in w["message"]) for w in forgiven] == [("row_quoting", True)]
 
 @pytest.mark.parametrize(("old", "new", "rule"), [
     ('"engine":"vestige"', '"engine":1e400', "header"),

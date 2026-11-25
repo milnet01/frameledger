@@ -197,12 +197,13 @@ jobs:
           fi
           sha256sum "${linux[0]}"
 
-  publish:
+  # The archive and its notes, built in a job of their own with no token:
+  # steps in one job share a runner, so code run in an earlier step could
+  # reach a later step's token. The publish job gets dist/ alone.
+  release-files:
     needs: wheel
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
     env:
       TAG: ${{ github.ref_name }}
     steps:
@@ -213,8 +214,6 @@ jobs:
       - name: Install uv
         run: pipx install "uv==$(./scripts/local-ci.sh --uv-version)"
 
-      # Everything that fetches or runs code, Python's download included,
-      # happens here, with no token; dist/ carries the result on.
       - name: Build the archive and its notes
         run: |
           python_version=$(./scripts/local-ci.sh --python-version)
@@ -224,10 +223,36 @@ jobs:
           echo "built dist/frameledger-$TAG.zip, SHA256 $sha"
           py python -I scripts/release_notes.py "$version" --sha256 "$sha" > dist/notes.md
 
-      # The write token reaches this step alone, which runs only gh.
+      - name: Keep them for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/frameledger-${{ github.ref_name }}.zip
+            dist/notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  # Holds the write token, and runs no code of the repository's or a
+  # download's: no checkout, only gh.
+  publish:
+    needs: release-files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           archive=dist/frameledger-$TAG.zip
           theme=$(sed -n 's/^\*\*Theme:\*\* *//p' dist/notes.md | head -n 1)

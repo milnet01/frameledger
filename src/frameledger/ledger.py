@@ -300,12 +300,12 @@ class _Reader:
                         "buffer was full", number)
 
     def row(self, number: int, text: str) -> None:
-        """Read one row line. A bad quote is forgiven only on a row every
-        rule accepts: one breached is not also forgiven (Vestige,
-        ExperiRays)."""
-        breaches = len(self.run.breaches)
+        """Read one row line. A bad quote is forgiven only on a row that
+        breaks no rule of its own; a frame's rules, judged at the end of
+        the file, are not the row's."""
+        before = len(self.run.breaches)
         self._read_row(number, text)
-        if len(self.run.breaches) == breaches and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
+        if len(self.run.breaches) == before and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
             # read as releases before FLED-0090 read it
             self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
                         "does not allow, outside a quoted field or after its closing quote; schema 1 "
