@@ -2391,7 +2391,7 @@ re-checked against the source before its fix.
   Kind: test.
   Source: review-experirays-2026-11-25.
 
-- 🚧 [FLED-0096] **Repeated code is merged into one copy each.**
+- ✅ [FLED-0096] **Repeated code is merged into one copy each.**
   Review: Debt (readability lanes 01-06, 09).
   - The text-line reader (BOM, splitting, UTF-8) is written five
     times; baseline.py:71-81 and budgeting.py:76-86 are exact
@@ -2412,6 +2412,11 @@ re-checked against the source before its fix.
   baseline.FEWEST_RUNS (baseline.py imports only ledger.py) and
   compare's own incomplete sentences. The workflows' repeats split to
   FLED-0113; the remaining cross-imported test builders to FLED-0114.
+  2026-11-25: reviews of 0e6e2ec (Vestige, UT Ants, DOOM Ants;
+  ExperiRays' cold read) folded at 9bae290, gate green. One stop
+  clause for floor, budget and bisect; budget says each reason once;
+  compare.FRAME_NAMES; alternate imports only ledger again. compare's
+  own incomplete sentences kept (UT Ants, DOOM Ants).
   **Layman:** Code written several times over is kept in one place, so a fix cannot miss a copy.
   Kind: refactor.
   Source: review-2026-11-24.
