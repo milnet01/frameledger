@@ -137,7 +137,7 @@ def bisect(wanted: Wanted, tested: list[Loaded], good: list[Loaded], bad: list[L
             notices = _unused_overrides(refs, overrides)
     except _Stop as stop:
         verdict, sentences, value, refused = "stop", [str(stop), STOP_SENTENCE], None, stop.refused
-    except _Skip as skip:  # a straddle skips after the tested runs' notices are made; § 4.11 says them
+    except _Skip as skip:  # § 4.11 says the notices; only a straddle skip has any, earlier skips none yet
         sentences = [*skip.sentences, *run_report.warning_sentences(notices), SKIP_SENTENCE]
         verdict, value, refused = "skip", None, []
         skip_reason = skip.reason

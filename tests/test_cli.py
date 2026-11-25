@@ -121,11 +121,14 @@ def test_a_check_that_raises_fails_alone(capsys, monkeypatch):
 
     monkeypatch.setattr(selftest, "_report", broken)
     assert cli.main(["--selftest", "--json"]) == 1
-    checks = json.loads(capsys.readouterr().out)["result"]["checks"]
-    failed = [c["name"] for c in checks if not c["pass"]]
+    out = json.loads(capsys.readouterr().out)
+    failed = [c["name"] for c in out["result"]["checks"] if not c["pass"]]
     assert failed == ["a missing GPU result is left out, not counted as zero",
                       "the remainder subtracts depth-0 rows only"]
-    assert len(checks) > len(failed)
+    assert len(out["result"]["checks"]) > len(failed)
+    # The class names where to look and quotes no run file (UT Ants, DOOM Ants).
+    assert "Self-test check failed: the remainder subtracts depth-0 rows only (raised LedgerError)." \
+        in out["summary"]
 
 
 def test_directory_run_form():

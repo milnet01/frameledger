@@ -112,6 +112,31 @@ def test_a_failed_kit_leaves_nothing(capsys, tmp_path, monkeypatch, made):
     capsys.readouterr()
 
 
+def test_a_file_that_will_not_go_leaves_the_rest_removed(tmp_path, monkeypatch):
+    """One file the take-back cannot remove does not stop it removing the
+    others (Vestige, UT Ants, DOOM Ants)."""
+    target, opened = tmp_path / "kit", []
+
+    def full_disk(path, mode):
+        opened.append(path)
+        if len(opened) == 4:
+            raise OSError(28, "No space left on device", str(path))
+        return open(path, mode)
+
+    real_unlink = Path.unlink
+
+    def stuck_first(path, *args, **kwargs):
+        if path == opened[0]:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(kit, "open", full_disk, raising=False)
+    monkeypatch.setattr(Path, "unlink", stuck_first)
+    with pytest.raises(ledger.LedgerError):
+        kit.write(str(target))
+    assert [p.name for p in target.iterdir()] == [opened[0].name]
+
+
 def test_kit_from_the_release(tmp_path):
     """INV-116: run from the release .pyz, kit writes the same files as
     from the tree."""

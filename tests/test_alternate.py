@@ -501,3 +501,18 @@ def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch):
     stopped = alternate.run_all({"old": "echo x > {run}"}, planned)
     assert stopped is not None and stopped["run"] == "old-1" and "SIGTERM" in stopped["reason"]
     assert list(tmp_path.iterdir()) == []  # its file is deleted, as a stopped run's is
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGHUP is POSIX")
+def test_an_ignored_hangup_stays_ignored(tmp_path):
+    """INV-80: under nohup, SIGHUP starts ignored, so a closed terminal must
+    not stop the runs; alternate leaves an ignored signal ignored."""
+    planned = alternate.plan(str(tmp_path), ["old"], 1, 0)
+    previous = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        command = f"{command_line(['kill', '-HUP', str(os.getpid())])}; echo x > {{run}}"
+        assert alternate.run_all({"old": command}, planned) is None
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN  # restored as it was
+    finally:
+        signal.signal(signal.SIGHUP, previous)
+    assert [p.name for p in tmp_path.iterdir()] == ["old-1.csv"]

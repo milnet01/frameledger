@@ -1200,9 +1200,10 @@ def _notice_sentences(path: str, notices: list[ledger.Notice]) -> list[str]:
 
 def _selftest() -> dict:
     checks = selftest.run()
-    failed = [name for name, ok in checks if not ok]
+    failed = [c for c in checks if not c.passed]
     if failed:
-        summary = [f"Self-test check failed: {name}." for name in failed]
+        summary = [f"Self-test check failed: {c.name}{f' (raised {c.raised})' if c.raised else ''}."
+                   for c in failed]
         summary.append(f"{len(failed)} of {len(checks)} self-test checks failed; "
                        "this copy of frameledger is not working.")
         verdict, code = "fail", FAIL
@@ -1210,4 +1211,4 @@ def _selftest() -> dict:
         summary = [f"All {len(checks)} self-test checks passed."]
         verdict, code = "pass", PASS
     return _result("selftest", verdict, code, summary, [],
-                   {"checks": [{"name": name, "pass": ok} for name, ok in checks]})
+                   {"checks": [{"name": c.name, "pass": c.passed} for c in checks]})

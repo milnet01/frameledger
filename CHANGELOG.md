@@ -25,7 +25,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   missing when only a scene refused for a differing field has it. A
   `bisect --skip-straddle` skip now says its warnings, as its JSON did.
   `alternate` stops on a hangup (a closed terminal or SSH session), as on
-  Ctrl-C, instead of dying and leaving the engine running, and a stop as
+  Ctrl-C, instead of dying and leaving the engine running (under `nohup`
+  it still runs on), and a stop as
   the last run ends is no longer ignored. `report --html` leaves the old
   page in place when the report fails before printing. A fault's
   traceback is cleaned as other error text is. `--selftest` counts a

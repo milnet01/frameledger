@@ -96,10 +96,12 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
 
     While the commands run, a stop signal is only recorded, never
     raised, so a stop cannot land between two steps; each wait checks
-    for one (POLL_S)."""
+    for one (POLL_S). A signal already ignored stays ignored: nohup
+    ignores SIGHUP so a closed terminal leaves the runs going (Vestige,
+    UT Ants)."""
     stops: list[int] = []
     previous = {signum: signal.signal(signum, lambda signum, _frame: stops.append(signum))
-                for signum in STOP_SIGNALS}
+                for signum in STOP_SIGNALS if signal.getsignal(signum) is not signal.SIG_IGN}
     try:
         for index, run in enumerate(planned, 1):
             command = commands[run.side].replace(PLACEHOLDER, run.path)
@@ -143,7 +145,7 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
         return (None if code < 0 else code), _exit_reason(code) + stuck
     if not os.path.exists(path):
         return None, f"the command wrote no file at {path}"
-    if stops:  # it came as the command exited; after the last run, nothing else would see it
+    if stops:  # it came as the command exited; after the last run, run_all's loop would not see it
         return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
     return code, None
 

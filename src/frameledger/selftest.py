@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from decimal import Decimal
+from typing import NamedTuple
 
 import bisecting
 import budgeting
@@ -108,17 +109,23 @@ def _budget_verdict(limit: str) -> str:
     return budgeting.judge(ledger.read_bytes(_GOOD, "sample"), budgets, 0)["verdict"]
 
 
-def run() -> list[tuple[str, bool]]:
-    """Each check's name and whether it passed. A check that raises fails,
-    alone: a broken copy must still list what works (§ 4.7's 0 or 1)."""
-    return [(name, _passes(check)) for name, check in _checks()]
+class Checked(NamedTuple):
+    name: str
+    passed: bool
+    raised: str | None  # the class of what the check raised, which quotes no run file
 
 
-def _passes(check: Callable[[], bool]) -> bool:
+def run() -> list[Checked]:
+    """Each check, and whether it passed. A check that raises fails, alone:
+    a broken copy must still list what works (§ 4.7's 0 or 1)."""
+    return [_checked(name, check) for name, check in _checks()]
+
+
+def _checked(name: str, check: Callable[[], bool]) -> Checked:
     try:
-        return check()
-    except Exception:  # any fault in this copy is a failed check, never a crash
-        return False
+        return Checked(name, check(), None)
+    except Exception as error:  # any fault in this copy is a failed check, never a crash
+        return Checked(name, False, type(error).__name__)
 
 
 def _good() -> ledger.Run:

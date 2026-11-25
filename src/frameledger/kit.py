@@ -79,10 +79,11 @@ def write(directory: str) -> list[str]:
 def _take_back(written: list[Path], made: Path | None) -> None:
     """Remove the files a failed write made, and the directory when it made
     that too. Best effort: the write's own error is the one reported."""
-    with contextlib.suppress(OSError):
-        for path in written:
+    for path in written:
+        with contextlib.suppress(OSError):  # one that will not go must not keep the rest
             path.unlink(missing_ok=True)
-        if made is not None:  # parents made with it stay; only DIR was asked for
+    if made is not None:  # parents made with it stay; only DIR was asked for
+        with contextlib.suppress(OSError):
             made.rmdir()
 
 

@@ -1873,7 +1873,8 @@ Stopping `alternate` with SIGINT (Ctrl-C), SIGTERM (`kill`,
 `timeout`, a service manager) or, on Linux and macOS, SIGHUP (a closed
 terminal or a dropped SSH session) fails the running command the same
 way (DOOM Ants). So does a stop that arrives as the command exits, the
-last run's included.
+last run's included. A signal already ignored stays ignored: under
+`nohup`, a closed terminal leaves the runs going (Vestige, UT Ants).
 
 - **On Linux and macOS each command runs in its own process group**, so
   a stop reaches every process it started, the engine behind a wrapper
@@ -3713,7 +3714,8 @@ breaks.
   the reason is "the command left processes running", and the child
   has ended; with a child sleeping 0.3 seconds, every run finishes. A SIGTERM delivered while new-2's command is being started
   still ends it, and one delivered as the last run's command exits
-  fails that run. A process group that refuses a signal is waited for
+  fails that run. With SIGHUP ignored, as `nohup` leaves it, a SIGHUP
+  during a run stops nothing. A process group that refuses a signal is waited for
   as one still ending: macOS refuses one to a group whose processes
   have ended and are not yet collected (FLED-0038). One that refuses
   through both waits is reported as a group that did not end.
@@ -3724,6 +3726,7 @@ breaks.
   `tests/test_alternate.py::test_brief_leftover_is_waited_for`,
   `tests/test_alternate.py::test_stop_while_starting`,
   `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`,
+  `tests/test_alternate.py::test_an_ignored_hangup_stays_ignored`,
   `tests/test_alternate.py::test_interrupted_run_stops`,
   `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`,
   `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, and
@@ -5023,7 +5026,7 @@ it on each release they pin.
 | INV-77 | `tests/test_compare_scenes.py::test_judged_count` |
 | INV-78 | `tests/test_alternate.py::test_alternates_and_compares`, `tests/test_alternate.py::test_text_is_compares` |
 | INV-79 | `tests/test_alternate.py::test_setup_errors_run_nothing` |
-| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group` |
+| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`, `tests/test_alternate.py::test_an_ignored_hangup_stays_ignored`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group` |
 | INV-81 | `tests/test_alternate.py::test_engine_output_to_stderr` |
 | INV-82 | `tests/test_compare_load.py::test_peak_is_a_number` |
 | INV-83 | `tests/test_compare_load.py::test_under_load_inconclusive`, `tests/test_compare_load.py::test_load_limit_bounds` |

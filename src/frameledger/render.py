@@ -306,7 +306,7 @@ def _compare_body(result: dict) -> list[Block]:
             # Besides the measure, a line is 52 wide before its verdict: the indent and four 10-wide
             # numbers, each after two spaces, then two more. A long verdict ("too few, 412 frames")
             # narrows the measure, so the line stays within WIDTH (§ 4.8).
-            named = min(MEASURE_WIDTH, WIDTH - 52 - max(map(len, verdicts)))
+            named = max(8, min(MEASURE_WIDTH, WIDTH - 52 - max(map(len, verdicts))))  # 8: never cut to nothing
             blocks.append(Table(
                 f"{title} that moved, are too noisy to judge or have too few frames, old and new as the runs' "
                 "centre:",
