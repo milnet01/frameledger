@@ -37,16 +37,16 @@ def test_a_case_missing_a_key_is_named(tmp_path, monkeypatch):
     monkeypatch.setattr(make_kit, "KIT", kit)
     with pytest.raises(SystemExit) as stopped:
         make_kit.main([str(tmp_path / "out")])
-    assert stopped.value.code == "make_kit: basic: the case has no 'close'"
+    assert stopped.value.code == "make_kit: basic: the case is missing the key 'close'"
     assert not (tmp_path / "out").exists()
 
 
 @pytest.mark.parametrize(("returncode", "stderr", "message"), [
-    (-11, b"", "make_kit: basic: the driver exited -11"),
+    (-11, b"", "make_kit: basic: the driver was killed by signal 11"),
     (1, b"fled_close refused\n", "make_kit: basic: the driver exited 1: fled_close refused"),
 ])
 def test_a_failed_driver_says_how(returncode, stderr, message):
-    """A driver killed by a signal prints nothing, so its exit code is the
+    """A driver killed by a signal prints nothing, so the signal is the
     only cause there is."""
     done = subprocess.CompletedProcess([], returncode, b"", stderr)
     assert make_kit.driver_failed("basic", done) == message

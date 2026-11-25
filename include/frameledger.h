@@ -75,7 +75,10 @@ enum { FLED_OK = 0, FLED_DROPPED = 1, FLED_BAD_ARG = 2 };
 typedef struct fled_writer {
     /* After a call returns FLED_BAD_ARG: the parameter it refused, by name
        ("run_id", "header_json", "segment", ...), or "w" for a writer not
-       open. A call that returns anything else leaves it as it was. */
+       open. A string literal, so the engine may keep the pointer.
+       fled_open clears it first; any other call that does not refuse
+       leaves it as it was. A NULL w is refused with nothing named, since
+       there is nowhere to name it. */
     const char *refused;
     char *buf;
     size_t cap;
@@ -279,7 +282,9 @@ static inline size_t fled_json_escape(char *dst, size_t cap, const char *src)
         unsigned char c = (unsigned char)src[i];
         char escape[6];
         size_t n = 0;
-        length = 1;
+        /* 1 for an ASCII byte, 2 to 4 for a whole character, 0 for a byte
+           that begins none. */
+        length = fled_i_utf8_length((const unsigned char *)src + i, size - i);
         if (c == '"' || c == '\\') {
             escape[n++] = '\\';
             escape[n++] = (char)c;
@@ -299,15 +304,13 @@ static inline size_t fled_json_escape(char *dst, size_t cap, const char *src)
             escape[n++] = '0';
             escape[n++] = hex[c >> 4];
             escape[n++] = hex[c & 0xf];
-        } else if (c < 0x80) {
-            escape[n++] = (char)c;
-        } else if ((length = fled_i_utf8_length((const unsigned char *)src + i, size - i)) != 0) {
-            memcpy(escape, src + i, length);
-            n = length;
-        } else {
-            length = 1;
+        } else if (length == 0) {
+            length = 1; /* the one byte becomes the replacement character */
             memcpy(escape, "\\ufffd", 6);
             n = 6;
+        } else {
+            memcpy(escape, src + i, length);
+            n = length;
         }
         /* Once one escape does not fit, nothing after it is written. */
         if (dst != NULL && out == need && out + n < cap) {

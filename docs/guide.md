@@ -256,8 +256,10 @@ What `fled_row` returns matters:
   be trusted to be whole, so `floor`, `compare` and `budget` call it
   inconclusive and exit 2.
 - **`FLED_BAD_ARG`**: the row breaks the format, such as a name with a
-  space or a value too large, and nothing was written. It is a bug in
-  the engine's call. `w.refused` names the parameter refused, such as
+  space or a value too large, and nothing was written. It is not
+  counted in `rows_dropped`, so an engine that ignores this return
+  loses the row without trace. It is a bug in the engine's call.
+  `w.refused` names the parameter refused, such as
   `"name"`; `fled_open` and `fled_close` set it the same way.
 
 Wiring it into an engine:
