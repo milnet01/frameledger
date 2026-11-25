@@ -2421,7 +2421,7 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0097] **Names and comments say what the code does.**
+- 🚧 [FLED-0097] **Names and comments say what the code does.**
   Review: Debt (readability, all lanes). Every readability
   finding not named in another item of this section, including:
   - HIGH: local-ci.sh:29-31 (the hook reads git config, set
@@ -2442,6 +2442,11 @@ re-checked against the source before its fix.
   Readability lane 07's frameledger.h:48 note (say where the 19 and 10
   digit widths come from) is closed by FLED-0092 (a55e04b), which
   rewrote that comment. Its :15 and :383 notes stay here.
+  Fixed in ec0d1ca (2026-11-25); out for review with Vestige, UT Ants,
+  DOOM Ants and ExperiRays. Every readability finding left after
+  FLED-0089 to FLED-0096 is fixed, or queued: the pre-commit hook's
+  repeated sed on FLED-0107, the workflow repeats on FLED-0113, the
+  floor block's place on FLED-0101.
   **Layman:** Fix comments that are wrong and names that mislead, so the next person reading the code is not misled.
   Kind: review-fix.
   Source: review-2026-11-24.
@@ -2604,6 +2609,11 @@ re-checked against the source before its fix.
   ExperiRays' cold read (2026-11-25) found the same unchecked git diff
   in the staged-name loop, and the survivor check's git diff pipelines
   likewise (no pipefail, stderr to /dev/null). Both belong here.
+  FLED-0097 (2026-11-25) queues readability lane 09's pre-commit finding
+  here: the survivor check repeats its strip-and-trim sed on the added
+  lines and pipes into a nested while. Not fixed in FLED-0097: these are
+  the lines this item replaces with the skeleton's hook, so a tidy now
+  would be thrown away. Check the new hook does not repeat it.
   **Layman:** Bring this project's document check up to date with the shared starter version.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
