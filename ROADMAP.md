@@ -2356,7 +2356,7 @@ re-checked against the source before its fix.
   Kind: audit-fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0095] **Every refusal and error message has a test.**
+- ✅ [FLED-0095] **Every refusal and error message has a test.**
   Review: Test (coverage run, review-tests message 2;
   verify-delivery 4). Untested:
   - alternate `--out` path refusals ("may hold only ASCII") and
@@ -2372,6 +2372,9 @@ re-checked against the source before its fix.
   2026-11-25: tests at 17a0463, each red with its behaviour broken.
   Dismissed: alternate's --out refusals, already tested through a
   subprocess. Out for review to the three engines and ExperiRays.
+  2026-11-25: four reviews folded at aefa052 (Windows path fix, exact
+  self-test line, the guide example's rows written out, four more
+  refusals tested). Exit-code-only refusals queued as FLED-0109.
   **Layman:** About twenty error messages are never exercised by a test; each gets one.
   Kind: audit-fix.
   Source: review-2026-11-24.
