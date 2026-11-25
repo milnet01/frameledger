@@ -36,12 +36,22 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 0
 
-staged=$(git diff --cached --name-only --diff-filter=ACM | grep '\.md$' || true)
-[ -n "$staged" ] || exit 0
+# One list of what blocks, kept per file. Inside .git, never /tmp: a fixed
+# name there can be planted, and it is RAM on the maintainer's machine. A
+# list that cannot be made fails the hook: without it every check would
+# pass unseen.
+blocks=$(mktemp "$(git rev-parse --git-dir)/pre-commit.XXXXXX") ||
+    { echo "pre-commit: no temporary file; nothing was checked" >&2; exit 1; }
+trap 'rm -f "$blocks"' EXIT
+
+# Characters, not bytes, in any locale; commit-msg says why (CFG-0142).
+chars() { printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | LC_ALL=C wc -c; }
 
 fails=0
 
-for f in $staged; do
+# NUL-separated, so a name holding a space or a non-ASCII byte arrives whole.
+while IFS= read -r -d '' f; do
+    case "$f" in *.md) ;; *) continue ;; esac
     [ -f "$f" ] || continue
     case "$f" in docs/*) continue ;; esac
     dir=$(dirname "$f")
@@ -49,7 +59,7 @@ for f in $staged; do
     # --- broken markdown links ------------------------------------------
     # Placeholders are skipped: a template path like `foo-<UTC>/` truncates
     # to something that looks real and does not resolve.
-    grep -oE '\]\(\.{0,2}/?[A-Za-z0-9._/<>{},-]+\)' "$f" 2>/dev/null |
+    grep -oE '\]\(\.{0,2}/?[A-Za-z0-9._/<>{},#-]+\)' "$f" 2>/dev/null |
     sed -E 's/^\]\(//; s/\)$//' | sed 's/[.,;:]$//' | sort -u |
     while read -r p; do
         [ -n "$p" ] || continue
@@ -57,16 +67,18 @@ for f in $staged; do
             *'<'*|*'>'*|*'{{'*|*'*'*|http*|'#'*) continue ;;
             *-) continue ;;
         esac
-        # A leading / is the repository's root, as GitHub renders it; any
-        # other link is relative to the file that holds it.
-        case "$p" in
-            /*) [ -e ".$p" ] && continue ;;
-            *) [ -e "$dir/$p" ] && continue ;;
+        # The file is checked, not the anchor within it. A leading / is the
+        # repository's root, as GitHub renders it; any other link is
+        # relative to the file that holds it.
+        target=${p%%#*}
+        case "$target" in
+            /*) [ -e ".$target" ] && continue ;;
+            *) [ -e "$dir/$target" ] && continue ;;
         esac
         # A dated line was true when written and is not a claim about now.
         grep -F -- "$p" "$f" | grep -qE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' && continue
         printf 'BLOCK link %s -> %s\n' "$f" "$p"
-    done > /tmp/.pc-link.$$ 2>/dev/null
+    done > "$blocks" 2>/dev/null
 
     # --- surviving copies of deleted text --------------------------------
     # 45 characters: shorter fragments match everywhere and say nothing.
@@ -81,7 +93,7 @@ for f in $staged; do
     git diff --cached -- "$f" | grep -E '^-' | grep -v -e '^--- ' |
     sed 's/^-//; s/^[[:space:]]*//; s/[[:space:]]*$//' |
     while IFS= read -r gone; do
-        [ ${#gone} -ge 45 ] || continue
+        [ "$(chars "$gone")" -ge 45 ] || continue
         printf '%s\n' "$added" | grep -qF -- "$gone" && continue
         git grep -n -F -- "$gone" -- '*.md' ':!docs/' 2>/dev/null |
         while IFS= read -r hit; do
@@ -95,14 +107,13 @@ for f in $staged; do
                 grep -qF -- "$gone" && continue
             printf 'BLOCK survivor %s -> %s\n' "$f" "$hit"
         done
-    done >> /tmp/.pc-link.$$ 2>/dev/null
+    done >> "$blocks" 2>/dev/null
 
-    if [ -s /tmp/.pc-link.$$ ]; then
-        cut -c1-200 /tmp/.pc-link.$$ >&2
-        fails=$((fails + $(wc -l < /tmp/.pc-link.$$)))
+    if [ -s "$blocks" ]; then
+        cut -c1-200 "$blocks" >&2
+        fails=$((fails + $(wc -l < "$blocks")))
     fi
-    rm -f /tmp/.pc-link.$$
-done
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
 
 if [ "$fails" -gt 0 ]; then
     cat >&2 <<'MSG'

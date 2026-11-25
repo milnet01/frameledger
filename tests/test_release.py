@@ -1,13 +1,15 @@
 """The release archive (scripts/build_release.py; docs/design.md § The stack,
 and what it rules out): what it holds, that it rebuilds to the same bytes,
 that its frameledger.pyz runs, and that its launcher runs it by name; and the
-release notes' hash check; and that the writer header names the release
-(INV-96)."""
+release notes' hash check; check-release.sh; and that the writer header
+names the release (INV-96)."""
 
 import hashlib
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -279,6 +281,19 @@ def test_a_copied_launcher_says_it_cannot_find_the_analyser(tmp_path):
     assert "no frameledger.pyz beside" in launched.stderr and "do not copy it" in launched.stderr
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")
+def test_a_copied_windows_launcher_names_its_folder_whole(tmp_path):
+    """A folder name holding `&` reaches the message whole; cmd runs no part
+    of it as a command."""
+    folder = tmp_path / "fled & test"
+    folder.mkdir()
+    copy = folder / "frameledger.cmd"
+    copy.write_bytes((ROOT / "launcher" / "frameledger.cmd").read_bytes())
+    launched = subprocess.run([str(copy), "--version"], capture_output=True, text=True)
+    assert launched.returncode == 9009
+    assert str(folder) in launched.stderr and "keep the launcher beside it" in launched.stderr
+
+
 def test_a_crlf_checkout_ships_the_same_windows_launcher(tmp_path):
     """A Windows checkout holds the .cmd with CRLF; the zip gets CRLF once, not CR CR LF."""
     build_release = load_script("build_release")
@@ -311,6 +326,18 @@ def test_notes_must_state_the_built_hash(tmp_path, monkeypatch, capsys):
     assert release_notes.main(["0.2.0", "--sha", HASH_A]) == 2
 
 
+def test_an_upper_case_hash_is_still_a_hash(tmp_path, monkeypatch, capsys):
+    """Hex in either case is a SHA256: the built one matches in any case,
+    and another one is still another one."""
+    changelog = tmp_path / "CHANGELOG.md"
+    monkeypatch.setattr(release_notes, "CHANGELOG", changelog)
+    changelog.write_text(CHANGELOG.replace(HASH_A, HASH_A.upper()), encoding="utf-8")
+    assert release_notes.main(["0.2.0", "--sha256", HASH_A]) == 0
+    changelog.write_text(CHANGELOG.replace(f"`{HASH_A}`", f"`{HASH_A}`, `{'C' * 64}`"), encoding="utf-8")
+    assert release_notes.main(["0.2.0", "--sha256", HASH_A]) == 1
+    assert "C" * 64 in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("nested", ["sub/extra.py", "kit/extra.py", "kit/sub/case.json", "schemas/extra.py",
                                     "schemas/sub/check.schema.json"])
 def test_a_module_in_a_subdirectory_stops_the_build(monkeypatch, nested):
@@ -323,3 +350,104 @@ def test_a_module_in_a_subdirectory_stops_the_build(monkeypatch, nested):
                         lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, stdout=listed))
     with pytest.raises(SystemExit, match=nested):
         build_release.tracked_files()
+
+
+# check-release.sh, run at bump time on POSIX, in a small repository that
+# holds what it reads: this tree's scripts, analyser, header, launchers and
+# licence, and a CHANGELOG of one section.
+TO_TAG = ["scripts/check-release.sh", "scripts/build_release.py", "scripts/release_notes.py",
+          "scripts/local-ci.sh", "include/frameledger.h", "launcher/frameledger", "launcher/frameledger.cmd",
+          "LICENSE"]
+
+
+def git_env(**extra):
+    """The environment without git's own variables, which a hook calling pytest would pass on."""
+    return {**{key: value for key, value in os.environ.items() if not key.startswith("GIT_")}, **extra}
+
+
+def in_tree(tree, *command):
+    return subprocess.run(list(command), cwd=tree, capture_output=True, text=True, check=True, env=git_env())
+
+
+def tag_ready(tmp_path, version, edit=None):
+    """A repository where check-release.sh passes at VERSION: its CHANGELOG
+    section states the archive's hash and its schemas are frozen. `edit(tree)`
+    runs before the hash is taken and stays uncommitted."""
+    tree = tmp_path / "tree"
+    analyser = ROOT / "src" / "frameledger"
+    tracked = in_tree(analyser, "git", "ls-files", "-z").stdout.split("\0")
+    for name in [*TO_TAG, *(f"src/frameledger/{name}" for name in tracked if name)]:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, tree / name)
+    cli = tree / "src" / "frameledger" / "cli.py"
+    cli.write_text(re.sub(r'^VERSION = ".*"$', f'VERSION = "{version}"', cli.read_text(encoding="utf-8"),
+                          count=1, flags=re.M), encoding="utf-8")
+    frozen = tree / "tests" / "fixtures" / "schemas" / version
+    frozen.mkdir(parents=True)
+    for schema in (tree / "src" / "frameledger" / "schemas").glob("*.schema.json"):
+        shutil.copy2(schema, frozen / schema.name)
+    in_tree(tree, "git", "init", "-q")
+    in_tree(tree, "git", "add", "-A")
+    in_tree(tree, "git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q",
+            "--no-verify", "-m", "ready")
+    if edit:
+        edit(tree)
+    built = in_tree(tree, sys.executable, "-I", "scripts/build_release.py", str(tmp_path / "out"), "check")
+    sha = built.stdout.split()[-1]
+    (tree / "CHANGELOG.md").write_text(f"# Changelog\n\n## [{version}]\n\n- The archive. SHA256 `{sha}`.\n",
+                                       encoding="utf-8")
+    return tree
+
+
+def check_release(tree, tmp_path):
+    """Run check-release.sh with a uvx that logs its arguments and runs this
+    Python; return the run and the logged calls."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    uvx = bin_dir / "uvx"
+    uvx.write_text('#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$UVX_LOG"\n'
+                   'while [[ $1 != -- ]]; do shift; done\nshift\n[[ $1 == python ]] && shift\n'
+                   'exec "$TEST_PYTHON" "$@"\n')
+    uvx.chmod(0o755)
+    log = tmp_path / "uvx.log"
+    done = subprocess.run(["bash", "scripts/check-release.sh"], cwd=tree, capture_output=True, text=True,
+                          env=git_env(PATH=f"{bin_dir}:{os.environ['PATH']}", UVX_LOG=str(log),
+                                      TEST_PYTHON=sys.executable))
+    return done, log.read_text().splitlines() if log.exists() else []
+
+
+def gate_pin(flag):
+    return subprocess.run(["bash", str(ROOT / "scripts" / "local-ci.sh"), flag], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_builds_under_the_gates_python(tmp_path):
+    """The hash it checks is built as release.yml builds it: the pinned uv
+    and Python, never whatever python3 is on PATH."""
+    done, calls = check_release(tag_ready(tmp_path, "9.9.9"), tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert len(calls) == 2
+    for call in calls:
+        assert f"uv@{gate_pin('--uv-version')} " in call and f"--python {gate_pin('--python-version')} " in call
+    assert "uncommitted" not in done.stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_names_an_uncommitted_launcher(tmp_path):
+    """A launcher goes into the archive, so an uncommitted edit to one is named."""
+    def edit(tree):
+        with (tree / "launcher" / "frameledger").open("a", encoding="utf-8") as launcher:
+            launcher.write("# edited\n")
+    done, _ = check_release(tag_ready(tmp_path, "9.9.9", edit), tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert "launcher/frameledger" in done.stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_refuses_a_suffixed_version(tmp_path):
+    """release.yml wants the analyser to report the tag's plain triple, a
+    candidate's too, so a VERSION with a suffix is refused before the tag."""
+    done, _ = check_release(tag_ready(tmp_path, "9.9.9-rc.1"), tmp_path)
+    assert done.returncode == 1
+    assert "9.9.9-rc.1" in done.stderr

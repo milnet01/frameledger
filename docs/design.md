@@ -252,15 +252,15 @@ tool, not by any one part.
   that pins the archive and not the `.pyz`. Engines pin the archive and its hash (S6). GitHub's own tag
   archives are not used for the pin; their hash is not promised to stay
   the same. `scripts/build_release.py` builds the archive reproducibly.
-  `.github/workflows/release.yml` publishes it only when its builds on
-  Linux and Windows give the hash in the notes, and its Windows
-  launcher runs by name. A PyPI package with a `frameledger` command
+  `.github/workflows/release.yml` publishes it only when ci.yml passed
+  on the tagged commit pushed to main, its builds on Linux and Windows
+  give the hash in the notes, and its Windows launcher runs by name. A PyPI package with a `frameledger` command
   (FLED-0043), still standard library only, sits beside the archive
   and does not replace it. `scripts/build_release.py` builds its wheel
   from the files in the `.pyz` and `__init__.py`, reproducibly, with no
   build tool. release.yml uploads it to PyPI after the GitHub release,
   for a final release only, in a job of its own so a failed upload can
-  be re-run.
+  be re-run, and only when its bytes are the wheel the release tested.
 - **Our tests: pytest, and `jsonschema`** to hold each JSON result to
   its schema with the validator a script's author would use
   (FLED-0041 § 4.8). Both are test-time tools only, pinned in

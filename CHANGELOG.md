@@ -20,6 +20,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- Releases are published only from a commit ci.yml passed on main, and
+  PyPI gets only the wheel the release tested (FLED-0093). The Windows
+  launcher names its folder whole when no analyser is beside it, even
+  when the folder name holds `&`.
 - The C writer, `include/frameledger.h`, can no longer write a file the
   analyser refuses (FLED-0092). `fled_open` refuses a run id beginning
   with `#`, which made every row a comment line, and a run id, header

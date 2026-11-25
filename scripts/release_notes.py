@@ -7,7 +7,7 @@ the 0.1.0 section. The section runs from its `## [VERSION]` heading, dated
 or not, to the next `## [` heading, with the heading itself left out.
 
 With --sha256, the section must carry HASH, the archive just built, and no
-other SHA256. So the hash in the notes is one an independent build
+other SHA256, in either case. So the hash in the notes is one an independent build
 reproduced, not one typed in.
 
 Standard library only. Exit 0 with the notes on stdout; 1 when the section
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
-SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
+SHA256 = re.compile(r"\b[0-9a-fA-F]{64}\b")
 
 
 def section(text: str, version: str) -> str | None:
@@ -53,7 +53,7 @@ def main(argv: list[str]) -> int:
     if len(argv) == 3:
         built = argv[2]
         stated = SHA256.findall(notes)
-        if stated != [built]:
+        if [sha.lower() for sha in stated] != [built.lower()]:
             print(f"release_notes: the archive built has SHA256 {built};"
                   f" the {version} section states {', '.join(stated) or 'none'}", file=sys.stderr)
             return 1

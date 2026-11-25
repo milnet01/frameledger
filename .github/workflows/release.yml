@@ -10,8 +10,10 @@
 # bytes. A tag with a `-` (v0.1.0-rc.1) is a pre-release; a plain triple is
 # the latest release, with a second copy of the archive as frameledger.zip.
 #
-# ci.yml runs the gate on the same commit when the branch is pushed; this
-# workflow checks the archive, not the code.
+# The code is checked by ci.yml, run when the commit was pushed to main;
+# the gate job waits for that run and stops the release unless it passed.
+# This workflow checks the archive and the wheel, and publishes only the
+# wheel it tested.
 name: release
 
 on:
@@ -27,7 +29,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    # ci.yml's own jobs stop at 30 minutes; this waits for them.
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    steps:
+      # The newest ci.yml run on this commit, pushed to main. A tag pushed
+      # with its branch may arrive first, so its run is waited for.
+      - name: Wait for ci.yml to pass on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          run=
+          for _ in $(seq 20); do
+            run=$(gh run list -R "$REPO" --workflow ci.yml --branch main --event push --commit "$SHA" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n $run ]] && break
+            sleep 30
+          done
+          if [[ -z $run ]]; then
+            echo "release: ci.yml has no run on $SHA pushed to main; push the branch, then the tag" >&2
+            exit 1
+          fi
+          if ! gh run watch -R "$REPO" "$run" --interval 30 --exit-status >/dev/null; then
+            echo "release: ci.yml run $run on $SHA did not pass" >&2
+            exit 1
+          fi
+          echo "ci.yml run $run passed on $SHA"
+
   check:
+    needs: gate
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -38,6 +73,10 @@ jobs:
         shell: bash
     env:
       TAG: ${{ github.ref_name }}
+    # Linux's tested wheel, which the pypi job must upload. Only the Linux
+    # leg sets it, so the other leg cannot overwrite it.
+    outputs:
+      wheel_sha256: ${{ steps.wheel.outputs.linux }}
     steps:
       # The same pin as ci.yml; bump the two together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,8 +117,10 @@ jobs:
 
       # The wheel the pypi job uploads, installed as a user installs it and
       # run by name: it must report the tag's version and pass its self-test
-      # (DOOM Ants). The pypi job rebuilds the same bytes.
+      # (DOOM Ants). The pypi job rebuilds it and uploads it only if the
+      # bytes are these.
       - name: Install the wheel and run it by name
+        id: wheel
         run: |
           python_version=$(./scripts/local-ci.sh --python-version)
           version=${TAG#v}; version=${version%%-*}
@@ -93,6 +134,9 @@ jobs:
             exit 1
           fi
           "$bin/frameledger" --selftest
+          if [[ $RUNNER_OS == Linux ]]; then
+            echo "linux=$(sha256sum dist/*.whl | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          fi
 
       # The Windows launcher, run as a user runs it: by name, from PATH, with
       # the runner's own Python. It must report the tag's version and pass on
@@ -126,7 +170,6 @@ jobs:
       contents: write
     env:
       TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,7 +178,10 @@ jobs:
       - name: Install uv
         run: pipx install "uv==$(./scripts/local-ci.sh --uv-version)"
 
+      # The write token reaches this step alone, not the installs before it.
       - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python_version=$(./scripts/local-ci.sh --python-version)
           py() { uv run --quiet --no-project --managed-python --python "$python_version" -- "$@"; }
@@ -156,11 +202,12 @@ jobs:
   # After the GitHub release, because PyPI never takes a version twice: a
   # failure before this leaves the version unused. A job of its own, so a
   # failed upload can be re-run alone; the GitHub release step would stop
-  # on "release exists". The wheel rebuilds to the same bytes.
+  # on "release exists". The wheel is rebuilt, and uploaded only if it is
+  # the one the check job tested.
   # A final release only: while PyPI holds no final, pip installs a
   # candidate by default (Vestige), so candidates stay on GitHub.
   pypi:
-    needs: publish
+    needs: [check, publish]
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -172,6 +219,7 @@ jobs:
       id-token: write
     env:
       TAG: ${{ github.ref_name }}
+      TESTED: ${{ needs.check.outputs.wheel_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,4 +233,9 @@ jobs:
           python_version=$(./scripts/local-ci.sh --python-version)
           uv run --quiet --no-project --managed-python --python "$python_version" -- \
             python -I scripts/build_release.py dist "$TAG"
+          built=$(sha256sum dist/*.whl | cut -d ' ' -f 1)
+          if [[ -z $TESTED || $built != "$TESTED" ]]; then
+            echo "release: the wheel built has SHA256 $built; the one tested has ${TESTED:-none}" >&2
+            exit 1
+          fi
           uv publish --trusted-publishing always dist/*.whl
