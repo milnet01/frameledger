@@ -131,6 +131,18 @@ def test_a_check_that_raises_fails_alone(capsys, monkeypatch):
     # The class names where to look and quotes no run file (UT Ants, DOOM Ants).
     assert "Self-test check failed: the remainder subtracts depth-0 rows only (raised LedgerError)." \
         in out["summary"]
+    assert out["summary"][-1] == (f"2 of {len(out['result']['checks'])} self-test checks failed; "
+                                  "this copy of frameledger is not working.")
+
+
+def test_a_check_that_fails_without_raising_says_only_its_name(capsys, monkeypatch):
+    """A check that returns a wrong answer, rather than raising, is named
+    with no "(raised …)"."""
+    monkeypatch.setattr(selftest, "_budget_verdict", lambda limit: "no such verdict")
+    assert cli.main(["--selftest", "--json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    failed = [s for s in out["summary"] if s.startswith("Self-test check failed: ")]
+    assert failed and all(s.endswith(".") and "(raised" not in s for s in failed), failed
 
 
 def test_directory_run_form():

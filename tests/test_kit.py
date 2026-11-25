@@ -88,6 +88,26 @@ def test_kit_refuses_a_full_directory(capsys, tmp_path):
     assert [path.name for path in tmp_path.iterdir()] == ["notes.txt"]
 
 
+@pytest.mark.parametrize("missing", [None, OSError], ids=["no data", "a read error"])
+def test_a_copy_missing_a_kit_file_writes_nothing(capsys, tmp_path, monkeypatch, missing):
+    """A copy of frameledger missing one kit file says which, exit 3, and
+    writes nothing, not even the directory: every file is read first."""
+    real = kit.pkgutil.get_data
+
+    def get_data(package, resource):
+        if resource != "kit/hitch.csv":
+            return real(package, resource)
+        if missing:
+            raise missing("gone")
+        return None
+
+    monkeypatch.setattr(kit.pkgutil, "get_data", get_data)
+    target = tmp_path / "kit"
+    assert cli.main(["kit", str(target)]) == 3
+    assert "the kit's hitch.csv is missing from this copy of frameledger" in capsys.readouterr().err
+    assert not target.exists()
+
+
 @pytest.mark.parametrize("made", [True, False], ids=["an empty directory", "a missing one"])
 def test_a_failed_kit_leaves_nothing(capsys, tmp_path, monkeypatch, made):
     """A kit that fails part-way, as on a full disk, takes back what it
@@ -258,6 +278,15 @@ def test_any_expected_file_is_compared(capsys, tmp_path):
     assert check(capsys, "--expect", nested, nested)[0] == 0
     code, out = check(capsys, "--expect", nested, found)
     assert (code, out["result"]["expect"]["matches"]) == (1, False)
+
+
+def test_an_expected_file_not_utf8_is_refused(capsys, tmp_path):
+    """An expected file that is not UTF-8 text is exit 3, naming it."""
+    found = run_file(tmp_path / "found.csv")
+    expected = tmp_path / "expected.csv"
+    expected.write_bytes(found.read_bytes().replace(b'"s"', b'"s\xff"'))
+    assert cli.main(["check", "--expect", str(expected), str(found)]) == 3
+    assert f"{expected}: is not UTF-8 text" in capsys.readouterr().err
 
 
 def test_a_file_breaking_the_format_never_matches(capsys, tmp_path):

@@ -193,6 +193,24 @@ def test_bad_budget_files(capsys, tmp_path, text, line, says):
     assert (code, len(out["result"]["budgets"])) == (0, 2)  # a blank line is skipped
 
 
+EMPTY = "budgets.csv: the file is empty; its first line must be '# frameledger-budget {...}'"
+
+
+@pytest.mark.parametrize(("data", "says"), [
+    (b"", EMPTY),
+    (b"\xef\xbb\xbf", EMPTY),  # a byte-order mark alone
+    (budget_text(GOOD).encode().replace(b"gpu,x", b"gpu,x\xff"), "budgets.csv, line 3: the line is not UTF-8 text"),
+], ids=["empty", "a byte-order mark alone", "not UTF-8"])
+def test_unreadable_budget_files(capsys, tmp_path, data, says):
+    """INV-59: a budget file that is empty, or holds a line that is not
+    UTF-8, exits 3 and says which."""
+    run_path, budget_path = tmp_path / "run.csv", tmp_path / "budgets.csv"
+    run_path.write_text(run_text([frame(x=1.0)] * 101), encoding="utf-8")
+    budget_path.write_bytes(data)
+    assert cli.main(["budget", str(run_path), "--budgets", str(budget_path), "--json"]) == 3
+    assert json.loads(capsys.readouterr().out)["summary"][-1].endswith(f"/{says}.")
+
+
 def test_few_frames_warns(capsys, tmp_path):
     """INV-60: a p99 budget over fewer than 100 frames warns, and keeps its
     verdict and exit code."""

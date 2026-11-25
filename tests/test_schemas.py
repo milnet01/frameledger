@@ -240,6 +240,30 @@ def test_schemas_names_every_file():
     assert sorted(path.name for path in SCHEMAS.iterdir()) == sorted(map(freeze_schemas.file_name, schemas.COMMANDS))
 
 
+@pytest.mark.parametrize(("args", "says"), [
+    ([], "name the command whose schema to print; the schemas are check, kit,"),
+    (["nosuch"], "no command is called 'nosuch'; the schemas are check, kit,"),
+])
+def test_schema_refuses_a_command_it_does_not_name(capsys, args, says):
+    """`schema` with no command, or one it does not name, is exit 3 and lists
+    the commands it has."""
+    assert cli.main(["schema", *args]) == 3
+    assert says in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("missing", [None, OSError], ids=["no data", "a read error"])
+def test_a_copy_missing_a_schema_says_so(capsys, monkeypatch, missing):
+    """A copy of frameledger missing a schema file says which, exit 3."""
+    def get_data(package, resource):
+        if missing:
+            raise missing("gone")
+        return None
+
+    monkeypatch.setattr(schemas.pkgutil, "get_data", get_data)
+    assert cli.main(["schema", "compare"]) == 3
+    assert "the schema of compare is missing from this copy of frameledger" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("command", schemas.COMMANDS)
 def test_each_file_is_a_schema(command):
     """INV-2: a valid draft 2020-12 schema that names its dialect, has no

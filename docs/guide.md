@@ -687,7 +687,7 @@ Runs:
   new-2     b2.csv
   new-3     b3.csv
 
-Measures that moved or are too noisy to judge, old and new as the runs' median:
+Measures that moved, are too noisy to judge or have too few frames, old and new as the runs' centre:
   measure                                       old ms      new ms      change      spread  verdict
   view: frame/gpu_span                          12.020      12.910      +0.890       0.090  slower
   view: frame/wall                              16.020      16.910      +0.890       0.090  slower
