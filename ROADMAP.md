@@ -2270,7 +2270,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0092] **The C writer and the kit build cannot write a file the reader refuses.**
+- ✅ [FLED-0092] **The C writer and the kit build cannot write a file the reader refuses.**
   Review: Codebase. Findings (review-code lane 04,
   readability lane 07):
   - frameledger.h:279: a run_id starting with `#` makes every
@@ -2292,6 +2292,10 @@ re-checked against the source before its fix.
   FLED_ROW_MAX's depth width from INT_MAX; make_kit's fwrite check,
   missing-key message, exit code in a crash message, narrowed docstring;
   spec 4.6 rounding wording. Spec 4.4, 4.6, INV-29, new INV-135.
+  Reviewed 2026-11-25 by Vestige, UT Ants and DOOM Ants: no defects, all
+  four recommendations agreed. Their notes folded in 16ec8e5 (the
+  refused comment, the escape's length, make_kit's KeyError scope and
+  signal wording, the guide on refused rows). Not pushed.
   **Layman:** The add-on that engines use to record runs can no longer write a file the analyser rejects.
   Kind: fix.
   Source: review-2026-11-24.
