@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=105 -->
+<!-- ants-roadmap-id-high-water: FLED=106 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2517,6 +2517,23 @@ re-checked against the source before its fix.
   is an addition.
   **Layman:** A long run with the same fault on many rows gives one warning with a count, not thousands of copies.
   Kind: enhancement.
+  Source: ut-ants-review-2026-11-25.
+
+- 📋 [FLED-0106] **A dead standard error after a hangup never turns exit 3 into Python's 1.**
+  UT Ants, reviewing FLED-0091 (2026-11-25), low priority. Verified by
+  read:
+  - cli.py: _complain, _print_fault and bisect's "frameledger:
+    stopped" print write to standard error unguarded, inside except
+    blocks. After a hangup each raises EIO out of main: exit 1.
+    _failed_write already guards its own print; one guarded stderr
+    helper would serve them all.
+  - alternate.py run_all: the "alternate: running X" progress print
+    raises EIO when the terminal went before the SIGHUP handler ran.
+    It comes before that run's command starts, so nothing is left
+    running, but no stopped result is given and the exit is 1. Guard
+    it: a dead stderr means no progress lines.
+  **Layman:** If the terminal is gone, frameledger still ends with its own error code instead of a generic crash code.
+  Kind: fix.
   Source: ut-ants-review-2026-11-25.
 
 ## 1.0.0 — fully working
