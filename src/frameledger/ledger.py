@@ -4,6 +4,10 @@ The format is docs/specs/FLED-0001-run-file-format.md § 4. A file that
 cannot be read at all, or whose schema is newer than this analyser's,
 raises LedgerError. Anything else wrong with it is a Breach on the Run,
 so `check` can list them all; other commands refuse a Run with any.
+
+It also holds what every frameledger text file shares: raw_lines and
+text_lines split one into lines, and keyword_header reads a keyword
+file's first line (a baseline or budget file).
 """
 
 from __future__ import annotations
@@ -170,7 +174,8 @@ def raw_lines(data: bytes) -> list[bytes]:
     """A text file's lines, undecoded: a byte-order mark at the start
     skipped (some Windows editors add one), and each line's LF or CRLF
     taken off. A final line ending ends the last line; it does not start
-    an empty one."""
+    an empty one. read_bytes takes these, not text_lines, because a run
+    file's line that is not UTF-8 is a breach to list, not an error."""
     lines = data.removeprefix(BOM).split(b"\n")
     if lines[-1] == b"":
         lines.pop()
@@ -189,13 +194,17 @@ def text_lines(data: bytes, path: str) -> list[str]:
     return texts
 
 
-def keyword_header(text: str, path: str, keyword: str, schema: int) -> dict:
-    """The JSON object after `keyword` on line 1 of a baseline or budget
-    file (§ 4.17, § 4.12). Raises LedgerError unless it is one object
-    whose schema is `schema`."""
-    found, _, rest = text.partition(" {")
+def keyword_header(texts: list[str], path: str, keyword: str, schema: int) -> dict:
+    """The JSON object after `keyword` on the first of a keyword file's
+    `texts` (a baseline or budget file: § 4.17, § 4.12). Raises
+    LedgerError unless there is a first line holding one object whose
+    schema is `schema`."""
+    wanted = f"'{keyword} {{\"schema\":{schema}}}'"
+    if not texts:
+        raise LedgerError(f"the file is empty; its first line must be {wanted}", path)
+    found, _, rest = texts[0].partition(" {")
     if found != keyword:
-        raise LedgerError(f"the first line must be '{keyword} {{\"schema\":{schema}}}'", path, 1)
+        raise LedgerError(f"the first line must be {wanted}", path, 1)
     try:
         header = json.loads("{" + rest)
     except (ValueError, RecursionError):  # a huge integer is a plain ValueError; deep nesting recurses (UT Ants)

@@ -208,8 +208,8 @@ def test_a_missing_generated_wall(capsys, tmp_path):
     holed = write(tmp_path, "holed.csv", missing_wall=301)  # a generated frame mid-run
     assert command(capsys, "floor", whole, "--fps", "50")[0] == 0
     code, out = command(capsys, "floor", holed, "--fps", "50")
-    assert code == 2  # frame 300 has no wall, so the timeline stops there
-    assert "Frame 300 has no frame/wall row, so the timeline stops there." in out["summary"]
+    assert code == 2  # frame 300 has no wall, so the frames after it cannot be placed in time
+    assert "Frame 300 has no frame/wall row, so the frames after it cannot be placed in time." in out["summary"]
 
 
 def test_the_mark_is_one(capsys, tmp_path):
@@ -272,7 +272,8 @@ def test_generated_frames_before_the_first(capsys, tmp_path):
     # A wall missing among them leaves the start unknown: the 50 ms frame cannot be placed after the warm-up.
     code, out = command(capsys, "floor", leading_run(tmp_path, "unknown.csv", missing_wall=3), "--fps", "60",
                         "--warmup-s", "1", "--no-windows")
-    assert code == 2 and "Frame 3 has no frame/wall row, so the timeline stops there." in out["summary"]
+    assert code == 2
+    assert "Frame 3 has no frame/wall row, so the frames after it cannot be placed in time." in out["summary"]
 
 
 def test_generated_rows_are_not_read(capsys, tmp_path):

@@ -94,10 +94,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 ### Changed
 
 - Messages that said one thing several ways now say it one way (FLED-0096).
-  `floor`, `report`, `budget` and `bisect` give an incomplete run's
-  reasons in the same words: "the writer dropped 3 rows, so the file
-  does not hold the whole run", "the file has no close line, so the run
-  did not finish", "frame 70 is missing, so the timeline stops there".
+  `floor`, `budget` and `bisect` give an incomplete run's reasons in
+  the same words: "the writer dropped 3 rows, so the file does not hold
+  the whole run" (where each said less, or "so frames may be missing
+  from the timeline"), "the file has no close line, so the run did not
+  finish", and "frame 70 is missing, so the frames after it cannot be
+  placed in time". `budget` gives each reason once, no longer also as a
+  warning sentence. An empty budget file is refused naming the header
+  it needs, `'# frameledger-budget {"schema":1}'`, as a baseline file is.
   `budget`'s table names a measure as `compare`'s does, leaving a median
   unsaid (`view: gpu/ssao`, `view: gpu/ssao p99`). A `--expect` file
   that is not UTF-8 is refused naming the line, as other files are. A

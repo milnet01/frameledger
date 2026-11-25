@@ -73,9 +73,7 @@ def read(path: str | Path) -> BudgetFile:
 def read_bytes(data: bytes, path: str) -> BudgetFile:
     """Read a budget file's contents; `path` names it in errors."""
     texts = ledger.text_lines(data, path)
-    if not texts:
-        raise ledger.LedgerError(f"the file is empty; its first line must be '{KEYWORD} {{...}}'", path)
-    match = _header(texts[0], path)
+    match = _header(texts, path)
 
     budgets: list[Budget] = []
     seen: dict[tuple, int] = {}
@@ -101,8 +99,8 @@ def read_bytes(data: bytes, path: str) -> BudgetFile:
     return BudgetFile(path, match, budgets)
 
 
-def _header(text: str, path: str) -> dict:
-    header = ledger.keyword_header(text, path, KEYWORD, SCHEMA)
+def _header(texts: list[str], path: str) -> dict:
+    header = ledger.keyword_header(texts, path, KEYWORD, SCHEMA)
     match = header.get("match", {})
     if not isinstance(match, dict):
         raise ledger.LedgerError("match must be an object of compare-blocking fields", path, 1)
@@ -175,7 +173,8 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
 
     reasons = run_report.incomplete(run, stop)
     over = sorted((e for e in entries if e["over"]), key=lambda e: -e["over_ms"])
-    summary = run_report.warning_sentences(notices)
+    said = run_report.INCOMPLETE_CODES + (run_report.STOP_CODES if stop else ())  # the reasons say these
+    summary = run_report.warning_sentences([n for n in notices if n.code not in said])
     summary += [f"{_label(e['category'], e['name'], e['statistic'], e['segment_kind'])} is "
                 f"{e['value_ms']:.3f} ms, over its "
                 f"{e['limit_ms']:.3f} ms budget." for e in over]

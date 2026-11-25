@@ -297,7 +297,7 @@ def _add_alternate(commands) -> None:
                            help="instead of --old, or of --base: a baseline file naming runs already "
                            "taken, so only the other commands run")
     command.add_argument("--out", required=True, metavar="DIR", help="an existing folder for the run files")
-    command.add_argument("--runs", type=_in_range(alternate.FEWEST_RUNS, alternate.MOST_RUNS),
+    command.add_argument("--runs", type=_in_range(compare.FEWEST_RUNS, alternate.MOST_RUNS),
                            default=5, metavar="N", help="runs a side (default 5)")
     command.add_argument("--warmup", type=_in_range(0, alternate.MOST_WARMUPS), default=0,
                            metavar="W", help="untimed runs a side first, never compared (default 0)")
@@ -310,7 +310,7 @@ def _add_bisect(commands) -> None:
     # Every file list follows its own flag, so a file cannot join the wrong
     # set by being written after --bad (UT Ants).
     bisect.add_argument("--tested", nargs="+", metavar="FILE", help="the runs of the commit under test")
-    frame_measures = ", ".join(f"frame/{n}" for n in bisecting.FRAME_NAMES)
+    frame_measures = ", ".join(f"frame/{n}" for n in compare.FRAME_NAMES)
     bisect.add_argument("--measure", required=True, metavar="CATEGORY/NAME",
                         help=f"{frame_measures}, a cpu or gpu pass, or a mem row")
     frames = bisect.add_mutually_exclusive_group(required=True)
@@ -984,9 +984,9 @@ def _parse_name(measure: str, given: str) -> tuple[str, str]:
     category, slash, name = measure.partition("/")
     if not (slash and name) or category not in bisecting.CATEGORIES:
         raise ledger.LedgerError(f"--measure {given} must be frame/NAME, cpu/NAME, gpu/NAME or mem/NAME")
-    if category == "frame" and name not in bisecting.FRAME_NAMES:
+    if category == "frame" and name not in compare.FRAME_NAMES:
         raise ledger.LedgerError(f"--measure {given} is not judged; the frame measures are "
-                                 + ", ".join(f"frame/{n}" for n in bisecting.FRAME_NAMES))
+                                 + ", ".join(f"frame/{n}" for n in compare.FRAME_NAMES))
     return category, name
 
 

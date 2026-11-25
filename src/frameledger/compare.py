@@ -31,6 +31,7 @@ FEWEST_RUNS = 3  # a set of two gives too many false changes (§ 4.10's table)
 # The frame measures judged, in § 4.8's frame_times order; the waits are not
 # judged, since a wait moves when the work around it moves.
 FRAME_MEASURES = (("cpu_span", "median"), ("gpu_span", "median"), ("wall", "median"), ("wall", "p99"))
+FRAME_NAMES = ("cpu_span", "gpu_span", "wall")  # FRAME_MEASURES' names in its order, each once; a test holds them
 # A 99th percentile asked for with :p99 needs this many frames holding the
 # measure in every run; below it, it is one of a run's ten slowest frames,
 # so it is not judged (FLED-0076). Not trust.FEWEST_FRAMES, the 100 below
@@ -45,8 +46,6 @@ NOISY_SHARE_PCT = 2
 CATEGORY_ORDER = {"frame": 0, "cpu": 1, "gpu": 2, "mem": 3}
 MEM_VERDICTS = {"slower": "larger", "faster": "smaller"}  # memory has no speed
 ABSENT = object()  # a run's header field that is absent: it matches only another absent one
-# Notice codes the opening sentences say themselves, per run.
-INCOMPLETE_CODES = ("rows_dropped", "unfinished")
 # Why a scene or variant with none of --measure's names is unjudged. One
 # sentence, two tests: a scene lacks them when no run of either side has one
 # (§ 4.14); a variant when none of its own runs has, whatever the base runs
@@ -211,7 +210,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
     measures, unmatched, absent, outliers = _judge_all(runs, floors, called, named_measures, asked, suffixed)
     notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + outliers
-    shown = [n for n in notices if n.code not in INCOMPLETE_CODES]
+    shown = [n for n in notices if n.code not in run_report.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
     short = _short_kinds(runs)
@@ -804,10 +803,9 @@ def _rank(entry: dict) -> tuple:
     """§ 4.10's order: segment kind, then frame measures in FRAME_MEASURES'
     order, then cpu, gpu and mem by old centre, largest first. An
     unmatched entry has no centre, so ranks by name."""
-    # A frame measure ranks by FRAME_MEASURES' order of names, its median before
-    # its 99th percentile, so a :p99 FRAME_MEASURES does not list ranks too.
-    names = list(dict.fromkeys(name for name, _ in FRAME_MEASURES))
-    frame_rank = ((names.index(entry["name"]), entry["statistic"] == "p99")
+    # A frame measure ranks by FRAME_NAMES' order, its median before its
+    # 99th percentile, so a :p99 FRAME_MEASURES does not list ranks too.
+    frame_rank = ((FRAME_NAMES.index(entry["name"]), entry["statistic"] == "p99")
                   if entry["category"] == "frame" else (0, False))
     return (run_report.kind_order(entry["segment_kind"]), CATEGORY_ORDER[entry["category"]], frame_rank,
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])

@@ -102,8 +102,12 @@ def seconds(microseconds: int) -> str:
     return f"{whole}.{part:06d}".rstrip("0").rstrip(".")
 
 
-# The floor's opening sentences say these themselves, as reasons.
-FLOOR_REASONS = ("rows_dropped", "unfinished", "wall_missing", "frame_missing")
+# The warnings incomplete() says itself, as a reason, so a caller that
+# gives its reasons leaves these out: the first two always, and the
+# stop's two when it passes a stop. floor's timeline always has its stop.
+INCOMPLETE_CODES = ("rows_dropped", "unfinished")
+STOP_CODES = ("wall_missing", "frame_missing")
+FLOOR_REASONS = INCOMPLETE_CODES + STOP_CODES
 
 
 def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: bool = True,
@@ -245,7 +249,9 @@ def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int) -> F
 def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
     """Why a run's frames cannot all be trusted, as clauses for a sentence
     to join: no close line, dropped rows, and a stop in its timeline.
-    floor, budget and bisect all say it in these words."""
+    floor, budget and bisect all say it in these words; compare names
+    the run in its own sentences. INCOMPLETE_CODES and STOP_CODES are
+    the warnings these clauses repeat."""
     reasons = []
     if run.close is None:
         reasons.append("the file has no close line, so the run did not finish")
@@ -253,7 +259,7 @@ def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
         reasons.append(f"the writer dropped {counted(run.close['rows_dropped'], 'row')}, so the file does not "
                        "hold the whole run")
     if stop:
-        reasons.append(f"{stop}, so the timeline stops there")
+        reasons.append(f"{stop}, so the frames after it cannot be placed in time")
     return reasons
 
 

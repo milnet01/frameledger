@@ -291,8 +291,16 @@ def test_a_frame_measure_compare_does_not_judge_is_refused(capsys, tmp_path):
 def test_reference_refusal(capsys, tmp_path):
     good, bad = [10.0] * 3, [12.0] * 3
     assert references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")[0] == 128
-    assert references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
-                      "--dry-run", "11")[0] == 128
+    code, result = references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
+                              "--dry-run", "11")
+    assert code == 128  # in floor's and budget's words (run_report.incomplete)
+    assert result["summary"][0] == ("bad-1 is a broken reference file: the writer dropped 1 row, so the file "
+                                    "does not hold the whole run.")
+    code, result = references(capsys, tmp_path, [run_text([("view:1", rows(10.0))] * 120, close=False)] * 3, bad,
+                              "--dry-run", "11")
+    assert code == 128
+    assert result["summary"][0] == ("good-1 is a broken reference file: the file has no close line, so the run "
+                                    "did not finish.")
     missing = cli.main(["bisect", "--dry-run", "11", *OPAQUE, "--good", *[str(tmp_path / "no.csv")] * 3,
                         "--bad", *[str(tmp_path / "no.csv")] * 3])
     assert missing == 128

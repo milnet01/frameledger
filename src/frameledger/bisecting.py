@@ -24,7 +24,6 @@ import stats
 VERDICT_CODES = {"good": 0, "bad": 1, "skip": 125, "stop": 128}
 STOP_SENTENCE = "The bisect stops (exit 128)."
 SKIP_SENTENCE = "This commit is skipped (exit 125)."
-FRAME_NAMES = tuple(dict.fromkeys(name for name, _ in compare.FRAME_MEASURES))  # the frame measures compare judges
 CATEGORIES = ("frame", "cpu", "gpu", "mem")
 FEWEST_REFERENCES = compare.FEWEST_RUNS  # one noisy reference would move the line for every commit
 
@@ -181,7 +180,7 @@ def _judge_references(wanted: Wanted, refs: list[_Run], overrides: dict[str, str
                         f"at least {FEWEST_REFERENCES}, since one noisy reference would move the line "
                         "for every commit.")
     for r in refs:
-        problem = _unreadable(r) or "; ".join(run_report.incomplete(r.run))
+        problem = _unreadable(r) or _incomplete(r)
         if problem:
             raise _Stop(f"{r.name} is a broken reference file: {problem}.")
     refused, _ = compare.refusals(refs, overrides)
@@ -241,7 +240,7 @@ def _tested_values(wanted: Wanted, refs: list[_Run], tested_runs: list[_Run], ov
     if refused:
         raise _Stop(compare.refusal_sentence(refused), refused)
     incomplete = [f"{r.name} cannot be judged: {problem}." for r in tested_runs
-                  if (problem := "; ".join(run_report.incomplete(r.run)))]
+                  if (problem := _incomplete(r))]
     if incomplete:
         raise _Skip(incomplete, "incomplete")
     found = {r.name: _times_by_depth(wanted, r.run) for r in tested_runs}
@@ -272,6 +271,11 @@ def _unreadable(r: _Run) -> str | None:
         first = r.run.breaches[0]
         return f"it breaks the run-file format at line {first.line}: {first.message}"
     return None
+
+
+def _incomplete(r: _Run) -> str | None:
+    """Why a conforming run's rows cannot all be trusted, or None."""
+    return "; ".join(run_report.incomplete(r.run)) or None
 
 
 def _times_by_depth(wanted: Wanted, run: ledger.Run) -> dict[int | None, list[int]]:
@@ -344,7 +348,7 @@ def _frames_it_has(wanted: Wanted, run: ledger.Run) -> str:
 
 def _tested_notices(refs: list[_Run], tested_runs: list[_Run], overrides: dict[str, str]) -> list[ledger.Notice]:
     """§ 4.9's warnings for each tested run, then override_unused and dirty_build."""
-    notices = [n for n in compare.run_notices(tested_runs) if n.code not in compare.INCOMPLETE_CODES]
+    notices = [n for n in compare.run_notices(tested_runs) if n.code not in run_report.INCOMPLETE_CODES]
     notices += _unused_overrides(refs + tested_runs, overrides)
     for r in tested_runs:
         listed = [field for field in ("commit", "dirty") if field in r.run.unknown]

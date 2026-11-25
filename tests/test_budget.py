@@ -164,17 +164,31 @@ WHOLE = [frame(x=1.0)] * 201  # frames 49 to 200 end at 0.5 s or later
 HOLED = WHOLE[:100] + [None] + WHOLE[101:]
 
 
-@pytest.mark.parametrize(("frames", "incomplete", "says"), [
-    (WHOLE, {"dropped": 3}, "the writer dropped 3 rows, so the file does not hold the whole run"),
-    (WHOLE, {"close": False}, "the file has no close line, so the run did not finish"),
-    (HOLED, {}, "frame 100 is missing, so the timeline stops there"),
+def test_table_names_a_measure_as_compare_does(capsys, tmp_path):
+    """The budget table's row: the kind, the depth as an indent, and p99
+    where it is one; a median goes unsaid (render._row_name)."""
+    run_path, budget_path = tmp_path / "run.csv", tmp_path / "budgets.csv"
+    run_path.write_text(run_text([frame(x=(1.0, 1))] * 201), encoding="utf-8")
+    budget_path.write_text(budget_text("gpu,x,view,1,median,2.000", "gpu,x,view,1,p99,2.000"), encoding="utf-8")
+    assert cli.main(["budget", str(run_path), "--budgets", str(budget_path)]) == 0
+    names = [line[2:42].rstrip() for line in capsys.readouterr().out.splitlines() if line.startswith("  view:")]
+    assert names == ["view:   gpu/x", "view:   gpu/x p99"]  # the budget column is 40 wide
+
+
+@pytest.mark.parametrize(("frames", "incomplete", "says", "warning"), [
+    (WHOLE, {"dropped": 3}, "the writer dropped 3 rows, so the file does not hold the whole run", "rows_dropped"),
+    (WHOLE, {"close": False}, "the file has no close line, so the run did not finish", "unfinished"),
+    (HOLED, {}, "frame 100 is missing, so the frames after it cannot be placed in time", "frame_missing"),
 ], ids=["dropped", "unfinished", "a hole"])
-def test_incomplete_in_floors_words(capsys, tmp_path, frames, incomplete, says):
+def test_incomplete_in_floors_words(capsys, tmp_path, frames, incomplete, says, warning):
     """INV-58 and INV-63: budget says why a run is inconclusive in the
-    words floor's frame check uses (run_report.incomplete)."""
+    words floor's frame check uses (run_report.incomplete), once: the
+    warning saying the same is left out of its sentences."""
     text = run_text(frames, **incomplete)
     code, out = budget(capsys, tmp_path, text, budget_text(GOOD), "--warmup-s", "0.5")
     assert (code, out["summary"][-1]) == (2, f"No budget is over, but the verdict is inconclusive: {says}.")
+    given = [w["message"] for w in out["warnings"] if w["code"] == warning]
+    assert given and not any(message in s for message in given for s in out["summary"])  # listed, not said
     check = run_report.frame_check(ledger.read_bytes(text.encode(), "run.csv"), 500_000, 1_000_000, 0)
     assert check.reasons == [f"{says[0].upper()}{says[1:]}."]
 
@@ -218,7 +232,7 @@ def test_bad_budget_files(capsys, tmp_path, text, line, says):
     assert (code, len(out["result"]["budgets"])) == (0, 2)  # a blank line is skipped
 
 
-EMPTY = ": the file is empty; its first line must be '# frameledger-budget {...}'"
+EMPTY = ": the file is empty; its first line must be '# frameledger-budget {\"schema\":1}'"
 
 
 @pytest.mark.parametrize(("data", "says"), [

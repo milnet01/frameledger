@@ -16,14 +16,13 @@ import sys
 import time
 from typing import NamedTuple
 
-import compare
 import ledger
 
 PLACEHOLDER = "{run}"
 # The sides with a flag of their own; a variant's is --variant NAME. A side
 # added here is a name variants.RESERVED must refuse.
 FLAG_SIDES = ("old", "new", "base")
-FEWEST_RUNS, MOST_RUNS = compare.FEWEST_RUNS, 100
+MOST_RUNS = 100  # the fewest is compare.FEWEST_RUNS
 MOST_WARMUPS = 10
 POSIX = os.name == "posix"
 # A --out made of these needs no quoting in its shell. /bin/sh reads a

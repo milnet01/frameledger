@@ -698,6 +698,9 @@ Measures that moved, are too noisy to judge or have too few frames, old and new 
 
 These runs are an illustration; the guide does not give their files.
 
+A measure in the table is its median, and `p99` marks its 99th
+percentile; `budget`'s table names a measure the same way.
+
 `view` is the segment kind these runs wrote. It judges frame times,
 `cpu` and `gpu` passes, and `mem`. It does not judge `event` or
 `ext.<engine>` rows.

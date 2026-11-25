@@ -30,10 +30,7 @@ def read(path: str) -> list[str]:
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be read", path) from error
     texts = ledger.text_lines(data, path)
-    if not texts:
-        raise ledger.LedgerError(f"the file is empty; its first line must be '{KEYWORD} {{\"schema\":{SCHEMA}}}'",
-                                 path)
-    ledger.keyword_header(texts[0], path, KEYWORD, SCHEMA)
+    ledger.keyword_header(texts, path, KEYWORD, SCHEMA)
 
     listed: dict[object, int] = {}  # a run file's _identity -> the line that names it
     runs = []

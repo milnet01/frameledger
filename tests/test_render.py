@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 
 import cli
+import compare
+import render
+import run_report
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ALL = sorted(FIXTURES.glob("*.csv"))
@@ -29,3 +32,14 @@ def test_text_matches_json(capsys, command, path):
     assert text[len(summary):len(summary) + 1] in ([], [""])
     body = text[len(summary):] if command != "check" else []
     assert all(len(line) <= 100 for line in body), max(body, key=len)
+
+
+@pytest.mark.parametrize("kind", [None, "view"])
+def test_render_kind_name_is_run_reports(kind):
+    """render keeps its own copy, as it imports no analyser module."""
+    assert render._kind_name(kind) == run_report.kind_name(kind)
+
+
+def test_frame_names_follow_frame_measures():
+    """compare.FRAME_NAMES is FRAME_MEASURES' names in its order, each once."""
+    assert compare.FRAME_NAMES == tuple(dict.fromkeys(name for name, _ in compare.FRAME_MEASURES))
