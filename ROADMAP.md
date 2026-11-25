@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=104 -->
+<!-- ants-roadmap-id-high-water: FLED=105 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2500,6 +2500,19 @@ re-checked against the source before its fix.
   **Layman:** Asking a bisect run for help with its output cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0089 sweep, 2026-11-24.
+
+- 📋 [FLED-0105] **A warning given once per row is grouped, so a repeated fault cannot bury the rest.**
+  UT Ants, reviewing FLED-0090 (2026-11-25): forgiven_breach
+  (row_quoting), unknown_frame_name and negative_value each warn
+  once per offending row, so a long capture with one repeated fault
+  can bury the useful warnings in a report. Low priority: it has not
+  bitten an engine yet. Decide with the engines whether to group per
+  code with a count, or list the first rows and count the rest, and
+  what the JSON warnings list holds; check FLED-0041 for whether that
+  is an addition.
+  **Layman:** A long run with the same fault on many rows gives one warning with a count, not thousands of copies.
+  Kind: enhancement.
+  Source: ut-ants-review-2026-11-25.
 
 ## 1.0.0 — fully working
 
