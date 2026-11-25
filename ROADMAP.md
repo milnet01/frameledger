@@ -2270,7 +2270,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0092] **The C writer and the kit build cannot write a file the reader refuses.**
+- 🚧 [FLED-0092] **The C writer and the kit build cannot write a file the reader refuses.**
   Review: Codebase. Findings (review-code lane 04,
   readability lane 07):
   - frameledger.h:279: a run_id starting with `#` makes every
@@ -2285,6 +2285,13 @@ re-checked against the source before its fix.
   Engines, 2026-11-24 (all three): the writer refuses malformed UTF-8.
   Vestige: refuse at open or header time with an error naming the field,
   never mid-run.
+  Fixed in a55e04b, not pushed; in review with the three engines. Every
+  finding verified and fixed: the # run_id and malformed UTF-8 (refused
+  at fled_open, and in a segment at fled_row; fled_json_escape writes U+FFFD as its JSON escape;
+  a new w->refused names the parameter); fled__ renamed fled_i_;
+  FLED_ROW_MAX's depth width from INT_MAX; make_kit's fwrite check,
+  missing-key message, exit code in a crash message, narrowed docstring;
+  spec 4.6 rounding wording. Spec 4.4, 4.6, INV-29, new INV-135.
   **Layman:** The add-on that engines use to record runs can no longer write a file the analyser rejects.
   Kind: fix.
   Source: review-2026-11-24.
@@ -2387,6 +2394,9 @@ re-checked against the source before its fix.
     empty `types` and `build` steps, and an unknown argument
     runs the whole gate (58-59).
   - check_docs.py:43-44, 81, 98.
+  Readability lane 07's frameledger.h:48 note (say where the 19 and 10
+  digit widths come from) is closed by FLED-0092 (a55e04b), which
+  rewrote that comment. Its :15 and :383 notes stay here.
   **Layman:** Fix comments that are wrong and names that mislead, so the next person reading the code is not misled.
   Kind: review-fix.
   Source: review-2026-11-24.
