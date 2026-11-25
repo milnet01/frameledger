@@ -77,7 +77,7 @@ def walled_frames(run: ledger.Run) -> int:
 
 def warning_entries(notices: list[ledger.Notice]) -> list[dict]:
     """Notices as the result's `warnings` list (§ 4.8)."""
-    return [{"code": n.code, "message": n.message} for n in notices]
+    return [n.entry() for n in notices]
 
 
 def refuse_breaches(run: ledger.Run) -> None:

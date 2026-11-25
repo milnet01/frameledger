@@ -224,6 +224,10 @@
         "message": {
           "type": "string",
           "description": "The warning in words."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Only on forgiven_breach: the format rule the file breaks, static_number or row_quoting. An open set, as code is."
         }
       },
       "required": [

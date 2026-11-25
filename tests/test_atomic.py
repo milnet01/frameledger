@@ -1,5 +1,6 @@
 """atomic.write: a file whole or not at all (§ 4.18, § 4.21)."""
 
+import errno
 import os
 
 import pytest
@@ -22,3 +23,37 @@ def test_the_text_is_on_disk_before_it_takes_its_name(tmp_path, monkeypatch, ove
     atomic.write(str(target), "text", overwrite=overwrite)
     assert target.read_text(encoding="utf-8") == "text"
     assert synced == ([False, True] if os.name == "posix" else [False])
+
+
+def failing_folder_sync(monkeypatch, code):
+    """os.fsync fails with `code` on the folder, the second sync."""
+    calls = []
+
+    def fsync(handle):
+        calls.append(handle)
+        if len(calls) == 2:
+            raise OSError(code, os.strerror(code))
+
+    monkeypatch.setattr(os, "fsync", fsync)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="only POSIX syncs a folder")
+@pytest.mark.parametrize("code", [errno.EINVAL, errno.ENOTSUP, errno.EBADF], ids=["EINVAL", "ENOTSUP", "EBADF"])
+def test_a_folder_that_cannot_be_synced_is_still_written(tmp_path, monkeypatch, code):
+    """A file system that cannot sync a folder: the write is done (Vestige,
+    UT Ants, DOOM Ants)."""
+    failing_folder_sync(monkeypatch, code)
+    atomic.write(str(tmp_path / "out.txt"), "text")
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "text"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="only POSIX syncs a folder")
+def test_a_failed_folder_sync_says_the_file_is_written(tmp_path, monkeypatch):
+    """Any other error, such as EIO, may lose the name in a crash, so it is
+    an error; it says the file is written, so no one writes it again into
+    a refusal (UT Ants, DOOM Ants)."""
+    failing_folder_sync(monkeypatch, errno.EIO)
+    with pytest.raises(atomic.ledger.LedgerError) as caught:
+        atomic.write(str(tmp_path / "out.txt"), "text")
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "text"
+    assert "is written" in str(caught.value) and "crash" in str(caught.value)

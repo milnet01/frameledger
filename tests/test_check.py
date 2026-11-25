@@ -375,17 +375,45 @@ def test_a_forgiven_breach_is_a_warning(capsys, tmp_path, edit):
     path = edited(tmp_path, edit)
     code, out = run_check(capsys, path)
     assert (code, found(out)) == (0, [])
-    line = 2 if "static" in path.read_text().splitlines()[1] else 3
-    assert [(w["code"], w["message"].startswith(f"{path}, line {line}: ")) for w in out["warnings"]] == [
-        ("forgiven_breach", True)]
+    static = "static" in path.read_text().splitlines()[1]
+    line, rule = (2, "static_number") if static else (3, "row_quoting")
+    assert [(w["code"], w["rule"], w["message"].startswith(f"{path}, line {line}: ")) for w in out["warnings"]] == [
+        ("forgiven_breach", rule, True)]
     assert cli.main(["report", "--json", str(path)]) == 0
     capsys.readouterr()
 
 
-def test_a_static_number_past_a_double_is_shown_as_written(capsys, tmp_path):
-    path = edited(tmp_path, FORGIVEN["a static number past a double"])
+@pytest.mark.parametrize(("edit", "shown"), [
+    (FORGIVEN["a static number past a double"], {"p": {"draws": "1e400"}}),
+    (FORGIVEN["a static whole number past a double"], {"draws": "1" + "0" * 400}),
+], ids=["1e400", "10**400"])
+def test_a_static_number_past_a_double_is_shown_as_its_digits(capsys, tmp_path, edit, shown):
+    """Its digits as a JSON string (Vestige): JSON output holds no infinity."""
+    path = edited(tmp_path, edit)
     assert cli.main(["report", "--json", str(path)]) == 0
-    assert json.loads(capsys.readouterr().out)["result"]["static"] == {"p": {"draws": "1e400"}}
+    assert json.loads(capsys.readouterr().out)["result"]["static"] == shown
+
+
+def test_a_row_with_too_few_fields_is_only_a_breach(capsys, tmp_path):
+    """The quoting warning is for a row that is read; one breached is not
+    also forgiven (Vestige)."""
+    path = edited(tmp_path, lambda ls: ls.insert(2, 'r1,vi"ew:1,0,event,cut,0'))
+    code, out = run_check(capsys, path)
+    assert (code, found(out), out["warnings"]) == (1, [(3, "row")], [])
+
+
+@pytest.mark.parametrize(("old", "new", "rule"), [
+    ('"engine":"vestige"', '"engine":1e400', "header"),
+    ('"run_id":"r1"', '"run_id":1e400', "header"),
+    ('{"rows_dropped":0', '{"rows_dropped":1e400', "close"),
+], ids=["a header string", "run_id", "a close count"])
+def test_a_number_past_a_double_elsewhere_is_still_a_breach(capsys, tmp_path, old, new, rule):
+    """Only the static line keeps such a number as its text (UT Ants,
+    DOOM Ants): in a header string or a close count it stays a breach."""
+    path = edited(tmp_path, lambda ls: ls.__setitem__(slice(None), [line.replace(old, new) for line in ls]))
+    code, out = run_check(capsys, path)
+    assert code == 1
+    assert rule in [r for _, r in found(out)]
 
 
 def test_a_close_line_in_place_of_the_column_line(capsys, tmp_path):

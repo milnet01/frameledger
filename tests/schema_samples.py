@@ -244,6 +244,12 @@ def _check_odd_run(f: Folder) -> list[str]:
     return ["check", path]
 
 
+def _check_forgiven(f: Folder) -> list[str]:
+    """A static number past a double: forgiven_breach, with its rule (FLED-0090)."""
+    text = steady(static={"draws": "PLACE"}).replace('"PLACE"', "1e400")
+    return ["check", f.put("forgiven.csv", text)]
+
+
 CHECKS = [
     Sample("check-pass", "check", "judged", "files with no breaches; verdict pass",
            _check_fixture("passing-run.csv")),
@@ -257,6 +263,7 @@ CHECKS = [
     Sample("check-strict-uniform", "check", "judged", "the --strict warnings on fixed walls and spans",
            _check_strict_uniform),
     Sample("check-many-notices", "check", "judged", "build, machine and row warnings", _check_many_notices),
+    Sample("check-forgiven", "check", "judged", "a forgiven_breach warning, which holds rule", _check_forgiven),
     Sample("check-strict-clean", "check", "judged", "--strict with nothing to warn of", _check_strict_clean),
     Sample("check-expect-match", "check", "expect", "expect.matches true, differences empty", _check_expect_match),
     Sample("check-expect-differs", "check", "expect", "expect.matches false; header, row and static differences",

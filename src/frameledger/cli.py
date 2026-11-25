@@ -642,7 +642,7 @@ def _check(args: argparse.Namespace) -> dict:
         flagged += bool(args.strict and notices)
         for notice in notices:
             where = path if notice.line is None else f"{path}, line {notice.line}"
-            warnings.append({"code": notice.code, "message": f"{where}: {notice.message}"})
+            warnings.append(notice.entry(f"{where}: {notice.message}"))
         summary += _notice_sentences(path, notices)
 
     result: dict = {"files": files}

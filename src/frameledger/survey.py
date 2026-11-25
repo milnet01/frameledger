@@ -85,7 +85,7 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
     if worst:
         entry.update(worst)
     notices = run_report.judged_notices(run, check.judged)
-    entry["warnings"] = [{"code": n.code, "message": f"{path}: {n.message}"}
+    entry["warnings"] = [n.entry(f"{path}: {n.message}")
                          for n in notices if n.code not in run_report.FLOOR_REASONS]
     return entry, generated.sentence(run, all_frames, path)
 

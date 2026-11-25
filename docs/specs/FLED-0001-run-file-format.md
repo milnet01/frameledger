@@ -402,7 +402,10 @@ prints the first 20 facts and counts the rest.
 
 A JSON number too large for a double, such as `1e400`, passed before
 FLED-0090. So in schema 1 it is the warning `forgiven_breach`, not a
-breach (FLED-0040 § 4.3), and every result shows it as its text.
+breach (FLED-0040 § 4.3), and every result shows its digits as a JSON
+string. A number that fits a double is still a breach. This is the
+static line's rule alone: the header and close line read such a number
+as before.
 
 ### 4.4 Rows
 
@@ -637,7 +640,9 @@ than 100 columns. No meaning is carried by colour.
 For `bisect`, whose verdicts are the last four: § 4.11. For `budget`:
 § 4.12. Each key's type, and whether it is always written and may be
 null, is in the command's schema
-([FLED-0041](FLED-0041-json-result-schemas.md)).
+([FLED-0041](FLED-0041-json-result-schemas.md)). A `forgiven_breach`
+warning also holds `rule`, the rule the file breaks: `static_number`
+(§ 4.3) or `row_quoting` (§ 4.4). No other warning holds it.
 
 1% low is 1000 divided by the 99th-percentile `frame/wall`;
 percentiles are nearest-rank.

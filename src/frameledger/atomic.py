@@ -10,6 +10,7 @@ which it overwrites (§ 4.21).
 
 from __future__ import annotations
 
+import errno
 import os
 import tempfile
 
@@ -34,7 +35,9 @@ def write(path: str, text: str, overwrite: bool = False) -> None:
         raise ledger.LedgerError(error.strerror or "cannot be written", path) from error
     try:
         # backslashreplace: JSON may name half a UTF-16 pair, "\ud800", which
-        # UTF-8 cannot hold; it is written as that escape, as plain text shows it.
+        # UTF-8 cannot hold; it is written as that escape, as plain text shows
+        # it. A run file's writer never passes one: import's header is
+        # json.dumps with ASCII escapes, and its capture is decoded strictly.
         with os.fdopen(handle, "w", encoding="utf-8", errors="backslashreplace", newline="\n") as stream:
             stream.write(text)
             stream.flush()
@@ -44,12 +47,12 @@ def write(path: str, text: str, overwrite: bool = False) -> None:
             os.replace(temporary, path)
         else:
             _link(temporary, path)
-        _sync_folder(folder)
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be written", path) from error
     finally:
         if os.path.lexists(temporary):
             os.unlink(temporary)
+    _sync_folder(folder, path)
 
 
 def _link(temporary: str, path: str) -> None:
@@ -67,10 +70,18 @@ def _link(temporary: str, path: str) -> None:
         os.replace(temporary, path)
 
 
-def _sync_folder(folder: str) -> None:
+# What a file system says when it cannot sync a folder at all, or when the
+# folder cannot be opened to try. Neither puts the written file at risk.
+_CANNOT_SYNC = {errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EBADF, errno.EACCES}
+
+
+def _sync_folder(folder: str, path: str) -> None:
     """Put the new name itself on disk. Only POSIX can open a folder to
-    sync it. The file is whole and in place by now, so a file system
-    that cannot sync a folder is not a failed write."""
+    sync it. The file is whole and in place by now, so a file system that
+    cannot sync a folder is not a failed write. Any other error, such as
+    EIO, may lose the name in a crash: that raises, saying the file is
+    written, so no one writes it again into an Exists refusal (Vestige,
+    UT Ants, DOOM Ants)."""
     if os.name != "posix":
         return
     try:
@@ -79,8 +90,10 @@ def _sync_folder(folder: str) -> None:
             os.fsync(handle)
         finally:
             os.close(handle)
-    except OSError:
-        pass
+    except OSError as error:
+        if error.errno not in _CANNOT_SYNC:
+            raise ledger.LedgerError(f"the file is written, but the system could not confirm it is on disk "
+                                     f"({error.strerror or error}), so it may not survive a crash", path) from error
 
 
 def _umask() -> int:

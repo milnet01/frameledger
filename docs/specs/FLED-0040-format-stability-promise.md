@@ -140,8 +140,8 @@ may read it, or report the breach in other words.
 fault is.
 
 - Where the reader passes a file that FLED-0001 forbids, the fix lands
-  as a warning in schema 1, `forgiven_breach`, naming the rule. It
-  becomes a breach only in a later schema.
+  as a warning in schema 1, `forgiven_breach`, whose `rule` names the
+  rule (FLED-0001 § 4.8). It becomes a breach only in a later schema.
 - Where the reader parses a value differently from what FLED-0001
   says, the fix lands and the value changes. The release note names it
   (UT Ants). "The same values" means the values FLED-0001 gives. This

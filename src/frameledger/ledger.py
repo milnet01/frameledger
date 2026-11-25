@@ -65,6 +65,13 @@ class Notice:
     code: str
     message: str
     line: int | None = None
+    rule: str | None = None  # forgiven_breach's rule (FLED-0040 § 4.3); None on every other warning
+
+    def entry(self, message: str | None = None) -> dict:
+        """The warning as a result lists it (§ 4.8), `message` in place of
+        its own where given; `rule` only where there is one."""
+        entry = {"code": self.code, "message": self.message if message is None else message}
+        return entry if self.rule is None else {**entry, "rule": self.rule}
 
 
 class Stop(NamedTuple):
@@ -176,8 +183,8 @@ class _Reader:
     def breach(self, line: int, rule: str, message: str) -> None:
         self.run.breaches.append(Breach(line, rule, message))
 
-    def notice(self, code: str, message: str, line: int | None = None) -> None:
-        self.run.notices.append(Notice(code, message, line))
+    def notice(self, code: str, message: str, line: int | None = None, rule: str | None = None) -> None:
+        self.run.notices.append(Notice(code, message, line, rule))
 
     def line(self, number: int, text: str) -> None:
         if self.close_line:
@@ -213,9 +220,15 @@ class _Reader:
         else:
             self.row(number, text)
 
-    def json_object(self, number: int, rule: str, text: str) -> dict | None:
+    def json_object(self, number: int, rule: str, text: str, large_as_text: bool = False) -> dict | None:
+        """The line's JSON object, or None after a breach. `large_as_text`
+        keeps a number past a double as TooLarge text: the static line's
+        rule alone, since TooLarge is a str and would pass a header's
+        string checks (UT Ants, DOOM Ants)."""
+        parse_float, parse_int = (_float_or_text, _int_or_text) if large_as_text else (float, int)
         try:
-            value = json.loads(text, parse_constant=_reject_constant, parse_float=_float_or_text)
+            value = json.loads(text, parse_constant=_reject_constant, parse_float=parse_float,
+                               parse_int=parse_int)
         except ValueError as error:
             self.breach(number, rule, f"not valid JSON: {error}")
             return None
@@ -255,7 +268,7 @@ class _Reader:
             self.run_id = header["run_id"]
 
     def static(self, number: int, text: str) -> None:
-        static = self.json_object(number, "static", text)
+        static = self.json_object(number, "static", text, large_as_text=True)
         if static is None:
             return
         try:
@@ -269,7 +282,7 @@ class _Reader:
         elif too_large:  # releases before FLED-0090 let these pass, so schema 1 only warns
             self.notice("forgiven_breach", "the static line holds a JSON number too large for a double, "
                         "where a statistic must be a string of its digits; schema 1 forgives it, "
-                        "and it is shown as written", number)
+                        "and it is shown as its digits, in a JSON string", number, "static_number")
         self.run.static = static
 
     def close(self, number: int, text: str) -> None:
@@ -292,13 +305,13 @@ class _Reader:
         except csv.Error as error:  # such as a field longer than csv's limit (ExperiRays)
             self.breach(number, "row", f"the row cannot be read as CSV: {clip(str(error), 60)}")
             return
-        if '"' in text and not QUOTED_ROW_RE.fullmatch(text):  # read as releases before FLED-0090 read it
-            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
-                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
-                        "forgives it", number)
         if len(fields) != 7:
             self.breach(number, "row", f"a row has 7 fields; this line has {len(fields) if text else 0}")
             return
+        if '"' in text and not QUOTED_ROW_RE.fullmatch(text):  # read as releases before FLED-0090 read it
+            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
+                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
+                        "forgives it", number, "row_quoting")
         run_id, segment, frame, category, name, depth, value = fields
         problem = _row_problem(run_id, segment, frame, category, name, depth, value, self.run_id)
         if problem:
@@ -459,10 +472,15 @@ def _float_or_text(text: str) -> float | TooLarge:
     return value if math.isfinite(value) else TooLarge(text)
 
 
+def _int_or_text(text: str) -> int | TooLarge:
+    """A whole number, or TooLarge past a double's range, such as 10**400.
+    int() still refuses past 4300 digits, which json.loads reports."""
+    value = int(text)
+    return value if _is_number(value) else TooLarge(text)
+
+
 def _is_too_large(value) -> bool:
-    """A JSON number _is_number refuses: 1e400 as TooLarge, or a whole
-    number too large for a float, such as 10**400."""
-    return isinstance(value, TooLarge) or (_is_int(value) and not _is_number(value))
+    return isinstance(value, TooLarge)
 
 
 def _holds(value, test) -> bool:

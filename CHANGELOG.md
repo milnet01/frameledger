@@ -23,16 +23,18 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 - The reader no longer misreads or silently lets through malformed lines
   (FLED-0090). A static-line number too large for a double, such as `1e400`, and a
   row quoted against RFC 4180 now give the new warning
-  `forgiven_breach`; schema 1 still reads them, as before. Such a
-  number is shown as its text, so `report --json` no longer fails on
-  it. A close line where the column line belongs is read as the close
+  `forgiven_breach`, whose `--json` entry names the rule in a new
+  `rule` field; schema 1 still reads them, as before. Such a number is
+  shown as its digits in a JSON string, so `report --json` no longer
+  fails on it. A close line where the column line belongs is read as the close
   line, so the run is no longer called unfinished. `check --expect`
   compares the expected file's first static and close line, as it did
   its header, rather than its last. A baseline line `link/../a.csv`
   names the file the system finds through the link. `import
   presentmon` says a start time with a zone that names no real time is
   not a real date and time, rather than that it names no zone. Written
-  files are synced to disk before they take their name, and a page
+  files are synced to disk before they take their name; where the disk
+  cannot confirm it, the error says the file is written. A page
   holding half a UTF-16 pair, `\ud800`, is written with that escape
   rather than failing.
 - Bad input ends in a clear message or a verdict, never a traceback
