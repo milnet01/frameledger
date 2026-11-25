@@ -356,6 +356,48 @@ def test_close_line_rules(capsys, tmp_path):
     assert (code, found(out)) == (1, [(len(path.read_text().splitlines()), "close")])
 
 
+FORGIVEN = {
+    "a static number past a double": lambda ls: ls.insert(1, '# frameledger-static {"p": {"draws": 1e400}}'),
+    "a static number past a double, negative": lambda ls: ls.insert(1, '# frameledger-static {"draws": [-1e400]}'),
+    "a static whole number past a double":
+        lambda ls: ls.insert(1, '# frameledger-static {"draws": 1' + "0" * 400 + "}"),
+    "a field with text after its closing quote": lambda ls: ls.insert(2, 'r1,"view:1"x,0,event,cut,0,1.000'),
+    "a quote inside an unquoted field": lambda ls: ls.insert(2, 'r1,vi"ew:1,0,event,cut,0,1.000'),
+}
+
+
+@pytest.mark.parametrize("edit", FORGIVEN.values(), ids=FORGIVEN.keys())
+def test_a_forgiven_breach_is_a_warning(capsys, tmp_path, edit):
+    """FLED-0040 § 4.3 (FLED-0090): a file breaking § 4.3's or § 4.4's
+    rule in a way earlier releases let pass gets the warning
+    `forgiven_breach` on its line, exit 0, never a breach. Every result
+    can still be written: a number past a double is kept as its text."""
+    path = edited(tmp_path, edit)
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (0, [])
+    line = 2 if "static" in path.read_text().splitlines()[1] else 3
+    assert [(w["code"], w["message"].startswith(f"{path}, line {line}: ")) for w in out["warnings"]] == [
+        ("forgiven_breach", True)]
+    assert cli.main(["report", "--json", str(path)]) == 0
+    capsys.readouterr()
+
+
+def test_a_static_number_past_a_double_is_shown_as_written(capsys, tmp_path):
+    path = edited(tmp_path, FORGIVEN["a static number past a double"])
+    assert cli.main(["report", "--json", str(path)]) == 0
+    assert json.loads(capsys.readouterr().out)["result"]["static"] == {"p": {"draws": "1e400"}}
+
+
+def test_a_close_line_in_place_of_the_column_line(capsys, tmp_path):
+    """A close line where the column line belongs is a columns breach and
+    still read as the close line, so the run is not called unfinished
+    (FLED-0090)."""
+    path = edited(tmp_path, lambda ls: ls.__delitem__(slice(1, -1)))
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (1, [(2, "columns")])
+    assert [w["code"] for w in out["warnings"]] == []
+
+
 def test_frame_without_cpu_span(capsys, tmp_path):
     """§ 4.4: each frame has frame/cpu_span."""
     path = edited(tmp_path, lambda ls: ls.remove("r1,view:1,1,frame,cpu_span,0,9.000"))

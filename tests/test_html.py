@@ -680,6 +680,15 @@ def test_outside_text_is_escaped(capsys, tmp_path):
     assert listed(page) == [f"{HOSTILE}, from 0.000 s to 1.584 s", f"{HOSTILE}2, from 1.584 s to 1.600 s"]
 
 
+def test_a_lone_surrogate_is_written_as_its_escape(capsys, tmp_path):
+    """FLED-0090: JSON can name half a UTF-16 pair, `\\ud800`, which no
+    UTF-8 file can hold. The page shows it as that escape, as the plain
+    text does, and is still written. --json, since standard output is
+    made to escape it only by __main__, which this test does not run."""
+    page = write_page(capsys, tmp_path, flat(10, static={"name": "a\ud800b"}), "--json")
+    assert "a\\ud800b" in page
+
+
 # INV-130
 
 

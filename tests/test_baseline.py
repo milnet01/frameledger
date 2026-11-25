@@ -11,6 +11,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 import baseline as baseline_reader  # `baseline` below is always a baseline file's path
 import cli
 import compare
@@ -331,3 +333,22 @@ def test_alternate_bad_baseline_runs_nothing(tmp_path):
     clash = analyser([*other.args("--json"), "--old", other.command("old")])
     assert clash.returncode == 3 and clash.stdout == "" and "--baseline" in clash.stderr
     assert other.order() == [] and other.files() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making a symbolic link needs a privilege there")
+def test_dot_dot_after_a_link_is_the_systems(tmp_path):
+    """§ 4.17 (FLED-0090): `..` after a link to a folder names the link
+    target's parent, as the system and a shell read it, never the folder
+    the link sits in."""
+    write_runs(tmp_path / "real", "kept", old(SAME))
+    (tmp_path / "real" / "sub").mkdir()
+    (tmp_path / "top").mkdir()
+    (tmp_path / "top" / "link").symlink_to(tmp_path / "real" / "sub")
+    link = tmp_path / "top" / "link"
+    lines = ["link/../kept-1.csv", f"{link}/../kept-2.csv", "link/../kept-3.csv"]  # relative and absolute
+    write_baseline(tmp_path / "top" / "baseline.txt", lines)
+    write_baseline(tmp_path / "real" / "own.txt", [f"kept-{i}.csv" for i in (1, 2, 3)])
+    # The second is the baseline file's own path through the link.
+    for path in (tmp_path / "top" / "baseline.txt", link / ".." / "own.txt"):  # no top/own.txt
+        assert [os.path.samefile(run, tmp_path / "real" / f"kept-{i}.csv")
+                for i, run in enumerate(baseline_reader.read(str(path)), 1)] == [True] * 3

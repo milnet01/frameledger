@@ -27,6 +27,8 @@ class Lines:
     or nests deeper than DEPTH_MOST, is kept as its text, which equals no
     object."""
 
+    # The first of each line counts. A later one is kept as a row line, so
+    # it is a difference unless the other file holds it too (FLED-0090).
     header: object = ABSENT
     static: object = ABSENT
     close: object = ABSENT
@@ -153,9 +155,9 @@ def _read(path: str) -> Lines:
         line = line.removesuffix("\r")
         if line.startswith(ledger.HEADER) and lines.header is ABSENT:
             lines.header = _json(line[len(ledger.HEADER):])
-        elif line.startswith(ledger.STATIC):
+        elif line.startswith(ledger.STATIC) and lines.static is ABSENT:
             lines.static = _json(line[len(ledger.STATIC):])
-        elif line.startswith(ledger.CLOSE):
+        elif line.startswith(ledger.CLOSE) and lines.close is ABSENT:
             lines.close = _json(line[len(ledger.CLOSE):])
         elif line and line != ledger.COLUMNS:
             if line not in lines.rows:

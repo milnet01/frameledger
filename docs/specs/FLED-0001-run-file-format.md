@@ -400,6 +400,10 @@ object holds the facts the engine wants in the text report; the text
 prints it whole and leaves the rest to `--json`. Without one, the text
 prints the first 20 facts and counts the rest.
 
+A JSON number too large for a double, such as `1e400`, passed before
+FLED-0090. So in schema 1 it is the warning `forgiven_breach`, not a
+breach (FLED-0040 § 4.3), and every result shows it as its text.
+
 ### 4.4 Rows
 
 | Column | Rule |
@@ -414,7 +418,9 @@ prints the first 20 facts and counts the rest.
 
 Segment kind and id are at most 32 bytes each; category at most 32.
 Fields are quoted only when they hold a comma or a quote, CSV-style
-(RFC 4180).
+(RFC 4180). A quote RFC 4180 does not allow, in an unquoted field or
+after a closing quote, passed before FLED-0090: in schema 1 the row is
+read as before, with the warning `forgiven_breach`.
 
 Units by category: `frame`, `cpu`, `gpu` — milliseconds; `mem` —
 megabytes; `event` — a count; `ext.<engine>` — the engine's own unit.
@@ -2148,16 +2154,19 @@ runs/meadow-3.csv
 
 - **Line 1** is the keyword and one JSON object whose `schema` is the
   integer 1. Its other keys are ignored.
-- **Each later line is one run file's path**, as written, with spaces
-  at both ends removed and no quoting. A blank line is skipped, and so
-  is a comment line, whose first character after any spaces is `#`
-  (Vestige). A comment line can say what the runs were taken at, such as
+- **Each later line is one run file's path**, as written, with white
+  space at both ends removed (spaces, tabs, and the rest Python's
+  `str.strip()` removes) and no quoting. A blank line is skipped, and
+  so is a comment line, whose first character after any white space is
+  `#` (Vestige). A comment line can say what the runs were taken at, such as
   "# scale 50, shot-0069" (DOOM Ants).
 - **A relative path starts at the folder that holds the baseline
   file**, not at the current directory. So the file and its runs can
   be committed together, and found from anywhere (UT Ants, DOOM Ants).
   In a relative path `/` and `\` both separate folders, on every
-  platform, so one file serves Linux and Windows.
+  platform, so one file serves Linux and Windows. A `..` is followed
+  as the system follows it, so after a link to a folder it names the
+  target's parent (FLED-0090).
 - **A path that opens with a slash or a drive letter must be absolute
   on the system reading it**, or the file is refused: `\runs\a.csv`
   or `C:\runs\a.csv` on Linux, `/runs/a.csv` or `C:a.csv` on Windows
@@ -2552,7 +2561,9 @@ judges it. Then the two files match when:
   the same value, so `1` and `1.0` match. `true` and `false` equal only
   themselves, never `1` or `0`. A header, static or close line nested
   more than 100 arrays or objects deep is compared as its text, since
-  walking it would recurse too deep (FLED-0089).
+  walking it would recurse too deep (FLED-0089). Only the expected
+  file's first header, static and close line count; a later one is
+  compared as a row line (FLED-0090).
 - **the rows are the same multiset of row lines**, each compared as
   text, without its line ending (Vestige, DOOM Ants). Row order is free
   (§ 4.1). So a repeated row, a missing one of two identical rows, an

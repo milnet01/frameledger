@@ -248,3 +248,25 @@ def test_a_changed_row_is_shown_beside_its_expected_line(capsys, tmp_path):
     assert [d["where"] for d in differences] == [line for pair in zip(ROWS, changed, strict=True) for line in pair]
     assert f"the expected row '{QUOTED[0]}' is written '{ledger.quoted(changed[0], ledger.LONG_QUOTE)}' " \
            "in this one" in " ".join(out["summary"])
+
+
+@pytest.mark.parametrize("kind", ["static", "close"])
+def test_only_the_first_static_or_close_line_counts(capsys, tmp_path, kind):
+    """§ 4.19 (FLED-0090): in the expected file, as for the header, the
+    first static or close line is the one compared; a later one is a row
+    line, so it is a difference unless both files hold it."""
+    found = run_file(tmp_path / "found.csv", close='# frameledger-close {"rows_dropped":0,"frames":2}')
+    lines = found.read_text(encoding="utf-8").splitlines()
+    if kind == "static":
+        found.write_text("\n".join([lines[0], '# frameledger-static {"draws": "2"}', *lines[1:]]) + "\n")
+        second = '# frameledger-static {"draws": "2"}'
+        expected_lines = [lines[0], '# frameledger-static {"draws": "1"}', second, *lines[1:]]
+    else:
+        second = lines[-1]
+        expected_lines = [*lines[:-1], '# frameledger-close {"rows_dropped":0,"frames":9}', second]
+    expected = tmp_path / "expected.csv"
+    expected.write_text("\n".join(expected_lines) + "\n", encoding="utf-8")
+    code, out = check(capsys, "--expect", expected, found)
+    assert code == 1
+    assert [d["where"] for d in out["result"]["expect"]["differences"]] == (
+        ["static.draws", second] if kind == "static" else [second, "close"])

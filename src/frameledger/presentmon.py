@@ -310,8 +310,10 @@ def _started(rows: list[_Row], columns: set[str], started: str | None, capture: 
     text = rows[0].get("CPUStartDateTime") if "CPUStartDateTime" in columns else None
     parsed = _parse_date_time(text or "")
     if parsed is None or not parsed[2]:
-        said = "has no CPUStartDateTime" if text is None else \
-            f"starts at CPUStartDateTime {ledger.quoted(text, ledger.LONG_QUOTE)}, which names no time zone"
+        shown = ledger.quoted(text or "", ledger.LONG_QUOTE)
+        said = ("has no CPUStartDateTime" if text is None else
+                f"starts at CPUStartDateTime {shown}, which is not a real date and time in UTC" if parsed is None else
+                f"starts at CPUStartDateTime {shown}, which names no time zone")
         raise ledger.LedgerError(f"the capture {said}, so the run's start in UTC is unknown; give --started",
                                  capture)
     moment, fraction, _ = parsed

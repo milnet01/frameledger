@@ -178,8 +178,9 @@ tool, not by any one part.
 - **`ledger.py` and `stats.py` import no other analyser file.**
   `baseline.py`, `atomic.py`, `expect.py` and `kit.py` import only
   `ledger.py`, and `presentmon.py` only `ledger.py` and `atomic.py`; `strict.py` imports `ledger.py` and `stats.py`, whose
-  `median` is § 4.19's lower middle. Only `cli.py` calls them, and
-  `selftest.py` may, as it may import any file but `cli.py`.
+  `median` is § 4.19's lower middle. Only `cli.py` calls them, but
+  `presentmon.py` calls `atomic.py`, and `selftest.py` may call any,
+  as it may import any file but `cli.py`.
 - **`generated.py` imports only `ledger.py`.** `compare.py`,
   `survey.py`, `scenes.py`, `variants.py` and `cli.py` import it, so
   every command reads a run the same way.

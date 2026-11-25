@@ -23,7 +23,9 @@ WINDOWS_DRIVE = re.compile(r"[A-Za-z]:")
 def read(path: str) -> list[str]:
     """The run files `path` lists, in its order, as absolute paths.
     Raises LedgerError naming the line at fault."""
-    path = os.path.abspath(path)
+    # Windows folds `..` by text itself; POSIX follows a link first, so
+    # there the path is never folded (FLED-0090).
+    path = os.path.abspath(path) if os.name == "nt" else os.path.join(os.getcwd(), path)
     try:
         data = Path(path).read_bytes()
     except OSError as error:
@@ -108,8 +110,8 @@ def _resolve(written: str, folder: str) -> str | None:
     (DOOM Ants)."""
     drive, rest = os.path.splitdrive(written)
     if os.path.isabs(written) and (drive or os.sep == "/"):
-        return os.path.normpath(written)
+        return written
     parts = written.replace("\\", "/").split("/")
     if rest[:1] in ("/", "\\") or any(WINDOWS_DRIVE.match(part) for part in parts):
         return None
-    return os.path.normpath(os.path.join(folder, *parts))
+    return os.path.join(folder, *parts)  # unfolded, as for the baseline's own path

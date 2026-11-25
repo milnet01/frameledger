@@ -140,7 +140,8 @@ may read it, or report the breach in other words.
 fault is.
 
 - Where the reader passes a file that FLED-0001 forbids, the fix lands
-  as a warning in schema 1. It becomes a breach only in a later schema.
+  as a warning in schema 1, `forgiven_breach`, naming the rule. It
+  becomes a breach only in a later schema.
 - Where the reader parses a value differently from what FLED-0001
   says, the fix lands and the value changes. The release note names it
   (UT Ants). "The same values" means the values FLED-0001 gives. This
@@ -159,7 +160,7 @@ file's schema 1:
 | an `event`, `cpu`, `gpu`, `mem` or `ext.<engine>` name | reads the row; FLED-0001 § 4.4 limits a name's characters and length and lists no names for these categories |
 | a segment kind | reads the row; any kind within the length limit is allowed, and `view`, `move`, `leg` and `spot` are examples |
 | a `frame` name | warns `unknown_frame_name`, reads the rest |
-| a key in the static line, at any depth | prints it; the shape is the engine's. No JSON number may appear anywhere in the line: a number is written as a string of its digits, and a bare one is a breach (FLED-0001 § 4.3). Strings, true, false and null are allowed |
+| a key in the static line, at any depth | prints it; the shape is the engine's. No JSON number may appear anywhere in the line: a number is written as a string of its digits, and a bare one is a breach (FLED-0001 § 4.3); one too large for a double warns `forgiven_breach` in schema 1. Strings, true, false and null are allowed |
 | a key inside a header field that is an object, such as `tool`, `load` or an `inputs` entry | ignores it, with no warning; `unknown_field` judges top-level fields only (Vestige) |
 
 For the baseline file's schema 1: a key in line 1, which FLED-0001

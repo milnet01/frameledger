@@ -35,6 +35,10 @@ CATEGORY_RE = re.compile(r"frame|cpu|gpu|mem|event|ext\.[A-Za-z0-9_./-]+")
 VALUE_RE = re.compile(rf"(-?)([0-9]{{1,{DIGITS_MAX}}})\.([0-9]{{3}})")
 COUNT_RE = re.compile(rf"[0-9]{{1,{DIGITS_MAX}}}")
 HASH_RE = re.compile(r"sha256:[0-9A-Fa-f]{64}|md5:[0-9A-Fa-f]{32}")
+# A row as § 4.4 quotes it (RFC 4180): each field either quoted whole,
+# with a quote inside written twice, or holding no quote at all.
+_FIELD = r'(?:"[^"]*(?:""[^"]*)*"|[^,"]*)'
+QUOTED_ROW_RE = re.compile(rf"{_FIELD}(?:,{_FIELD})*")
 UTC_RE = re.compile(rf"[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:[0-9]{{2}}(\.[0-9]{{1,{DIGITS_MAX}}})?Z")
 
 
@@ -195,7 +199,12 @@ class _Reader:
             if text == COLUMNS:
                 return
             self.breach(number, "columns", f"the column line must be exactly '{COLUMNS}'")
-            if not text or text.startswith("#") or text.count(",") != 6:
+            # The line is read for what it is when that is plain, so a file
+            # that left out its column line is judged on the rest: a close
+            # line as the close line, a row-shaped line as the first row.
+            # Anything else is dropped.
+            row_shaped = text and not text.startswith("#") and text.count(",") == 6
+            if not (row_shaped or text.startswith(CLOSE)):
                 return
         if text.startswith(CLOSE):
             self.close(number, text[len(CLOSE):])
@@ -206,7 +215,7 @@ class _Reader:
 
     def json_object(self, number: int, rule: str, text: str) -> dict | None:
         try:
-            value = json.loads(text, parse_constant=_reject_constant)
+            value = json.loads(text, parse_constant=_reject_constant, parse_float=_float_or_text)
         except ValueError as error:
             self.breach(number, rule, f"not valid JSON: {error}")
             return None
@@ -250,13 +259,17 @@ class _Reader:
         if static is None:
             return
         try:
-            holds_number = _holds_number(static)
+            finite, too_large = _holds(static, _is_number), _holds(static, _is_too_large)
         except RecursionError:  # json.loads read it, but it nests too deep to walk (ExperiRays)
             self.breach(number, "static", "not valid JSON: it is nested too deep to read")
             return
-        if holds_number:
+        if finite:
             self.breach(number, "static", "a statistic must be a JSON string of its exact digits, "
                         "never a JSON number")
+        elif too_large:  # releases before FLED-0090 let these pass, so schema 1 only warns
+            self.notice("forgiven_breach", "the static line holds a JSON number too large for a double, "
+                        "where a statistic must be a string of its digits; schema 1 forgives it, "
+                        "and it is shown as written", number)
         self.run.static = static
 
     def close(self, number: int, text: str) -> None:
@@ -279,6 +292,10 @@ class _Reader:
         except csv.Error as error:  # such as a field longer than csv's limit (ExperiRays)
             self.breach(number, "row", f"the row cannot be read as CSV: {clip(str(error), 60)}")
             return
+        if '"' in text and not QUOTED_ROW_RE.fullmatch(text):  # read as releases before FLED-0090 read it
+            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
+                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
+                        "forgives it", number)
         if len(fields) != 7:
             self.breach(number, "row", f"a row has 7 fields; this line has {len(fields) if text else 0}")
             return
@@ -432,12 +449,29 @@ def _is_number(value) -> bool:
         return False
 
 
-def _holds_number(value) -> bool:
+class TooLarge(str):
+    """A JSON number past a double's range, such as 1e400, kept as its
+    text: a result's JSON has no infinity to write it as (FLED-0090)."""
+
+
+def _float_or_text(text: str) -> float | TooLarge:
+    value = float(text)
+    return value if math.isfinite(value) else TooLarge(text)
+
+
+def _is_too_large(value) -> bool:
+    """A JSON number _is_number refuses: 1e400 as TooLarge, or a whole
+    number too large for a float, such as 10**400."""
+    return isinstance(value, TooLarge) or (_is_int(value) and not _is_number(value))
+
+
+def _holds(value, test) -> bool:
+    """Whether any value in `value`, at any depth, passes `test`."""
     if isinstance(value, dict):
-        return any(_holds_number(item) for item in value.values())
+        return any(_holds(item, test) for item in value.values())
     if isinstance(value, list):
-        return any(_holds_number(item) for item in value)
-    return _is_number(value)
+        return any(_holds(item, test) for item in value)
+    return test(value)
 
 
 def _is_schema(value) -> bool:

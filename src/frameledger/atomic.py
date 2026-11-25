@@ -33,13 +33,18 @@ def write(path: str, text: str, overwrite: bool = False) -> None:
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be written", path) from error
     try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
+        # backslashreplace: JSON may name half a UTF-16 pair, "\ud800", which
+        # UTF-8 cannot hold; it is written as that escape, as plain text shows it.
+        with os.fdopen(handle, "w", encoding="utf-8", errors="backslashreplace", newline="\n") as stream:
             stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())  # on disk before it takes the name, so a system crash leaves no half file
         os.chmod(temporary, 0o666 & ~_umask())  # mkstemp's 0600, made what open() would give
         if overwrite:
             os.replace(temporary, path)
         else:
             _link(temporary, path)
+        _sync_folder(folder)
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be written", path) from error
     finally:
@@ -60,6 +65,22 @@ def _link(temporary: str, path: str) -> None:
         if os.path.lexists(path):
             raise Exists(path) from None
         os.replace(temporary, path)
+
+
+def _sync_folder(folder: str) -> None:
+    """Put the new name itself on disk. Only POSIX can open a folder to
+    sync it. The file is whole and in place by now, so a file system
+    that cannot sync a folder is not a failed write."""
+    if os.name != "posix":
+        return
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+    except OSError:
+        pass
 
 
 def _umask() -> int:

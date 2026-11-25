@@ -214,6 +214,9 @@ def test_start_order(capsys, tmp_path):
     (capture_text([row(), row(MsCPUBusy="1e30"), row()]), [], "line 3: MsCPUBusy is 1e30, and a run holds"),
     (capture_text([row(), row(MsCPUBusy="1_000"), row()]), [], "line 3: MsCPUBusy is 1_000, not a number"),
     (capture_text(frames(2, CPUStartDateTime="2026-11-15T10:00:00")), [], "which names no time zone"),
+    # A zone, but no such time: FLED-0090.
+    (capture_text(frames(2, CPUStartDateTime="2026-02-30T10:00:00Z")), [], "which is not a real date and time"),
+    (capture_text(frames(2, CPUStartDateTime="0001-01-01T00:00:00+01:00")), [], "which is not a real date and time"),
     (capture_text(frames(2), COLUMNS[:-1]), [], "the capture has no CPUStartDateTime, so"),
     (capture_text(frames(2)), ["--resolution", "0x1080"], "the resolution given must be"),
     (capture_text(frames(2)), ["--pid", "1"], "no row matches --pid 1"),
