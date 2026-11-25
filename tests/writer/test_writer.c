@@ -252,6 +252,126 @@ static void test_escape_opens(void)
            "test_escape_opens", "the header is written as given");
 }
 
+/* § 4.1: no row may begin with '#', so a run_id beginning with one is
+   refused, and the writer is left with nothing pending. */
+static void test_hash_run_id(void)
+{
+    static char buf[4096];
+    fled_writer w;
+    expect(fled_open(&w, buf, sizeof buf, "#a", HEADER, NULL) == FLED_BAD_ARG, "test_hash_run_id",
+           "a run_id beginning with # is refused");
+    expect(fled_pending(&w, NULL) == 0, "test_hash_run_id", "nothing is pending");
+    expect(fled_open(&w, buf, sizeof buf, "a#", HEADER, NULL) == FLED_OK, "test_hash_run_id",
+           "a # later in the run_id is taken");
+}
+
+/* Malformed UTF-8 the analyser's strict decoder refuses: a Latin-1 byte, a
+   lone continuation byte, overlong forms of two, three and four bytes, a
+   surrogate, a code point past U+10FFFF, a sequence cut short by the
+   string's end, and one broken by an ASCII byte. */
+static const char *const bad_utf8[] = {"\xe9",         "\x80",         "\xc0\xaf",         "\xe0\x80\xaf",
+                                       "\xf0\x80\x80\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82",
+                                       "\xe2\x82\x41"};
+#define BAD_UTF8_COUNT (sizeof bad_utf8 / sizeof bad_utf8[0])
+
+/* § 4.1: the file is UTF-8 text. fled_open refuses malformed UTF-8 in
+   run_id and both JSON texts, fled_row in a segment, and both take
+   well-formed text of two, three and four bytes a character. */
+static void test_utf8(void)
+{
+    static char buf[4096];
+    char text[64];
+    fled_writer w;
+    size_t i, before;
+    for (i = 0; i < BAD_UTF8_COUNT; i++) {
+        snprintf(text, sizeof text, "a%s", bad_utf8[i]);
+        expect(fled_open(&w, buf, sizeof buf, text, HEADER, NULL) == FLED_BAD_ARG, "test_utf8",
+               "a run_id that is not UTF-8 is refused");
+        snprintf(text, sizeof text, "{\"device\":\"%s\"}", bad_utf8[i]);
+        expect(fled_open(&w, buf, sizeof buf, "w1", text, NULL) == FLED_BAD_ARG, "test_utf8",
+               "a header that is not UTF-8 is refused");
+        expect(fled_open(&w, buf, sizeof buf, "w1", HEADER, text) == FLED_BAD_ARG, "test_utf8",
+               "a static line that is not UTF-8 is refused");
+        fled_open(&w, buf, sizeof buf, "w1", HEADER, NULL);
+        before = w.len;
+        snprintf(text, sizeof text, "spot:%s", bad_utf8[i]);
+        expect(fled_row(&w, text, 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG && w.len == before, "test_utf8",
+               "a segment that is not UTF-8 is refused and writes nothing");
+    }
+    expect(fled_open(&w, buf, sizeof buf, "caf\xc3\xa9-\xe2\x82\xac-\xf0\x9d\x84\x9e", HEADER,
+                     "{\"scene\":\"\xc3\xa9\xe2\x82\xac\xf0\x9d\x84\x9e\"}") == FLED_OK,
+           "test_utf8", "well-formed UTF-8 opens");
+    expect(fled_row(&w, "spot:\xc3\xa9\xe2\x82\xac\xf0\x9d\x84\x9e", 0, "cpu", "a", 0, 1.0) == FLED_OK, "test_utf8",
+           "a well-formed UTF-8 segment is taken");
+}
+
+/* INV-29 for text that is not UTF-8: fled_json_escape writes each byte of
+   a malformed sequence as �, so fled_open still takes the result, and
+   well-formed characters pass through. */
+static void test_escape_mends_utf8(void)
+{
+    static char buf[4096];
+    char escaped[64], header[96];
+    fled_writer w;
+    size_t i, n;
+    for (i = 0; i < BAD_UTF8_COUNT; i++) {
+        n = fled_json_escape(escaped, sizeof escaped, bad_utf8[i]);
+        snprintf(header, sizeof header, "{\"device\":\"%s\"}", escaped);
+        expect(n < sizeof escaped && fled_open(&w, buf, sizeof buf, "w1", header, NULL) == FLED_OK,
+               "test_escape_mends_utf8", "an escaped malformed text opens");
+    }
+    n = fled_json_escape(escaped, sizeof escaped, "Radeon\xe9 \xc3\xa9");
+    expect(n == strlen("Radeon\\ufffd \xc3\xa9") && strcmp(escaped, "Radeon\\ufffd \xc3\xa9") == 0,
+           "test_escape_mends_utf8", "a Latin-1 byte becomes \\ufffd and UTF-8 passes through");
+    n = fled_json_escape(escaped, 8, "Radeon\xe9");
+    expect(n == strlen("Radeon\\ufffd") && strcmp(escaped, "Radeon") == 0, "test_escape_mends_utf8",
+           "a \\ufffd that does not fit is not cut in half");
+}
+
+/* 1 when the writer's last refusal named `parameter`. */
+static int refused(const fled_writer *w, const char *parameter)
+{
+    return w->refused != NULL && strcmp(w->refused, parameter) == 0;
+}
+
+/* After FLED_BAD_ARG, w->refused names the parameter refused; a call that
+   succeeds leaves it as it was. */
+static void test_refused_names_the_parameter(void)
+{
+    static char buf[4096];
+    fled_writer w;
+    expect(fled_open(&w, buf, sizeof buf, "#a", HEADER, NULL) == FLED_BAD_ARG && refused(&w, "run_id"),
+           "test_refused_names_the_parameter", "run_id");
+    expect(fled_open(&w, buf, sizeof buf, "w1", "{\"a\":\"\xe9\"}", NULL) == FLED_BAD_ARG &&
+               refused(&w, "header_json"),
+           "test_refused_names_the_parameter", "header_json");
+    expect(fled_open(&w, buf, sizeof buf, "w1", HEADER, "") == FLED_BAD_ARG && refused(&w, "static_json"),
+           "test_refused_names_the_parameter", "static_json");
+    expect(fled_open(&w, buf, 16, "w1", HEADER, NULL) == FLED_BAD_ARG && refused(&w, "cap"),
+           "test_refused_names_the_parameter", "cap");
+    expect(fled_open(&w, buf, sizeof buf, "w1", HEADER, NULL) == FLED_OK && w.refused == NULL,
+           "test_refused_names_the_parameter", "an open clears it");
+    expect(fled_row(&w, "spot:\xff", 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG && refused(&w, "segment"),
+           "test_refused_names_the_parameter", "segment");
+    expect(fled_row(&w, "", -1, "cpu", "a", 0, 1.0) == FLED_BAD_ARG && refused(&w, "frame"),
+           "test_refused_names_the_parameter", "frame");
+    expect(fled_row(&w, "", 0, "gpus", "a", 0, 1.0) == FLED_BAD_ARG && refused(&w, "category"),
+           "test_refused_names_the_parameter", "category");
+    expect(fled_row(&w, "", 0, "cpu", "a b", 0, 1.0) == FLED_BAD_ARG && refused(&w, "name"),
+           "test_refused_names_the_parameter", "name");
+    expect(fled_row(&w, "", 0, "cpu", "a", -1, 1.0) == FLED_BAD_ARG && refused(&w, "depth"),
+           "test_refused_names_the_parameter", "depth");
+    expect(fled_row(&w, "", 0, "cpu", "a", 0, NAN) == FLED_BAD_ARG && refused(&w, "value"),
+           "test_refused_names_the_parameter", "value");
+    expect(fled_row(&w, "", 0, "cpu", "a", 0, 1.0) == FLED_OK && refused(&w, "value"),
+           "test_refused_names_the_parameter", "a row taken leaves it");
+    expect(fled_close(&w, -1) == FLED_BAD_ARG && refused(&w, "frames"), "test_refused_names_the_parameter",
+           "frames");
+    fled_close(&w, 1);
+    expect(fled_row(&w, "", 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG && refused(&w, "w"),
+           "test_refused_names_the_parameter", "a closed writer");
+}
+
 int main(int argc, char **argv)
 {
     test_drops();
@@ -262,6 +382,10 @@ int main(int argc, char **argv)
     test_consume_reuses();
     test_failed_open();
     test_escape_opens();
+    test_hash_run_id();
+    test_utf8();
+    test_escape_mends_utf8();
+    test_refused_names_the_parameter();
     if (failures == 0)
         printf("test_writer: all tests passed\n");
     return failures == 0 ? 0 : 1;

@@ -257,7 +257,8 @@ What `fled_row` returns matters:
   inconclusive and exit 2.
 - **`FLED_BAD_ARG`**: the row breaks the format, such as a name with a
   space or a value too large, and nothing was written. It is a bug in
-  the engine's call.
+  the engine's call. `w.refused` names the parameter refused, such as
+  `"name"`; `fled_open` and `fled_close` set it the same way.
 
 Wiring it into an engine:
 
@@ -360,7 +361,10 @@ Warnings:
 
 This one writes the buffer out after every frame, so the buffer does
 not grow with the run. It also takes the scene's name from the command
-line, so it escapes it for JSON with `fled_json_escape`:
+line, so it escapes it for JSON with `fled_json_escape`. A byte in the
+name that is not UTF-8, as in a Latin-1 file name, comes out as U+FFFD,
+the replacement character, since `fled_open` refuses text that is not
+UTF-8:
 
 ```cpp
 // fake_engine.cpp: writes one run to the file named by its first argument,

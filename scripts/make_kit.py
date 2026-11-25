@@ -24,8 +24,11 @@ The driver:
 - calls fled_close with close.frames, unless close is null.
 
 It stops, exit 1, when a fled_ call returns anything but what the case
-expects, or the writer writes past the capacity it was given. OUTDIR is
-written only once every case has run, so a failure leaves it as it was.
+expects, the writer writes past the capacity it was given, or what it
+prints cannot be written. OUTDIR is
+written only once every case has run, so a case that fails leaves it
+as it was; a failure while writing OUTDIR itself may leave it part
+remade.
 Standard library only. Exit 0 on success; 1 when a case cannot be built
 or run; 2 on a usage error.
 """
@@ -141,7 +144,9 @@ int main(void)
         return 1;
     }}
     hand_on(&w, 0);
-    return fflush(stdout) == 0 ? 0 : 1;
+    /* fflush reports only what is still buffered; a write that failed
+       earlier is in ferror's flag. */
+    return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }}
 """
 
@@ -191,7 +196,7 @@ def driver(case: dict) -> str:
                     f"{float(row['value'])!r}, {1 if row.get('dropped') else 0}}},")
     if not rows:
         raise ValueError("a case needs at least one row")
-    close = case["close"]
+    close = case["close"]  # absent is not null: a missing key stops the run
     return DRIVER.format(
         run_id=c_chars(case["header"]["run_id"]),
         header=c_chars(header),
@@ -204,6 +209,14 @@ def driver(case: dict) -> str:
     )
 
 
+def driver_failed(name: str, done: subprocess.CompletedProcess) -> str:
+    """The message for a driver that exited non-zero. Its exit code is
+    always named, since a driver killed by a signal prints nothing."""
+    message = f"make_kit: {name}: the driver exited {done.returncode}"
+    stderr = done.stderr.decode(errors="replace").strip()
+    return f"{message}: {stderr}" if stderr else message
+
+
 def make(case_path: Path, outdir: Path, cc: str, scratch: Path) -> None:
     """Build and run one case's driver in `scratch`; write what it prints to
     `outdir`/NAME.csv."""
@@ -214,7 +227,7 @@ def make(case_path: Path, outdir: Path, cc: str, scratch: Path) -> None:
                    check=True)
     done = subprocess.run([str(program)], capture_output=True, check=False)
     if done.returncode != 0:
-        sys.exit(f"make_kit: {name}: {done.stderr.decode(errors='replace').strip()}")
+        sys.exit(driver_failed(name, done))
     (outdir / f"{name}.csv").write_bytes(done.stdout)
 
 
@@ -232,6 +245,8 @@ def main(argv: list[str]) -> int:
         for case_path in cases:
             try:
                 make(case_path, made, args.cc, Path(scratch))
+            except KeyError as error:
+                sys.exit(f"make_kit: {case_path.stem}: the case has no {error}")
             except (OSError, ValueError, subprocess.CalledProcessError) as error:
                 sys.exit(f"make_kit: {case_path.stem}: {error}")
         args.outdir.mkdir(parents=True, exist_ok=True)

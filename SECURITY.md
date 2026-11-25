@@ -53,8 +53,9 @@ Where data from outside reaches frameledger, and what is checked there.
   Windows `\~`, so the shell never changes the path the command gets.
 - **The network.** The analyser opens no connection.
 - **The writer header.** `include/frameledger.h` trusts its caller for
-  pointers and buffer sizes. It refuses a run id or header holding a
-  line break or unsafe character, and a row field outside the grammar.
+  pointers and buffer sizes. It refuses a run id beginning with `#`; a
+  run id, header or segment that is not UTF-8 or holds a line break or
+  unsafe character; and a row field outside the grammar.
 - **The release.** Each release's notes give the SHA256 of its
   archive. The hash catches a damaged download, not a tampered release:
   whoever could change the archive could change the hash beside it.

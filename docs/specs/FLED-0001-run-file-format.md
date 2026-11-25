@@ -411,7 +411,7 @@ as before.
 
 | Column | Rule |
 |---|---|
-| `run_id` | equals the header's |
+| `run_id` | equals the header's; never begins with `#` (4.1) |
 | `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty |
 | `frame` | non-negative integer, at most 20 digits; the frame that submitted the work |
 | `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>` |
@@ -487,7 +487,10 @@ unfinished run: the engine crashed or was killed.
 #define FLED_ROW_MAX        /* largest row in bytes, computed from the above */
 #define FLED_CLOSE_MAX      /* largest close line in bytes */
 
-typedef struct fled_writer { /* fields visible, contents private */ } fled_writer;
+typedef struct fled_writer {
+    const char *refused;  /* after FLED_BAD_ARG, the parameter refused */
+    /* other fields visible, contents private */
+} fled_writer;
 
 /* Every function is `static inline`; the declarations sit inside
    #ifdef __cplusplus extern "C" { ... } guards. */
@@ -509,16 +512,23 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
 - `fled_open` writes the header, static and column lines into `buf`.
   `header_json` and `static_json` are complete JSON objects the engine
   built; `fled_json_escape` helps build them, and `fled_open` takes
-  whatever it returns. `fled_open` returns `FLED_BAD_ARG`, writing
-  nothing, when `cap` cannot hold those lines plus `FLED_CLOSE_MAX`. A
-  refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
+  whatever it returns: a byte that does not begin a well-formed UTF-8
+  character comes out as `\ufffd`. `fled_open` returns `FLED_BAD_ARG`,
+  writing nothing, when `cap` cannot hold those lines plus
+  `FLED_CLOSE_MAX`, for a `run_id` beginning with `#`, and for a
+  `run_id` or JSON text that is not UTF-8 or holds a control
+  character. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
   guarantees N rows; rows take their true size, so typical rows fit
   about ten times as many.
 - `fled_row` appends one row, or returns `FLED_DROPPED` and adds one to
   the drop count when fewer than `FLED_ROW_MAX` bytes remain. It
   returns `FLED_BAD_ARG`, and writes nothing, for a name over its
-  limit, a character outside 4.4's set, or a value that is not finite
-  or is 1 000 000 000 or more in size.
+  limit, a character outside 4.4's set, a segment that is not UTF-8, or
+  a value that is not finite or rounds to 1 000 000 000 or more in size.
+- After any call returns `FLED_BAD_ARG`, `w->refused` names the
+  parameter it refused, such as `"header_json"` or `"segment"`, or `"w"`
+  for a writer not open. So an engine can say which field to mend; a
+  header refused at `fled_open` is found before the run starts.
 - `fled_pending` and `fled_consume` hand the filled bytes to the engine,
   which writes them out when it chooses; the writer does no file I/O.
   `fled_consume(n)` moves the unconsumed bytes to the buffer's start,
@@ -3097,8 +3107,10 @@ breaks.
   `fled_pending` hands back a stale pointer and length.
 
 - **INV-29** — `fled_open` takes any header `fled_json_escape` built:
-  DEL and control characters come out as `\u00XX`.
-  *Test:* `tests/writer/test_writer.c::test_escape_opens`.
+  DEL and control characters come out as `\u00XX`, and a byte that does
+  not begin a well-formed UTF-8 character as `\ufffd`.
+  *Test:* `tests/writer/test_writer.c::test_escape_opens`,
+  `tests/writer/test_writer.c::test_escape_mends_utf8`.
   *Breaks when:* the escape passes a byte `fled_open` refuses.
 
 - **INV-30** — Two sets from one build report no difference, and a
@@ -4813,6 +4825,18 @@ breaks.
   exactly 24 h and 24 h plus 1 µs.
   *Breaks when:* the window check steps through such a run, or a run of
   exactly 24 h is not judged.
+- **INV-135** — The writer cannot write a file the reader refuses for
+  its bytes: `fled_open` refuses a `run_id` beginning with `#`, and a
+  `run_id`, header or static line that is not UTF-8; `fled_row` refuses
+  a segment that is not UTF-8. Each writes nothing, and `w->refused`
+  names the parameter. Well-formed UTF-8 of two, three and four bytes a
+  character is taken.
+  *Test:* `tests/writer/test_writer.c::test_hash_run_id`,
+  `tests/writer/test_writer.c::test_utf8`,
+  `tests/writer/test_writer.c::test_refused_names_the_parameter`.
+  *Breaks when:* a check takes bytes Python's strict UTF-8 decoder
+  refuses (an overlong form, a surrogate, a code point past U+10FFFF, a
+  cut sequence), or a refusal names no parameter or the wrong one.
 
 ## 6. Failure modes
 
@@ -4884,6 +4908,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0072: INV-132.
 - FLED-0086: INV-133.
 - FLED-0088: INV-134.
+- FLED-0092: INV-135.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -4975,7 +5000,7 @@ it on each release they pin.
 | INV-26 | `tests/test_trust.py::test_cut_in_stretch` |
 | INV-27 | `tests/test_trust.py::test_absent_fields_and_check` |
 | INV-28 | `tests/writer/test_writer.c::test_failed_open` |
-| INV-29 | `tests/writer/test_writer.c::test_escape_opens` |
+| INV-29 | `tests/writer/test_writer.c::test_escape_opens`, `tests/writer/test_writer.c::test_escape_mends_utf8` |
 | INV-30 | `tests/test_compare.py::test_same_build_and_known_slowdown`, `tests/test_compare.py::test_largest_slower_measure_is_named` |
 | INV-31 | `tests/test_compare.py::test_pass_judged_by_own_spread`, `tests/test_compare.py::test_spread_is_the_wider_set`, `tests/test_compare.py::test_short_kind_missing_from_the_first_run` |
 | INV-32 | `tests/test_compare.py::test_floor`, `tests/test_compare.py::test_verdict_edges`, `tests/test_compare.py::test_zero_floor` |
@@ -5081,6 +5106,7 @@ it on each release they pin.
 | INV-132 | `tests/test_noisy_run.py::test_noisy_run`, `tests/test_noisy_run.py::test_short_kind_is_unjudged`, `tests/test_noisy_run.py::test_segments_of_a_kind_are_pooled`, `tests/test_noisy_run.py::test_generated_frames`, `tests/test_noisy_run.py::test_base_run_is_named_once`, `tests/test_noisy_run.py::test_only_compare_judges_it` |
 | INV-133 | `tests/test_html.py::test_page_replaces_only_a_page` |
 | INV-134 | `tests/test_floor.py::test_a_run_past_a_day_is_not_windowed` |
+| INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

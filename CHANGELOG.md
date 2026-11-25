@@ -20,6 +20,17 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- The C writer, `include/frameledger.h`, can no longer write a file the
+  analyser refuses (FLED-0092). `fled_open` refuses a run id beginning
+  with `#`, which made every row a comment line, and a run id, header
+  or static line that is not UTF-8; `fled_row` refuses a segment that is
+  not UTF-8. After any refusal, the writer's new `refused` field names
+  the parameter. `fled_json_escape` writes a byte that is not UTF-8 as
+  `�`, so its output still opens. `FLED_ROW_MAX` now has room for
+  a depth where `int` is 64 bits, and the header's internal names are no longer ones C++
+  reserves. The kit's build script fails when a driver's output cannot
+  be written, rather than keeping a cut-short expected file, and names
+  a missing case key and a crashed driver's exit code.
 - Judging and printing give the documented answer in edge cases
   (FLED-0091). `compare --by-scene --measure` no longer calls a measure
   missing when only a scene refused for a differing field has it. A
