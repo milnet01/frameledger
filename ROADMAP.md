@@ -2241,7 +2241,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0091] **Judging and output edge cases give the documented answer.**
+- ✅ [FLED-0091] **Judging and output edge cases give the documented answer.**
   Review: Codebase. Findings (review-code lanes 02-03,
   readability lanes 02-06):
   - scenes.py:188: a refused scene's runs are handled unlike
@@ -2264,6 +2264,8 @@ re-checked against the source before its fix.
   2026-11-25: fixed in 09078c1, all but compare.py:905, dismissed (four
   places hold every change exactly). In review with Vestige, UT Ants
   and DOOM Ants (correctness and readability).
+  2026-11-25: three engine reviews folded (the nohup guard, the
+  kit take-back per file, the self-test's raised class). Shipped.
   **Layman:** Small wrong answers in comparing, bisecting and printing results are put right.
   Kind: fix.
   Source: review-2026-11-24.
