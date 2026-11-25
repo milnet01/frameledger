@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=109 -->
+<!-- ants-roadmap-id-high-water: FLED=114 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2391,7 +2391,7 @@ re-checked against the source before its fix.
   Kind: test.
   Source: review-experirays-2026-11-25.
 
-- 📋 [FLED-0096] **Repeated code is merged into one copy each.**
+- 🚧 [FLED-0096] **Repeated code is merged into one copy each.**
   Review: Debt (readability lanes 01-06, 09).
   - The text-line reader (BOM, splitting, UTF-8) is written five
     times; baseline.py:71-81 and budgeting.py:76-86 are exact
@@ -2406,6 +2406,12 @@ re-checked against the source before its fix.
   - Measure names are written three ways in render.py.
   - The workflows repeat the checkout pin, the uv install, the
     `py()` wrapper and the tag-to-version step.
+  2026-11-25: built at 0e6e2ec, gate green; out for review with
+  Vestige, UT Ants, DOOM Ants and ExperiRays. Five of six findings
+  fixed; the cli sites were six, not seven. Kept by design:
+  baseline.FEWEST_RUNS (baseline.py imports only ledger.py) and
+  compare's own incomplete sentences. The workflows' repeats split to
+  FLED-0113; the remaining cross-imported test builders to FLED-0114.
   **Layman:** Code written several times over is kept in one place, so a fix cannot miss a copy.
   Kind: refactor.
   Source: review-2026-11-24.
@@ -2609,6 +2615,34 @@ re-checked against the source before its fix.
   **Layman:** A run file that says it holds more frames than it does is flagged, since that usually means the engine lost rows.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.
+
+- 📋 [FLED-0113] **The workflows' repeated steps are written once.**
+  Split from FLED-0096 (the workflows bullet), as it can be proven
+  only by a push and a release-candidate tag, not by the local gate.
+  Repeated: the checkout pin (ci.yml, and three times in release.yml),
+  the uv install (four jobs), the py() wrapper and tag-to-version
+  step (release.yml's check and release-files jobs). A third copy of
+  py() and of the build-and-notes step is in scripts/check-release.sh,
+  whose header says release.yml makes "the same check". One shape: a
+  script holding the build, the notes check and py(), which both
+  release jobs and check-release.sh call.
+  **Layman:** The release and test setup steps are kept in one place, so a change cannot miss a copy.
+  Kind: refactor.
+  Source: review-2026-11-24.
+
+- 📋 [FLED-0114] **Builders that several test files share live in helper modules.**
+  Settled in FLED-0096 for test_compare.py's builders, now in
+  tests/compare_runs.py. The rule: a builder two or more test files
+  use lives in a helper module, never a test module. Still imported
+  from test modules: test_alternate's Bench, analyser, without_added
+  and command_line; test_compare_scenes' Files and by_scene;
+  test_compare_variants' VariantBench and variant; test_budget's,
+  test_trust's, test_presentmon's, test_noisy_run's, test_bisect's,
+  test_compare_load's, test_compare_measure's, test_baseline's,
+  test_release's and test_cli's builders.
+  **Layman:** Test code used by many test files is kept in its own shared file, not borrowed from another test file.
+  Kind: refactor.
+  Source: engine-answers-2026-11-25.
 
 ## 1.0.0 — fully working
 
@@ -2931,3 +2965,37 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** Counts sudden stutters: frames much slower than the frames around them.
   Kind: feature.
   Source: competitor-research-2026-11-10.
+
+- 💭 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
+  The owner's question: how would frameledger integrate with Unreal
+  Engine, and does it offer anything Unreal Engine does not already
+  provide? To answer: what Unreal's own profiling and CSV tools record
+  and compare, where the writer header or an importer would sit, and
+  which frameledger checks (compare's noise rules, budgets, bisect,
+  alternate) have no Unreal equivalent. Unverified until researched.
+  **Layman:** Find out whether Unreal Engine users would gain anything from frameledger, and how they would connect the two.
+  Kind: research.
+  Source: user-request-2026-11-25.
+
+- 💭 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
+  The owner's question: how would frameledger integrate with Unity,
+  and does it offer anything Unity does not already provide? To
+  answer: what Unity's Profiler and its performance-testing tools
+  record and compare, how a C# project would write a run file (the
+  writer is C; FLED-0050 covers other languages), and which
+  frameledger checks have no Unity equivalent. Unverified until
+  researched.
+  **Layman:** Find out whether Unity users would gain anything from frameledger, and how they would connect the two.
+  Kind: research.
+  Source: user-request-2026-11-25.
+
+- 💭 [FLED-0112] **How frameledger would work with other engines.**
+  The owner's question: how would frameledger integrate with other
+  engines? To answer: which engines matter (for example Godot, and
+  in-house engines like the three it serves now), whether each can
+  call the C writer, use an importer (as PresentMon's, FLED-0049's
+  plugins) or needs a writer in its own language (FLED-0050), and
+  what each already has for frame-time comparison.
+  **Layman:** Find out which other game engines frameledger could serve, and what each would need to connect.
+  Kind: research.
+  Source: user-request-2026-11-25.
