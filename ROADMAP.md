@@ -2457,7 +2457,7 @@ re-checked against the source before its fix.
   Kind: review-fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0098] **The documents match what the commands do.**
+- 🚧 [FLED-0098] **The documents match what the commands do.**
   Review: Document (verify-delivery 2-5, review-code,
   readability).
   - README § Status: `import presentmon` and `kit` shipped in
@@ -2479,6 +2479,10 @@ re-checked against the source before its fix.
   with a test).
   2026-11-25: the guide § Reading a compare heading is fixed at 17a0463
   (FLED-0095), whose test_guide now runs that example.
+  2026-11-25: fixed at the FLED-0098 commit, out for review. § 4.15: the
+  code already gave exit_code null when processes were left running; the
+  spec's null list lacked the case, so the spec now names it and a test
+  asserts it. No code change was needed.
   **Layman:** Correct the places where the README, guide and spec promise something the tool does not do.
   Kind: doc-fix.
   Source: review-2026-11-24.
