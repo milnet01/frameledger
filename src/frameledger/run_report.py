@@ -265,7 +265,7 @@ def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
     return reasons
 
 
-def judged_notices(run: ledger.Run, judged: list[tuple]) -> list[ledger.Notice]:
+def judged_notices(run: ledger.Run, judged: list[Timed]) -> list[ledger.Notice]:
     """The file's notices and § 4.9's warnings over the judged frames."""
     return run.notices + trust.warnings(run, len(judged), {t.frame for t in judged})
 

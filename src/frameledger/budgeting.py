@@ -239,8 +239,9 @@ def _judge_lines(measured: dict[tuple, list[int]], budget_file: BudgetFile) -> J
         depth = _depth(measured, budget, kinds, budget_file.path)
         judged = [k for k in kinds if k in _kinds(measured, budget, depth)]
         if budget.kind == EVERY_KIND:
-            # Unmatched only when its pass is in no frame at all; a `*` line
-            # whose every kind a named line took still matched.
+            # Unmatched only when its pass is in no frame at all, at its depth
+            # when it names one; a `*` line whose every kind a named line took
+            # still matched.
             matched = bool(_kinds(measured, budget, ANY_DEPTH if budget.depth is None else budget.depth))
         else:
             matched = bool(judged)

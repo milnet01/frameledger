@@ -52,15 +52,14 @@ RUFF_VERSION='0.17.2'
 # nothing under src/frameledger imports it.
 JSONSCHEMA_VERSION='4.26.0'
 
-if [[ ${1:-} == --docs-glob ]]; then printf '%s\n' "$DOCS_GLOB"; exit 0; fi
-if [[ ${1:-} == --uv-version ]]; then printf '%s\n' "$UV_VERSION"; exit 0; fi
-if [[ ${1:-} == --python-version ]]; then printf '%s\n' "$PYTHON_VERSION"; exit 0; fi
-
 # Anything else is refused: a mistyped --docs would otherwise run the whole
 # gate and read as the check that was asked for.
 case "$#:${1:-}" in
     0:) DOCS_ONLY=0 ;;
     1:--docs) DOCS_ONLY=1 ;;
+    1:--docs-glob) printf '%s\n' "$DOCS_GLOB"; exit 0 ;;
+    1:--uv-version) printf '%s\n' "$UV_VERSION"; exit 0 ;;
+    1:--python-version) printf '%s\n' "$PYTHON_VERSION"; exit 0 ;;
     *) printf 'local-ci: unknown arguments: %s; see the usage at the top of this script\n' "$*" >&2; exit 2 ;;
 esac
 

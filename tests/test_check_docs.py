@@ -39,15 +39,17 @@ def _doc(tmp_path: Path, text: str) -> Path:
     return path
 
 
-@pytest.mark.parametrize("cited", ["test_waits", "TestGroup::test_member"])
+@pytest.mark.parametrize("cited", ["test_waits", "TestGroup::test_member", "TestGroup"])
 def test_a_defined_test_is_found(check_docs, tmp_path, cited):
-    """An async test and a test inside a class are tests pytest runs."""
+    """An async test, a test inside a class and the class itself are
+    nodes pytest names."""
     assert check_docs.test_problems(_doc(tmp_path, f"See `tests/test_x.py::{cited}`.\n")) == []
 
 
-@pytest.mark.parametrize("cited", ["test_gone", "TestGroup::test_gone", "TestOther::test_member"])
+@pytest.mark.parametrize("cited", ["test_gone", "TestGroup::test_gone", "TestOther::test_member", "test_member"])
 def test_an_undefined_test_is_named(check_docs, tmp_path, cited):
-    """A method the class lacks, or a class the file lacks, is a problem."""
+    """A method the class lacks, or a class the file lacks, is a problem;
+    so is a method named without its class, which pytest has no node for."""
     problems = check_docs.test_problems(_doc(tmp_path, f"See `tests/test_x.py::{cited}`.\n"))
     assert problems == [f"doc.md:1: cites tests/test_x.py::{cited}, which that file does not define"]
 
@@ -57,6 +59,18 @@ def test_a_fence_closes_only_on_its_own_marker(check_docs, tmp_path):
     until its ``` and the link after it is checked."""
     doc = _doc(tmp_path, "```\n~~~\n```\n[gone](gone.md)\n")
     assert check_docs.link_problems(doc) == ["doc.md:4: link to gone.md: no such file"]
+
+
+@pytest.mark.parametrize(("text", "line"), [
+    ("```\nin\n```python\nin\n```\n[gone](gone.md)\n", 6),  # an info string never closes a fence
+    ("````\n```\nin\n````\n[gone](gone.md)\n", 5),  # nor does a shorter run
+    ("    ```\n[gone](gone.md)\n", 2),  # four spaces in is indented code, not a fence
+])
+def test_a_fence_closes_as_github_reads_it(check_docs, tmp_path, text, line):
+    """CommonMark's rules: a closing fence is its marker's character, at
+    least as long, alone on the line; a fence is indented three spaces at
+    most."""
+    assert check_docs.link_problems(_doc(tmp_path, text)) == [f"doc.md:{line}: link to gone.md: no such file"]
 
 
 def test_a_percent_encoded_link_is_decoded(check_docs, tmp_path):

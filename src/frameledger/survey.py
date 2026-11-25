@@ -80,7 +80,7 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
         entry["reason"] = " ".join(check.reasons) or None
     entry["frames_over_budget"] = len(check.slow)
     if check.slow:
-        entry["slowest_over"] = run_report.slow_frame(min(check.slow, key=lambda t: (-t[3], t[0])))
+        entry["slowest_over"] = run_report.slow_frame(min(check.slow, key=lambda t: (-t.wall, t.frame)))
     entry["kinds"], worst = _kinds(check.judged)
     if worst:
         entry.update(worst)
@@ -90,7 +90,7 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
     return entry, generated.sentence(run, all_frames, path)
 
 
-def _kinds(judged: list[tuple]) -> tuple[list[dict], dict | None]:
+def _kinds(judged: list[run_report.Timed]) -> tuple[list[dict], dict | None]:
     """Each segment kind's frame/wall figures over the judged frames, and
     the worst kind of trust.FEWEST_FRAMES or more with its worst segment (UT
     Ants), or None when no kind has that many."""

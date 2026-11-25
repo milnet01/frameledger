@@ -14,8 +14,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-# § 4.8: no text line wider than this. The list layouts fit to it; the
-# column tables' widths are chosen by hand to sum to no more.
+# § 4.8: no text line wider than this. The list layouts fit to it; nothing
+# fits a column table to it, so a column widened by hand can break the rule.
 WIDTH = 100
 GAP = 2  # spaces between a per-run table's columns
 MEASURE_WIDTH = 40  # a compare's measure column, unless a long verdict needs some of it

@@ -347,9 +347,10 @@ def _add_bisect(commands) -> None:
     _add_output_flags(bisect)
 
 
-# Every number flag is below this, in the unit of the flag it bounds. A
-# file's values are below it too (spec § 4.4).
-FLAG_LIMIT = Decimal(1_000_000_000)
+# A file's values are below this (§ 4.4), so a flag compared with them is
+# kept below it too, in its own unit: _milliseconds, _value, _bounded and
+# _frame_time_us. Whole-number flags, --scale and --fps have other bounds.
+FLAG_LIMIT = Decimal(ledger.VALUE_LIMIT // 1000)
 
 
 def _number(text: str) -> Decimal:

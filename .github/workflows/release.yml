@@ -87,10 +87,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # ci.yml starts uv with pipx on every system. This job does too, but
-      # for Windows: there the runner's own Python installs it with pip, and
-      # its scripts directory goes on the PATH. Either way it is the version
-      # the gate pins.
+      # ci.yml starts uv with pipx on every system. This job does the same,
+      # except on Windows, where the runner's own Python installs it with pip
+      # and its scripts directory goes on the PATH. Either way it is the
+      # version the gate pins.
       - name: Install uv
         run: |
           version=$(./scripts/local-ci.sh --uv-version)

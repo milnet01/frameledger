@@ -17,13 +17,16 @@ from __future__ import annotations
 
 import ast
 import re
-import urllib.parse
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+# CommonMark: a fence is indented three spaces at most; a closing one
+# holds nothing after its marker but spaces.
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})\s*")
 CODE_SPAN = re.compile(r"`[^`]*`")
 INLINE_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 REFERENCE_LINK = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)")
@@ -41,15 +44,16 @@ def tracked_markdown() -> list[Path]:
 
 def prose_lines(path: Path) -> list[tuple[int, str]]:
     """(line number, text) for each line outside a fenced code block. A
-    fence closes only on a run of its own character at least as long, as
-    GitHub reads it, so a ~~~ line inside a ``` block is code."""
+    fence closes only on a run of its own character at least as long,
+    alone on its line, as GitHub reads it: a ~~~ or ```python line inside
+    a ``` block is code."""
     lines, opened = [], None
     for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        fence = FENCE.match(text)
-        if opened is None and fence:
+        if opened is None and (fence := FENCE.match(text)):
             opened = fence.group(1)
         elif opened is not None:
-            if fence and fence.group(1)[0] == opened[0] and len(fence.group(1)) >= len(opened):
+            closing = CLOSING_FENCE.fullmatch(text)
+            if closing and closing.group(1)[0] == opened[0] and len(closing.group(1)) >= len(opened):
                 opened = None
         else:
             lines.append((number, text))
@@ -107,10 +111,10 @@ def test_problems(path: Path) -> list[str]:
                 continue  # a test still to be built
             tree = ast.parse(test_file.read_text(encoding="utf-8"))
             if method:  # Class::method: a method of that class
-                defined = {node.name for group in ast.walk(tree) if isinstance(group, ast.ClassDef) and
+                defined = {node.name for group in tree.body if isinstance(group, ast.ClassDef) and
                            group.name == name for node in group.body if isinstance(node, FUNCTIONS)}
-            else:
-                defined = {node.name for node in ast.walk(tree) if isinstance(node, FUNCTIONS)}
+            else:  # a test or a class at the top of the file, as pytest names them
+                defined = {node.name for node in tree.body if isinstance(node, (*FUNCTIONS, ast.ClassDef))}
             if (method or name) not in defined:
                 cited = f"{name}::{method}" if method else name
                 problems.append(f"{path.relative_to(ROOT)}:{number}: cites {file_name}::{cited}, "

@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=114 -->
+<!-- ants-roadmap-id-high-water: FLED=115 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2520,6 +2520,10 @@ re-checked against the source before its fix.
   Engines, 2026-11-24: yes to moving the quoting helpers to their own
   module. The floor block stays unless a git co-change check shows it
   changes apart from report.
+  From FLED-0097's review (2026-11-25): when run_report's floor block
+  moves, split floor's verdict step from its summary step, so the `said`
+  set (today explained by a comment) is returned rather than shared
+  (readability lane 05; UT Ants, Vestige).
   **Layman:** Two groups of code might read better in files of their own; the engines decide.
   Kind: refactor.
   Source: review-2026-11-24.
@@ -2641,6 +2645,12 @@ re-checked against the source before its fix.
   whose header says release.yml makes "the same check". One shape: a
   script holding the build, the notes check and py(), which both
   release jobs and check-release.sh call.
+  From FLED-0097's review (2026-11-25): the uv install also differs:
+  release.yml uses pip on Windows, pipx elsewhere; ci.yml uses pipx on
+  every system, Windows included, so pipx on Windows runners is already
+  proven on each push (DOOM Ants). Unify on pipx here; the tag proves
+  only the release job's environment (Vestige, UT Ants). No reason for
+  the pip path is recorded (FLED-0007, 1ef1cba).
   **Layman:** The release and test setup steps are kept in one place, so a change cannot miss a copy.
   Kind: refactor.
   Source: review-2026-11-24.
@@ -2658,6 +2668,17 @@ re-checked against the source before its fix.
   **Layman:** Test code used by many test files is kept in its own shared file, not borrowed from another test file.
   Kind: refactor.
   Source: engine-answers-2026-11-25.
+
+- 📋 [FLED-0115] **The variants table names its verdict column for what it holds.**
+  compare --variants' text table heads the rank measure's own verdict
+  (§ 4.16) "measure" (render._variants_body). FLED-0097 kept the header
+  and added a comment, since a rename changes output and
+  test_compare_variants pins it. Rename it (UT Ants: "rank verdict";
+  Vestige: "measure verdict") with a CHANGELOG line, in a release that
+  already changes output (all three engines, 2026-11-25).
+  **Layman:** A column in one results table is labelled "measure" but shows a pass/fail verdict; relabel it when the output next changes anyway.
+  Kind: ux.
+  Source: review-2026-11-25-FLED-0097.
 
 ## 1.0.0 — fully working
 

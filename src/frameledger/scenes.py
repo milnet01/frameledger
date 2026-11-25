@@ -69,7 +69,7 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     unused_notices = compare.unused_override_notices([f for f in overrides if f in unused])
     notices = [n for group in scene_notices for n in group] + unused_notices
     measures = sum(len(e["compare"]["measures"]) for e in judged)
-    # In named_measures' order, and only where some scene was judged or read.
+    # In named_measures' order, and only when some scene was judged or lacks a named measure.
     absent_named = [n for n in named_measures if n in absent] if judged or lacking else []
     if absent_named:  # § 4.14 step 2: refused as a plain compare is, with nothing judged shown
         return {"verdict": "error", "summary": [*compare.overrides_sentences(override_list),

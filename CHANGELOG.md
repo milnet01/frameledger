@@ -94,7 +94,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   with exit 2, where a mistyped `--docs` ran every check (FLED-0097).
   Its document check finds a cited test written `async def` or inside a
   class (`tests/test_x.py::TestGroup::test_member`), closes a code fence
-  only on its own marker, as GitHub does, and reads a `%20` in a link.
+  only as GitHub does (its own marker, at least as long, alone on the
+  line), and decodes a percent-escape such as `%20` in a link. A cited
+  test class is found; a method cited without its class is a problem.
 
 ### Changed
 
