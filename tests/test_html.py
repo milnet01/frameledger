@@ -201,7 +201,7 @@ def test_the_page_is_a_new_file(tmp_path):
     page.chmod(0o600)
     mask = os.umask(0o022)
     try:
-        assert closed_pipe(["report", str(run), "--html", str(page)]) == cli.ERROR
+        assert closed_pipe(["report", str(run), "--html", str(page)]).returncode == cli.ERROR
     finally:
         os.umask(mask)
     assert page.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")

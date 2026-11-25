@@ -209,28 +209,28 @@ def closed_pipe(args):
     reader, writer = os.pipe()
     os.close(reader)
     try:
-        done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+        return subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
                               stdout=writer, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, check=False)
     finally:
         os.close(writer)
-    return done.returncode
 
 
 BISECT = ["bisect", "--tested", RUN, "--measure", "frame/wall", "--kind", "view", "--bad-above", "15.999"]
 
 
-@pytest.mark.parametrize("output", [
-    "a closed pipe",
-    pytest.param("/dev/full", marks=pytest.mark.skipif(not os.path.exists("/dev/full"),
-                                                       reason="/dev/full is Linux's")),
-])
-def test_failed_write(output):
+def test_failed_write_closed_pipe():
     """INV-52: a write that fails never reads as a verdict: Python's own
-    exit on a failed flush is 120, which git bisect run reads as bad."""
-    if output == "a closed pipe":
-        assert closed_pipe(BISECT) == 128
-        assert closed_pipe(["check", RUN]) == 3
-        return
+    exit on a failed flush is 120, which git bisect run reads as bad. A
+    fault would give the same codes, so the message is checked too."""
+    for args, code in ((BISECT, 128), (["check", RUN], 3)):
+        done = closed_pipe(args)
+        assert done.returncode == code, args
+        assert b"the output could not be written" in done.stderr, args
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full on this system")
+def test_failed_write_dev_full():
+    """INV-52, a full disk: the same, for text and for bytes."""
     for args, code in ((BISECT, 128), (["schema", "check"], 3)):  # text, then bytes (FLED-0089)
         with open("/dev/full", "w") as full:
             done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],

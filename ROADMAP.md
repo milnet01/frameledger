@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=107 -->
+<!-- ants-roadmap-id-high-water: FLED=108 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2573,6 +2573,19 @@ re-checked against the source before its fix.
   **Layman:** Bring this project's document check up to date with the shared starter version.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
+
+- 📋 [FLED-0108] **check warns when the close line's frame count disagrees with the rows.**
+  From FLED-0094's open question: check passes a close line claiming
+  2000 frames over 2 frames of rows, and § 4.5 ties the count to nothing.
+  Engines (Vestige, UT Ants, DOOM Ants, 2026-11-25): its own item, a
+  warning, never a refusal (FLED-0040's stability promise; a writer may
+  one day sample rows). Warn only where the rows carry a per-frame measure
+  such as frame/wall, and only when rows_dropped does not explain the gap.
+  § 4.5 to say what the count means. Vestige: a short count thins the
+  windows floor reads, and only check can see rows the engine never wrote.
+  **Layman:** A run file that says it holds more frames than it does is flagged, since that usually means the engine lost rows.
+  Kind: enhancement.
+  Source: engines-review-2026-11-25-FLED-0094.
 
 ## 1.0.0 — fully working
 

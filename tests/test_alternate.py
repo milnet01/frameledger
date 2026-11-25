@@ -226,12 +226,15 @@ def test_left_processes_fail_the_run(tmp_path):
     SETTLE_S fails, and the process is ended, so it cannot overlap the
     next run."""
     bench = Bench(tmp_path)
-    done = analyser(bench.args("--json"), env={"FAKE_ENGINE": "new-2=background:30"})
-    assert done.returncode == 3
-    out = json.loads(done.stdout)
-    assert out["summary"][0] == "new-2 failed: the command left processes running."
-    assert bench.files() == ["new-1.csv", "old-1.csv"]
-    assert engine_ended(int(Path(str(bench.log) + ".pid").read_text(encoding="utf-8")))
+    try:
+        done = analyser(bench.args("--json"), env={"FAKE_ENGINE": "new-2=background:30"})
+        assert done.returncode == 3
+        out = json.loads(done.stdout)
+        assert out["summary"][0] == "new-2 failed: the command left processes running."
+        assert bench.files() == ["new-1.csv", "old-1.csv"]
+        assert engine_ended(int(Path(str(bench.log) + ".pid").read_text(encoding="utf-8")))
+    finally:
+        kill_named(bench)
 
 
 def engine_ended(pid: int) -> bool:
@@ -240,6 +243,16 @@ def engine_ended(pid: int) -> bool:
     except ProcessLookupError:
         return True
     return False
+
+
+def kill_named(bench: Bench) -> None:
+    """End the process the fake engine wrote to LOG.pid, if it still runs.
+    alternate starts each command in a session of its own, so a test that
+    fails, or an analyser that leaves it, would otherwise leave it running."""
+    pid_file = Path(str(bench.log) + ".pid")
+    if pid_file.exists():
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(int(pid_file.read_text(encoding="utf-8")), signal.SIGKILL)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX")
@@ -326,30 +339,26 @@ def test_interrupted_run_stops(tmp_path, target, stop):
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                text=True, start_new_session=True,
                                env={**os.environ, "FAKE_ENGINE": "new-2=wait"})
-    engine = None
     try:
         engine = engine_pid(bench)
-        time.sleep(0.2)  # let the engine reach its sleep
         if target == "group":
             os.killpg(process.pid, stop)
         else:
             process.send_signal(stop)
         stdout, stderr = process.communicate(timeout=30)
+        assert process.returncode == 3, stderr
+        assert stdout, stderr
+        stopped = json.loads(stdout)["result"]["stopped"]
+        assert stopped["run"] == "new-2" and stopped["exit_code"] is None
+        assert signal.Signals(stop).name in stopped["reason"]
+        assert stopped["finished"] == ["old-1", "new-1"]
+        assert bench.files() == ["new-1.csv", "old-1.csv"]
+        assert engine_ended(engine)
     finally:  # a failure above must not leave the analyser, its shell or the engine running past the test
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGKILL)
             process.wait()
-            if engine is not None:  # alternate starts the command in a session of its own
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(engine, signal.SIGKILL)
-    assert process.returncode == 3, stderr
-    assert stdout, stderr
-    stopped = json.loads(stdout)["result"]["stopped"]
-    assert stopped["run"] == "new-2" and stopped["exit_code"] is None
-    assert signal.Signals(stop).name in stopped["reason"]
-    assert stopped["finished"] == ["old-1", "new-1"]
-    assert bench.files() == ["new-1.csv", "old-1.csv"]
-    assert engine_ended(engine)
+        kill_named(bench)
 
 
 def windows_process_ended(pid: int) -> bool:
@@ -479,8 +488,8 @@ def test_engine_output_to_stderr(tmp_path):
 @pytest.fixture
 def sigterm_caught():
     """These tests send SIGTERM to pytest itself for run_all to handle. One
-    run_all fails to handle lands here and fails the test, instead of
-    ending pytest and every result after it."""
+    run_all fails to handle lands here instead of ending pytest and every
+    result after it, and the test reports an error at teardown."""
     missed = []
     previous = signal.signal(signal.SIGTERM, lambda signum, frame: missed.append(signum))
     yield

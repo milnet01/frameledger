@@ -3432,7 +3432,8 @@ breaks.
 - **INV-52** — A failed write never reads as a verdict. A bisect whose
   standard output is a pipe closed before it writes, or `/dev/full`,
   exits 128; `check` in the same case exits 3.
-  *Test:* `tests/test_cli.py::test_failed_write`.
+  *Test:* `tests/test_cli.py::test_failed_write_closed_pipe` and
+  `tests/test_cli.py::test_failed_write_dev_full`.
   *Breaks when:* Python's exit 120 on a failed flush reaches `git
   bisect run`, which reads it as bad.
 
@@ -5026,7 +5027,7 @@ it on each release they pin.
 | INV-49 | `tests/test_bisect.py::test_runs_must_match` |
 | INV-50 | `tests/test_bisect.py::test_reference_floor` |
 | INV-51 | `tests/test_bisect.py::test_tested_straddle` |
-| INV-52 | `tests/test_cli.py::test_failed_write` |
+| INV-52 | `tests/test_cli.py::test_failed_write_closed_pipe`, `tests/test_cli.py::test_failed_write_dev_full` |
 | INV-53 | `tests/test_bisect.py::test_file_lists` |
 | INV-54 | `tests/test_budget.py::test_value_is_reports` |
 | INV-55 | `tests/test_budget.py::test_every_breach_named` |

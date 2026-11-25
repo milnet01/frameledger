@@ -25,6 +25,14 @@ import subprocess
 import sys
 import time
 
+
+def write_pid(path: str, pid: int) -> None:
+    """Write `pid` to `path` whole, so a reader never sees it half-written."""
+    with open(path + ".part", "w", encoding="utf-8") as part:
+        part.write(str(pid))
+    os.replace(path + ".part", path)
+
+
 side, source, log, run = sys.argv[1:5]
 name = os.path.splitext(os.path.basename(run))[0]
 with open(log, "a", encoding="utf-8") as order:
@@ -40,19 +48,11 @@ if mode == "empty":
 elif mode != "nofile":
     shutil.copyfile(source, run)
 mode, _, seconds = mode.partition(":")
-
-
-def write_pid(pid: int) -> None:
-    with open(log + ".pid.part", "w", encoding="utf-8") as part:
-        part.write(str(pid))
-    os.replace(log + ".pid.part", log + ".pid")
-
-
 if mode == "background":  # sleep starts at once, where a Python child would spend its wait starting
-    write_pid(subprocess.Popen(["sleep", seconds]).pid)
+    write_pid(log + ".pid", subprocess.Popen(["sleep", str(float(seconds))]).pid)
 if mode == "stubborn":
     signal.signal(signal.SIGBREAK, signal.SIG_IGN)
 if mode in ("wait", "stubborn"):
-    write_pid(os.getpid())
+    write_pid(log + ".pid", os.getpid())
     time.sleep(60)
 sys.exit(4 if mode == "exit4" else 0)
