@@ -2241,7 +2241,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0091] **Judging and output edge cases give the documented answer.**
+- 🚧 [FLED-0091] **Judging and output edge cases give the documented answer.**
   Review: Codebase. Findings (review-code lanes 02-03,
   readability lanes 02-06):
   - scenes.py:188: a refused scene's runs are handled unlike
@@ -2261,6 +2261,9 @@ re-checked against the source before its fix.
     blocks a retry.
   Engines, 2026-11-24 (all three): scenes.py:188 — treat a refused
   scene's runs as read, as § 4.16 does for variants; fix the code.
+  2026-11-25: fixed in 09078c1, all but compare.py:905, dismissed (four
+  places hold every change exactly). In review with Vestige, UT Ants
+  and DOOM Ants (correctness and readability).
   **Layman:** Small wrong answers in comparing, bisecting and printing results are put right.
   Kind: fix.
   Source: review-2026-11-24.
