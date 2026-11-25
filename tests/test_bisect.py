@@ -249,6 +249,7 @@ def test_stop_before_the_command(capsys, tmp_path, monkeypatch):
     capsys.readouterr()
 
 
+@pytest.mark.fault
 def test_stop_on_an_internal_error(capsys, tmp_path, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("a bug")

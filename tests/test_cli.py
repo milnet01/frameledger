@@ -54,6 +54,7 @@ def test_an_os_error_is_not_a_failed_write(capsys, monkeypatch, command):
     assert capsys.readouterr().err == "frameledger: somewhere: Permission denied\n"
 
 
+@pytest.mark.fault
 def test_an_analyser_fault_is_exit_3(capsys, monkeypatch):
     """A bug inside the analyser is exit 3 with its traceback, never 1,
     which a CI gate reads as a regression (FLED-0089; the engines)."""
@@ -70,6 +71,7 @@ def test_an_analyser_fault_is_exit_3(capsys, monkeypatch):
     (["check", "x.csv"], 3),
     (["bisect", "--tested", "x.csv", "--measure", "gpu/opaque", "--kind", "view", "--bad-above", "10"], 128),
 ], ids=["a command", "bisect"])
+@pytest.mark.fault
 def test_a_faults_traceback_is_cleaned(capsys, monkeypatch, argv, code):
     """§ 4.8: standard error is cleaned, a traceback's too. Its message can
     quote a run file, so an escape in it is shown, never obeyed."""
@@ -217,15 +219,21 @@ def closed_pipe(args):
 BISECT = ["bisect", "--tested", RUN, "--measure", "frame/wall", "--kind", "view", "--bad-above", "15.999"]
 
 
-def test_failed_write():
+@pytest.mark.parametrize("output", [
+    "a closed pipe",
+    pytest.param("/dev/full", marks=pytest.mark.skipif(not os.path.exists("/dev/full"),
+                                                       reason="/dev/full is Linux's")),
+])
+def test_failed_write(output):
     """INV-52: a write that fails never reads as a verdict: Python's own
     exit on a failed flush is 120, which git bisect run reads as bad."""
-    assert closed_pipe(BISECT) == 128
-    assert closed_pipe(["check", RUN]) == 3
-    if os.path.exists("/dev/full"):
-        for args, code in ((BISECT, 128), (["schema", "check"], 3)):  # text, then bytes (FLED-0089)
-            with open("/dev/full", "w") as full:
-                done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
-                                      stdout=full, stderr=subprocess.PIPE, check=False)
-            assert done.returncode == code, args
-            assert b"the output could not be written" in done.stderr, args
+    if output == "a closed pipe":
+        assert closed_pipe(BISECT) == 128
+        assert closed_pipe(["check", RUN]) == 3
+        return
+    for args, code in ((BISECT, 128), (["schema", "check"], 3)):  # text, then bytes (FLED-0089)
+        with open("/dev/full", "w") as full:
+            done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+                                  stdout=full, stderr=subprocess.PIPE, check=False)
+        assert done.returncode == code, args
+        assert b"the output could not be written" in done.stderr, args

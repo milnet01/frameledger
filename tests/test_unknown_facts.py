@@ -110,7 +110,7 @@ def test_compare_refuses_a_listed_field(capsys, tmp_path):
     assert "resolution differs: unknown in old-1" in " ".join(out["summary"])
     code, out = run(capsys, "compare", "--old", *old, "--new", *new, "--override", "build_type=a test",
                     "--override", "resolution=a test")
-    assert not out["result"].get("refused")
+    assert code != 3 and not out["result"].get("refused")
     assert warnings(out, "facts_unknown")
     plain_old = sets(tmp_path, "plain-old", unlisted_copy)
     code, out = run(capsys, "compare", "--old", *plain_old, "--new", *new)

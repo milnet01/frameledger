@@ -92,6 +92,8 @@ def test_a_span_has_no_depth(capsys, tmp_path):
     run = tmp_path / "deep.csv"
     run.write_text("".join(line.replace(",frame,gpu_span,0,", ",frame,gpu_span,3,") if i % 2 else line
                            for i, line in enumerate(run_text().splitlines(keepends=True))), encoding="utf-8")
+    written = run.read_text(encoding="utf-8")
+    assert ",frame,gpu_span,0," in written and ",frame,gpu_span,3," in written
     path = tmp_path / "budgets.csv"
     path.write_text('# frameledger-budget {"schema":1}\ncategory,name,kind,depth,statistic,limit_ms\n'
                     "frame,gpu_span,view,,p99,20.000\n", encoding="utf-8")

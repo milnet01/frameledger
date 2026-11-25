@@ -382,7 +382,7 @@ def test_alternate_on_generated_frames(tmp_path, form, all_frames):
     assert median["old_centre"] == median["new_centre"]
     if all_frames:
         # Each run is half 0.000, half APPLICATION_CPU_SPAN: the median takes the lower middle.
-        assert median["old_centre"] < APPLICATION_CPU_SPAN
+        assert median["old_centre"] == 0.0
     else:
         assert median["old_centre"] == APPLICATION_CPU_SPAN
 

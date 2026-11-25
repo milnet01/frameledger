@@ -209,6 +209,7 @@ def test_the_page_is_a_new_file(tmp_path):
         assert page.stat().st_mode & 0o777 == 0o644
 
 
+@pytest.mark.fault
 def test_a_failed_render_leaves_the_page(capsys, tmp_path, monkeypatch):
     """§ 4.21: a report that ends in exit 3 before printing leaves PAGE as
     it was. Here the text cannot be rendered, as an analyser fault would

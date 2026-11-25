@@ -29,10 +29,12 @@ failed=0
 
 fail() { printf 'FAIL %s\n' "$*"; failed=1; }
 
-# no_forbidden NM OBJECT — fails when OBJECT needs a forbidden symbol.
+# no_forbidden NM OBJECT — fails when OBJECT needs a forbidden symbol,
+# or when NM cannot read it: a list never read must not pass.
 no_forbidden() {
-    local found
-    found=$("$1" -u "$2" | awk '{print $NF}' | grep -E -x "_?($FORBIDDEN)" || true)
+    local symbols found
+    symbols=$("$1" -u "$2") || { fail "$1 could not read $2, so its symbols were NOT checked"; return; }
+    found=$(awk '{print $NF}' <<<"$symbols" | grep -E -x "_?($FORBIDDEN)" || true)
     [[ -z $found ]] || fail "$2 references: $found"
 }
 

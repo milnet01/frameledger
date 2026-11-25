@@ -36,6 +36,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 STARTS = sorted(path for path in FIXTURES.rglob("*.csv") if not path.name.startswith("budget-"))
 BLOCKS = 8  # a failure stops only its own block, so one run can show several
 PER_BLOCK = int(os.environ.get("FLED_FUZZ_CASES", "4000")) // BLOCKS
+if PER_BLOCK < 100:  # each block's floor of conforming cases would be 0, so a block could try nothing and pass
+    raise ValueError(f"FLED_FUZZ_CASES must be at least {100 * BLOCKS}")
 
 # Text a writer or an editor could leave in a field: numbers too long,
 # too large or not numbers, JSON that is no object, nesting past what

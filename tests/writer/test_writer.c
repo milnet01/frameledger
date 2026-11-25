@@ -101,6 +101,7 @@ static void test_output_conforms(const char *path)
     const char *bytes, *locale = NULL;
     size_t i, n;
     long long frame;
+    int refused = 0; /* rows fled_row did not take: a refused row leaves a file that still conforms */
     FILE *file;
     for (i = 0; i < sizeof locales / sizeof locales[0] && locale == NULL; i++)
         locale = setlocale(LC_ALL, locales[i]);
@@ -111,15 +112,16 @@ static void test_output_conforms(const char *path)
            "test_output_conforms", "open succeeds");
     for (frame = 0; frame < 5; frame++) {
         const char *segment = frame < 3 ? "view:1" : "spot:e1m1,a"; /* a comma, so quoted */
-        fled_row(&w, segment, frame, "frame", "cpu_span", 0, 8.25 + (double)frame / 3);
-        fled_row(&w, segment, frame, "frame", "gpu_span", 0, 10.5);
+        refused += fled_row(&w, segment, frame, "frame", "cpu_span", 0, 8.25 + (double)frame / 3) != FLED_OK;
+        refused += fled_row(&w, segment, frame, "frame", "gpu_span", 0, 10.5) != FLED_OK;
         if (frame < 4)
-            fled_row(&w, segment, frame, "frame", "wall", 0, 16.667);
-        fled_row(&w, segment, frame, "cpu", "shadows", 0, 1.0625);
-        fled_row(&w, segment, frame, "gpu", "shadows/tiles", 1, -0.004);
-        fled_row(&w, segment, frame, "ext.writer-test", "probes", 0, 123456789.123);
+            refused += fled_row(&w, segment, frame, "frame", "wall", 0, 16.667) != FLED_OK;
+        refused += fled_row(&w, segment, frame, "cpu", "shadows", 0, 1.0625) != FLED_OK;
+        refused += fled_row(&w, segment, frame, "gpu", "shadows/tiles", 1, -0.004) != FLED_OK;
+        refused += fled_row(&w, segment, frame, "ext.writer-test", "probes", 0, 123456789.123) != FLED_OK;
     }
-    fled_row(&w, "spot:e1m1,a", 3, "event", "cut", 0, 1);
+    refused += fled_row(&w, "spot:e1m1,a", 3, "event", "cut", 0, 1) != FLED_OK;
+    expect(refused == 0, "test_output_conforms", "every row is taken");
     expect(fled_close(&w, 5) == FLED_OK, "test_output_conforms", "close succeeds");
     setlocale(LC_ALL, "C");
     if (path == NULL)
@@ -248,7 +250,8 @@ static void test_escape_opens(void)
     expect(fled_open(&w, buf, sizeof buf, "w1", header, NULL) == FLED_OK, "test_escape_opens",
            "an escaped header opens");
     n = fled_pending(&w, &bytes);
-    expect(n > strlen(header) && memcmp(bytes + strlen("# frameledger "), header, strlen(header)) == 0,
+    expect(n >= strlen("# frameledger ") + strlen(header)
+               && memcmp(bytes + strlen("# frameledger "), header, strlen(header)) == 0,
            "test_escape_opens", "the header is written as given");
 }
 

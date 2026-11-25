@@ -171,7 +171,7 @@ def test_bisect_p99(capsys, tmp_path):
     assert bisect("--tested", *new, "--bad-above", "6")[0] == 0  # the median, 2.000
     assert cli.main(["bisect", "--tested", *new, "--measure", "mem/m", "--kind", "view", "--statistic", "p99",
                      "--bad-above", "6"]) == 128
-    capsys.readouterr()
+    assert "frameledger: --statistic p99 is not for a mem measure" in capsys.readouterr().err
 
     short = write(tmp_path, "short", "8.000", holding=999)
     code, out = bisect("--tested", short, *new[1:], "--statistic", "p99", "--bad-above", "6")

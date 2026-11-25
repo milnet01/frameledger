@@ -60,7 +60,7 @@ def test_header_warnings(capsys, tmp_path):
     for command in ("report", "floor"):
         plain = run(capsys, tmp_path, command, PASSING)
         assert trust(plain) == []
-        assert plain["verdict"] in ("none", "pass")
+        assert plain["verdict"] == {"report": "none", "floor": "pass"}[command]
         for changes, code, value in cases:
             out = run(capsys, tmp_path, command, with_header(PASSING, **changes))
             warned = trust(out)
@@ -120,7 +120,7 @@ def test_settling(capsys, tmp_path):
         out = run(capsys, tmp_path, command, with_header(PASSING, settled_frames=3, settling_frames=4))
         warned = trust(out)
         assert [w["code"] for w in warned] == ["settling_short"]
-        assert "3" in warned[0]["message"] and "4" in warned[0]["message"]
+        assert "settled_frames is 3, below settling_frames 4" in warned[0]["message"]
         for changes in ({"settled_frames": 4, "settling_frames": 4}, {"settling_frames": 4},
                         {"settled_frames": 3}):
             assert trust(run(capsys, tmp_path, command, with_header(PASSING, **changes))) == []

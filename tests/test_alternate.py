@@ -6,6 +6,7 @@ a subprocess, as a user would, with tests/fixtures/alternate/fake_engine.py
 standing in for the engine.
 """
 
+import contextlib
 import json
 import os
 import shlex
@@ -298,6 +299,17 @@ def test_macos_refuses_a_signal_to_an_ended_group():
         process.wait()
 
 
+def engine_pid(bench: Bench) -> int:
+    """The process id the fake engine writes, whole, once it is waiting."""
+    pid_file = Path(str(bench.log) + ".pid")
+    deadline = time.monotonic() + 30
+    while not pid_file.exists():
+        if time.monotonic() >= deadline:
+            pytest.fail("the engine wrote no process id in 30 seconds")
+        time.sleep(0.05)
+    return int(pid_file.read_text(encoding="utf-8"))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGTERM are POSIX")
 @pytest.mark.parametrize("target, stop", [("group", signal.SIGINT), ("analyser", signal.SIGINT),
                                           ("analyser", signal.SIGTERM),
@@ -314,17 +326,22 @@ def test_interrupted_run_stops(tmp_path, target, stop):
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                text=True, start_new_session=True,
                                env={**os.environ, "FAKE_ENGINE": "new-2=wait"})
-    pid_file = Path(str(bench.log) + ".pid")
-    deadline = time.monotonic() + 30
-    while not pid_file.exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    time.sleep(0.2)  # the pid file is written; let the engine reach its sleep
-    engine = int(pid_file.read_text(encoding="utf-8"))
-    if target == "group":
-        os.killpg(process.pid, stop)
-    else:
-        process.send_signal(stop)
-    stdout, stderr = process.communicate(timeout=30)
+    engine = None
+    try:
+        engine = engine_pid(bench)
+        time.sleep(0.2)  # let the engine reach its sleep
+        if target == "group":
+            os.killpg(process.pid, stop)
+        else:
+            process.send_signal(stop)
+        stdout, stderr = process.communicate(timeout=30)
+    finally:  # a failure above must not leave the analyser, its shell or the engine running past the test
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            if engine is not None:  # alternate starts the command in a session of its own
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(engine, signal.SIGKILL)
     assert process.returncode == 3, stderr
     assert stdout, stderr
     stopped = json.loads(stdout)["result"]["stopped"]
@@ -374,12 +391,8 @@ def test_windows_stop_ends_the_tree(tmp_path, mode):
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                text=True, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
                                env={**os.environ, "FAKE_ENGINE": f"new-2={mode}"})
-    pid_file = Path(str(bench.log) + ".pid")
-    deadline = time.monotonic() + 30
-    while not pid_file.exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    time.sleep(0.5)  # the pid file is written; let the engine reach its sleep
-    engine = int(pid_file.read_text(encoding="utf-8"))
+    engine = engine_pid(bench)
+    time.sleep(0.5)  # let the engine reach its sleep
     process.send_signal(signal.CTRL_BREAK_EVENT)
     sent = time.monotonic()
     stdout, _ = process.communicate(timeout=60)
@@ -463,8 +476,20 @@ def test_engine_output_to_stderr(tmp_path):
     assert "alternate: running new-2 (3 of 6)" in done.stderr
 
 
+@pytest.fixture
+def sigterm_caught():
+    """These tests send SIGTERM to pytest itself for run_all to handle. One
+    run_all fails to handle lands here and fails the test, instead of
+    ending pytest and every result after it."""
+    missed = []
+    previous = signal.signal(signal.SIGTERM, lambda signum, frame: missed.append(signum))
+    yield
+    signal.signal(signal.SIGTERM, previous)
+    assert not missed, "run_all did not handle the SIGTERM"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGTERM are POSIX")
-def test_stop_while_starting(tmp_path, capfd, monkeypatch):
+def test_stop_while_starting(tmp_path, capfd, monkeypatch, sigterm_caught):
     """INV-80: a stop that lands while the command is being started, after
     it exists but before the analyser holds it, still ends it."""
     import alternate
@@ -486,7 +511,7 @@ def test_stop_while_starting(tmp_path, capfd, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="process groups and SIGTERM are POSIX")
-def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch):
+def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch, sigterm_caught):
     """INV-80: a stop that arrives as the last run's command exits fails
     that run, as one during it would; nothing after it would catch it."""
     real_wait = alternate._wait
@@ -509,7 +534,7 @@ def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch):
     ("exit 4", "the command had exited with code 4"),
     ("exit 143", None),  # 128 + SIGTERM: a shell's echo of the stop itself
 ], ids=["no file", "a failing exit", "the stop's echo"])
-def test_a_stop_as_the_command_exits_is_named_first(tmp_path, monkeypatch, command, also):
+def test_a_stop_as_the_command_exits_is_named_first(tmp_path, monkeypatch, command, also, sigterm_caught):
     """INV-80: a stop that arrives as the command exits is the reason given,
     whatever else the command did; an exit of its own is kept beside it."""
     real_wait = alternate._wait

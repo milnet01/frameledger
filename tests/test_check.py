@@ -77,7 +77,7 @@ def test_negative_and_last_wall(capsys):
     code, out = run_check(capsys, path)
     assert (code, found(out)) == (0, [])
     negative_line = line_of(path, "r1,view:1,0,gpu,shadows,0,-0.004")
-    assert any("negative" in s and str(negative_line) in s for s in out["summary"])
+    assert any("negative" in s and f", line {negative_line}:" in s for s in out["summary"]), out["summary"]
     assert [w["code"] for w in out["warnings"]] == ["negative_value"]
 
     assert cli.main(["report", "--json", str(path)]) == 0

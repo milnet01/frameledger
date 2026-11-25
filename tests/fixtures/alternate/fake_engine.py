@@ -11,9 +11,10 @@ run named NAME (new-2, say) does instead:
   stubborn  as wait, but ignores Ctrl-Break (SIGBREAK, Windows only),
           so only a kill ends it;
   killself  kills itself with SIGKILL;
-  background:S  writes its file, starts a child that sleeps S seconds
-          and writes the child's process id to LOG.pid, then exits 0,
-          leaving it running.
+  background:S  writes its file, starts `sleep S` (POSIX) and writes
+          its process id to LOG.pid, then exits 0, leaving it running.
+LOG.pid is written whole or not at all, so a test can read it as soon
+as it exists.
 FAKE_ENGINE_SAY=1 makes every run print "engine says hi" on standard output.
 """
 
@@ -39,14 +40,19 @@ if mode == "empty":
 elif mode != "nofile":
     shutil.copyfile(source, run)
 mode, _, seconds = mode.partition(":")
-if mode == "background":
-    child = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({float(seconds)})"])
-    with open(log + ".pid", "w", encoding="utf-8") as pid:
-        pid.write(str(child.pid))
+
+
+def write_pid(pid: int) -> None:
+    with open(log + ".pid.part", "w", encoding="utf-8") as part:
+        part.write(str(pid))
+    os.replace(log + ".pid.part", log + ".pid")
+
+
+if mode == "background":  # sleep starts at once, where a Python child would spend its wait starting
+    write_pid(subprocess.Popen(["sleep", seconds]).pid)
 if mode == "stubborn":
     signal.signal(signal.SIGBREAK, signal.SIG_IGN)
 if mode in ("wait", "stubborn"):
-    with open(log + ".pid", "w", encoding="utf-8") as pid:
-        pid.write(str(os.getpid()))
+    write_pid(os.getpid())
     time.sleep(60)
 sys.exit(4 if mode == "exit4" else 0)
