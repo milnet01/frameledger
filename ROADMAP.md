@@ -2457,7 +2457,7 @@ re-checked against the source before its fix.
   Kind: review-fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0098] **The documents match what the commands do.**
+- ✅ [FLED-0098] **The documents match what the commands do.**
   Review: Document (verify-delivery 2-5, review-code,
   readability).
   - README § Status: `import presentmon` and `kit` shipped in
@@ -2483,6 +2483,10 @@ re-checked against the source before its fix.
   code already gave exit_code null when processes were left running; the
   spec's null list lacked the case, so the spec now names it and a test
   asserts it. No code change was needed.
+  2026-11-25: shipped at 47c5a4c, all four reviews folded (Vestige, UT
+  Ants, DOOM Ants, ExperiRays cold). § 4.8 gained a "Cut to fit" bullet,
+  and its "shown whole" scene clause was dropped as wrong. Bisect's path
+  cut is now tested too.
   **Layman:** Correct the places where the README, guide and spec promise something the tool does not do.
   Kind: doc-fix.
   Source: review-2026-11-24.
@@ -2641,6 +2645,11 @@ re-checked against the source before its fix.
   such as frame/wall, and only when rows_dropped does not explain the gap.
   § 4.5 to say what the count means. Vestige: a short count thins the
   windows floor reads, and only check can see rows the engine never wrote.
+  2026-11-25, our cold read of ExperiRays d680e37: ExperiRays writes the
+  close count as the recorded frames only, its warm-up frames left out
+  (frames.count() - warmup), though their rows are not written either.
+  When § 4.5 says what the count means, it should settle whether frames
+  never written as rows, such as a warm-up, are counted.
   **Layman:** A run file that says it holds more frames than it does is flagged, since that usually means the engine lost rows.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.
