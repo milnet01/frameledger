@@ -66,7 +66,7 @@ def imported(run: ledger.Run) -> bool:
 
 def missing_gpu_message(count: int) -> str:
     """The gpu_missing warning, for `count` frames with no GPU result (INV-5)."""
-    return (f"{_frames(count)} no GPU result; they are left out of the GPU figures, not "
+    return (f"{_frames_have(count)} no GPU result; they are left out of the GPU figures, not "
             "counted as zero")
 
 
@@ -129,7 +129,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     judged, reasons = check.judged, check.reasons
     too_long = windows and end - warmup_us > LONGEST_WINDOWED_HOURS * HOUR  # never with --no-windows
     stepped = windows and not too_long
-    full, skipped = (_windows([t[2] for t in timed], [t[3] for t in timed], cuts, warmup_us, end)
+    full, skipped = (_windows([t.end for t in timed], [t.wall for t in timed], cuts, warmup_us, end)
                      if stepped else ([], 0))
     limit = frame_time_us(fps) if stepped else None
     slow = check.slow if frames else []
@@ -147,7 +147,9 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
                      f"{round((end - warmup_us) / HOUR)} h) after the {warmup}, more than the "
                      f"{LONGEST_WINDOWED_HOURS} h the window check judges at most")
     no_frame = f"no frame ends after the {warmup}"
-    said = set()  # inconclusive checks the verdict sentence already explains
+    # The checks whose inconclusive reason the opening sentence gives, so
+    # the summary below does not say it again: "windows", "frames".
+    said = set()
     if "fail" in states:
         verdict = "fail"
         failures = []
@@ -197,10 +199,10 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     if not frames:
         summary.append("The single-frame check is off (--no-frames).")
     elif slow:
-        longest = min(slow, key=lambda t: (-t[3], t[0]))
+        longest = min(slow, key=lambda t: (-t.wall, t.frame))
         summary.append(f"Frames: {len(slow)} of {len(judged)} after the warm-up took longer than "
-                       f"the {_ms(budget):.3f} ms budget; the longest was frame {longest[0]}, "
-                       f"{_ms(longest[3]):.3f} ms.")
+                       f"the {_ms(budget):.3f} ms budget; the longest was frame {longest.frame}, "
+                       f"{_ms(longest.wall):.3f} ms.")
     elif judged:
         summary.append(f"Frames: none of the {len(judged)} after the warm-up took longer than the "
                        f"{_ms(budget):.3f} ms budget.")
@@ -227,8 +229,8 @@ class FrameCheck(NamedTuple):
     """§ 4.7's single-frame check on one run, which `floor` and `survey`
     both give, so the two cannot disagree on one file (INV-69)."""
     state: str  # "pass", "fail" or "inconclusive"
-    judged: list[tuple]  # timeline() entries ending at or after the warm-up
-    slow: list[tuple]  # the judged entries over the budget
+    judged: list[Timed]  # timeline() entries ending at or after the warm-up
+    slow: list[Timed]  # the judged entries over the budget
     reasons: list[str]  # why the run is incomplete, as sentences
 
 
@@ -239,8 +241,8 @@ def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int) -> F
     no frame after the warm-up make it inconclusive."""
     refuse_breaches(run)
     timed, _cuts, stop, _end = timeline(run)
-    judged = [t for t in timed if t[2] >= warmup_us]
-    slow = [t for t in judged if t[3] > budget]
+    judged = [t for t in timed if t.end >= warmup_us]
+    slow = [t for t in judged if t.wall > budget]
     reasons = [f"{reason[0].upper()}{reason[1:]}." for reason in incomplete(run, stop)]
     state = "fail" if len(slow) > allowed else "inconclusive" if reasons or not judged else "pass"
     return FrameCheck(state, judged, slow, reasons)
@@ -265,10 +267,10 @@ def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
 
 def judged_notices(run: ledger.Run, judged: list[tuple]) -> list[ledger.Notice]:
     """The file's notices and § 4.9's warnings over the judged frames."""
-    return run.notices + trust.warnings(run, len(judged), {t[0] for t in judged})
+    return run.notices + trust.warnings(run, len(judged), {t.frame for t in judged})
 
 
-def slow_frame(entry: tuple) -> dict:
+def slow_frame(entry: Timed) -> dict:
     """One timeline() entry as § 4.8's worst_frames shape."""
     frame, rows, _end, wall = entry
     return {"frame": frame, "segment": ledger.frame_segment(rows), "wall_ms": _ms(wall),
@@ -281,6 +283,14 @@ def frame_time_us(fps: Decimal) -> int:
     (§ 4.7). Up, because a display locked to N records walls either side
     of 1000/N; rounded to the nearest, 144 Hz's 6.944 would fail them."""
     return int((SECOND / fps).to_integral_value(ROUND_CEILING))
+
+
+class Timed(NamedTuple):
+    """One frame on the timeline, as `timeline` builds it."""
+    frame: int  # its number
+    rows: dict  # its rows, as in ledger.Run.frames
+    end: int  # microseconds from the run's start to the frame's end
+    wall: int  # its frame/wall, in microseconds
 
 
 class Window(NamedTuple):
@@ -304,8 +314,8 @@ def _window_mean(window: Window) -> float:
     return _ms(window.wall_us) / window.frames if window.frames else math.inf
 
 
-def timeline(run: ledger.Run) -> tuple[list[tuple], list[tuple[int, int]], ledger.Stop | None, int]:
-    """Each frame with a wall, as (frame, rows, end, wall) in frame order,
+def timeline(run: ledger.Run) -> tuple[list[Timed], list[tuple[int, int]], ledger.Stop | None, int]:
+    """Each frame with a wall, as a Timed in frame order,
     its end summed from the first frame in integer microseconds; the
     (start, end) of every frame carrying event/cut; what stops the timeline early, a
     missing frame number or a frame other than the last with no wall, or
@@ -328,7 +338,7 @@ def timeline(run: ledger.Run) -> tuple[list[tuple], list[tuple[int, int]], ledge
         if ("event", "cut") in rows:
             cuts.append((now, now + wall.thousandths))
         now += wall.thousandths
-        timed.append((frame, rows, now, wall.thousandths))
+        timed.append(Timed(frame, rows, now, wall.thousandths))
     return timed, cuts, stop, now if stopped_at is None else stopped_at
 
 
@@ -348,21 +358,21 @@ def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], war
     while start <= end:  # the frame ending at `end` opens a last, short window
         while i < len(cuts) and cuts[i][1] <= start:
             i += 1
-        stop = start + SECOND
-        if i < len(cuts) and cuts[i][0] < stop:
+        window_end = start + SECOND
+        if i < len(cuts) and cuts[i][0] < window_end:
             if cuts[i][0] > start:  # some of the window comes before the cut frame
                 skipped += 1
             start = cuts[i][1]
-        elif stop > end:
+        elif window_end > end:
             skipped += 1
             break
         else:
             # A frame ending exactly at a window opened by a cut is the cut
             # frame itself, so that window takes the frames after it.
             first = (bisect_right if start in cut_ends else bisect_left)(ends, start)
-            last = bisect_left(ends, stop)
+            last = bisect_left(ends, window_end)
             full.append(Window(start, last - first, sum(walls[first:last])))
-            start = stop
+            start = window_end
     return full, skipped
 
 
@@ -605,5 +615,5 @@ def _num(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
-def _frames(n: int) -> str:
+def _frames_have(n: int) -> str:
     return "1 frame has" if n == 1 else f"{n} frames have"

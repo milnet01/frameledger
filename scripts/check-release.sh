@@ -2,8 +2,10 @@
 # Is the tree ready to tag? The analyser's VERSION has a CHANGELOG section,
 # the SHA256 that section states is the archive this tree builds, and the
 # result schemas frozen for VERSION are the ones this tree ships.
-# cut-release runs it after the bump (.claude/bump.json's post_check);
-# release.yml makes the same check on the tag. Exit 0 ready, 1 not.
+# cut-release runs it after the bump (.claude/bump.json's post_check).
+# release.yml repeats on the tag only the CHANGELOG section, the hash and
+# the version; the frozen schemas and uncommitted files are checked here
+# alone. Exit 0 ready, 1 not.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 

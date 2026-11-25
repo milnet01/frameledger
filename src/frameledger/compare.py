@@ -31,7 +31,9 @@ FEWEST_RUNS = 3  # a set of two gives too many false changes (§ 4.10's table)
 # The frame measures judged, in § 4.8's frame_times order; the waits are not
 # judged, since a wait moves when the work around it moves.
 FRAME_MEASURES = (("cpu_span", "median"), ("gpu_span", "median"), ("wall", "median"), ("wall", "p99"))
-FRAME_NAMES = ("cpu_span", "gpu_span", "wall")  # FRAME_MEASURES' names in its order, each once; a test holds them
+# FRAME_MEASURES' names in its order, each once; a test holds them. Not
+# ledger.FRAME_NAMES, which is every frame row a file may hold.
+JUDGED_FRAME_NAMES = ("cpu_span", "gpu_span", "wall")
 # A 99th percentile asked for with :p99 needs this many frames holding the
 # measure in every run; below it, it is one of a run's ten slowest frames,
 # so it is not judged (FLED-0076). Not trust.FEWEST_FRAMES, the 100 below
@@ -81,6 +83,8 @@ class LoadLimits(NamedTuple):
 
 
 DEFAULT_LIMITS = LoadLimits()
+# --min-ms, --min-mb and --min-pct when not given (§ 4.10).
+DEFAULT_FLOORS = Floors(min_ms=Decimal("0.050"), min_mb=Decimal("1.000"), min_pct=Decimal(3))
 
 # § 4.10's difference warnings on a number: (code, field, keys, the largest
 # difference allowed, whether that is a share of the old median). The key
@@ -154,7 +158,7 @@ def p99_by_suffix(named_measures: tuple[str, ...]) -> set[tuple[str, str]]:
             if statistic == "p99"}
 
 
-def needing_p99(measures) -> frozenset[tuple[str, str]]:
+def p99_to_compute(measures) -> frozenset[tuple[str, str]]:
     """run_values' `p99_of` for (category, name, statistic) `measures`:
     each one judged by its 99th percentile."""
     return frozenset((category, name) for category, name, statistic in measures if statistic == "p99")
@@ -541,8 +545,8 @@ def mixed_build_notices(one_set: list[Named], called: str) -> list[ledger.Notice
     one build. § 4.16 gives the base's once, not once per variant."""
     if len({build_of(r.run) for r in one_set}) < 2:
         return []
-    known = [r for r in one_set if not r.run.unknown & {"commit", "dirty"}]
-    if len({build_of(r.run) for r in known}) > 1:
+    known_runs = [r for r in one_set if not r.run.unknown & {"commit", "dirty"}]
+    if len({build_of(r.run) for r in known_runs}) > 1:
         said = "differ in commit or dirty"
     else:  # the known ones agree, so a listed commit or dirty is the cause
         said = "do not all say their commit and dirty"
@@ -564,9 +568,9 @@ def _differ_notices(runs: list[Named], called: dict[str, str]) -> list[ledger.No
                     for label in ("old", "new"))
         allowed = limit * abs(old) if relative else limit  # abs: a clock below zero is not unlike itself
         if abs(new - old) > allowed:
-            shown = f"{(limit * 100).normalize()}% of the {called['old']}" if relative else str(limit)
+            limit_text = f"{(limit * 100).normalize()}% of the {called['old']}" if relative else str(limit)
             found.append(ledger.Notice(code, f"the {called['old']} runs' median {field}.{key} is {old} and "
-                                       f"the {called['new']} runs' is {new}, which differ by more than {shown}"))
+                                       f"the {called['new']} runs' is {new}, which differ by more than {limit_text}"))
     return found
 
 
@@ -620,12 +624,12 @@ def run_values(run: ledger.Run, by_segment: bool = False,
     values = {}
     for (kind, name), times in costs.frame_values.items():
         # dict.fromkeys: frame/wall has its p99 already, so asking again adds nothing.
-        statistics = list(dict.fromkeys([*(judged for wanted, judged in FRAME_MEASURES if wanted == name),
-                                         *(["p99"] if ("frame", name) in p99_of else [])]))
-        if not statistics:  # a frame row FRAME_MEASURES does not judge
+        wanted_statistics = list(dict.fromkeys([*(judged for wanted, judged in FRAME_MEASURES if wanted == name),
+                                                *(["p99"] if ("frame", name) in p99_of else [])]))
+        if not wanted_statistics:  # a frame row FRAME_MEASURES does not judge
             continue
-        ranks = [stats.RANKS[statistic] for statistic in statistics]
-        for statistic, value in zip(statistics, stats.percentiles(times, *ranks), strict=True):
+        ranks = [stats.RANKS[statistic] for statistic in wanted_statistics]
+        for statistic, value in zip(wanted_statistics, stats.percentiles(times, *ranks), strict=True):
             values[Measure(kind, "frame", name, 0, statistic)] = Taken(value, len(times))
     for (kind, category, name, depth), times in (*costs.pass_values.items(), *costs.mem_values.items()):
         values[Measure(kind, category, name, depth, "median")] = Taken(stats.median(times), len(times))
@@ -646,7 +650,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
     suffix, in `suffixed`, that any run holds in fewer than
     P99_NEEDS_FRAMES frames is `too_few`. `called` is each set's name in a
     warning."""
-    per_run = [run_values(r.run, p99_of=needing_p99(asked)) for r in runs]
+    per_run = [run_values(r.run, p99_of=p99_to_compute(asked)) for r in runs]
     absent = _absent(per_run, named_measures)
     tick = largest_tick(runs)
     measures, unmatched, outliers = [], [], []
@@ -803,9 +807,9 @@ def _rank(entry: dict) -> tuple:
     """§ 4.10's order: segment kind, then frame measures in FRAME_MEASURES'
     order, then cpu, gpu and mem by old centre, largest first. An
     unmatched entry has no centre, so ranks by name."""
-    # A frame measure ranks by FRAME_NAMES' order, its median before its
+    # A frame measure ranks by JUDGED_FRAME_NAMES' order, its median before its
     # 99th percentile, so a :p99 FRAME_MEASURES does not list ranks too.
-    frame_rank = ((FRAME_NAMES.index(entry["name"]), entry["statistic"] == "p99")
+    frame_rank = ((JUDGED_FRAME_NAMES.index(entry["name"]), entry["statistic"] == "p99")
                   if entry["category"] == "frame" else (0, False))
     return (run_report.kind_order(entry["segment_kind"]), CATEGORY_ORDER[entry["category"]], frame_rank,
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])
@@ -859,8 +863,8 @@ def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], sho
         # Each name once, though unmatched lists it per kind, depth and statistic.
         missing = joined(dict.fromkeys(f"{m['category']}/{m['name']}" for m in unmatched or []))
         # No missing name means no run has any: a plain compare refuses
-        # that first, so only a --by-scene scene, which scenes.py leaves
-        # out, reaches the second reason.
+        # that first, so only a scene's or a variant's compare reaches the
+        # last reason, and scenes.py and variants.py relabel it LACKS_NAMED.
         if not named:
             reason = "no measure is in every run, so nothing was judged"
         elif missing:
@@ -869,11 +873,11 @@ def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], sho
             reason = "no run of this compare has a named measure, so nothing was judged"
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     if starved:
-        short = [name for name, too_few in starved if too_few]
-        missing = [name for name, too_few in starved if not too_few]
-        reasons = ([f"no entry of {joined(short)} is in {P99_NEEDS_FRAMES} frames of every run, which a longer "
-                    "run cures"] if short else []) + ([f"{joined(missing)} is in no kind every run has"]
-                                                      if missing else [])
+        short_p99 = [name for name, too_few in starved if too_few]
+        absent_p99 = [name for name, too_few in starved if not too_few]
+        reasons = ([f"no entry of {joined(short_p99)} is in {P99_NEEDS_FRAMES} frames of every run, which a "
+                    "longer run cures"] if short_p99 else []) + (
+            [f"{joined(absent_p99)} is in no kind every run has"] if absent_p99 else [])
         reason = f"{'; '.join(reasons)}, so no 99th percentile asked for was judged"
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     sentence = "No measure got slower or larger between the old and new runs"

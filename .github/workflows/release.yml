@@ -82,14 +82,15 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
-      # The same pin as ci.yml; bump the two together.
+      # Every checkout in ci.yml and release.yml has this pin; bump them all together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # pipx is how ci.yml starts uv on Linux. On Windows the runner's own
-      # Python installs it, and its scripts directory goes on the PATH. Either
-      # way it is the version the gate pins.
+      # ci.yml starts uv with pipx on every system. This job does too, but
+      # for Windows: there the runner's own Python installs it with pip, and
+      # its scripts directory goes on the PATH. Either way it is the version
+      # the gate pins.
       - name: Install uv
         run: |
           version=$(./scripts/local-ci.sh --uv-version)
@@ -207,6 +208,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
+      # Every checkout in ci.yml and release.yml has this pin; bump them all together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -282,6 +284,7 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # Every checkout in ci.yml and release.yml has this pin; bump them all together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

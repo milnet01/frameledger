@@ -54,6 +54,7 @@ jobs:
       # pin below latest stable and owes a recorded reason** — same section — so
       # bump this when you bump anything else, rather than treating the digest as
       # the end of the obligation.
+      # Every checkout in ci.yml and release.yml has this pin; bump them all together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Without this, checkout leaves the job's token in .git/config, where

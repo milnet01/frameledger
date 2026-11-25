@@ -416,6 +416,26 @@ def check_release(tree, tmp_path):
     return done, log.read_text().splitlines() if log.exists() else []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="local-ci.sh is bash; the pre-push hook runs it on POSIX")
+def test_the_gate_refuses_an_argument_it_does_not_know(tmp_path):
+    """A mistyped flag, such as --doc for --docs, is exit 2 before any
+    check runs; it must not run the whole gate as though nothing was
+    asked (FLED-0097). The uvx on PATH only logs, so a check that starts
+    is seen."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    uvx = bin_dir / "uvx"
+    uvx.write_text('#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$UVX_LOG"\nexit 1\n')
+    uvx.chmod(0o755)
+    log = tmp_path / "uvx.log"
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "local-ci.sh"), "--doc"], capture_output=True,
+                          text=True, env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                                          "UVX_LOG": str(log), "CI": "true"})
+    assert done.returncode == 2, done.stderr
+    assert "--doc" in done.stderr
+    assert not log.exists()
+
+
 def gate_pin(flag):
     return subprocess.run(["bash", str(ROOT / "scripts" / "local-ci.sh"), flag], capture_output=True, text=True,
                           check=True).stdout.strip()

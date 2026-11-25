@@ -39,9 +39,12 @@ APPLICATION = "Application"
 DATE_TIME = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]+))?"
                        r"(Z|[+-][0-9]{2}:[0-9]{2})?")
 # § 4.18's stand-ins: what a required field holds when nothing says its value.
+# Each key must be in ledger.UNKNOWABLE: _header lists the unknown ones in its order.
 STAND_INS = {"commit": "unknown", "dirty": True, "build_type": "unknown", "device": "unknown",
              "renderer": "unknown", "driver": "unknown", "api": "unknown", "resolution": [1, 1],
              "render_scale": 0, "vsync": False, "pipelined": False, "display": "onscreen", "scene": "unknown"}
+# The optional header fields import writes, each only from its flag (cli.py's
+# import flags). A capture says nothing of the others, so _header leaves them out.
 OPTIONAL_FACTS = ("tier", "os")
 
 
@@ -344,7 +347,7 @@ def _run_lines(rows: list[_Row], columns: set[str], header: dict,
         wall = _value(rows[frame + 1], "MsBetweenPresents", capture) if frame + 1 < len(rows) else None
         if wall is not None and wall > 0:
             lines.append(f"{run_id},,{frame},frame,wall,0,{wall:f}")
-        if displayed and row.get("DisplayedTime") == "NA":
+        if displayed and row.get("DisplayedTime") == "NA":  # § 4.18: only NA marks a frame not shown
             lines.append(f"{run_id},,{frame},event,not_displayed,0,1.000")
             not_displayed += 1
         frame_type = row.get("FrameType")

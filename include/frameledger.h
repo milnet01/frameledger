@@ -12,7 +12,9 @@
  *
  * Sizing: a buffer of the opening lines + FLED_CLOSE_MAX + N * FLED_ROW_MAX
  * guarantees N rows of any size. Rows are written at their true size,
- * typically about 40 bytes, so N * 40 + FLED_ROW_MAX is enough in practice.
+ * typically about 40 bytes, so the opening lines + FLED_CLOSE_MAX +
+ * N * 40 + FLED_ROW_MAX is enough in practice: a row is written only
+ * while FLED_ROW_MAX is free beyond FLED_CLOSE_MAX.
  *
  *     static char buf[1 << 20];
  *     fled_writer w;
@@ -491,6 +493,7 @@ static inline int fled_close(fled_writer *w, long long frames)
     if (frames < 0)
         return fled_i_refuse(w, "frames");
     out = w->buf + w->len;
+    /* The text must match FLED_CLOSE_MAX's, or the room kept for it is wrong. */
     out += fled_i_put_text(out, "# frameledger-close {\"rows_dropped\":");
     out += fled_i_put_unsigned(out, (unsigned long long)w->dropped);
     out += fled_i_put_text(out, ",\"frames\":");

@@ -14,10 +14,13 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-WIDTH = 100  # § 4.8: text tables no wider than 100 columns
+# § 4.8: no text line wider than this. The list layouts fit to it; the
+# column tables' widths are chosen by hand to sum to no more.
+WIDTH = 100
 GAP = 2  # spaces between a per-run table's columns
 MEASURE_WIDTH = 40  # a compare's measure column, unless a long verdict needs some of it
-STATIC_LINES = 20  # UT Ants' review: a large static line must not bury the ranking
+STATIC_LINES = 20  # the text lists this many static facts; --json lists every one
+RUN_COLUMN = 8  # a run name's width in the text, as wide as tested-1; bisect widens it for tested-10 on
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
 
 
@@ -184,9 +187,9 @@ def _pipe_table(table: Table) -> list[str]:
 
 
 def shown_columns(table: Table) -> list[int]:
-    """The columns to show where nothing needs lining up, by position: all
-    but one the text keeps only to line up with another table, which has
-    no header and is empty in every row."""
+    """The columns to show where nothing needs lining up, by position. It
+    drops every column with no header and no cell in any row; the text
+    keeps such a column only to line up with another table."""
     return [i for i, c in enumerate(table.columns) if c.header or any(row[i] for row in table.rows)]
 
 
@@ -294,8 +297,9 @@ def _compare_body(result: dict) -> list[Block]:
         return _variants_body(compared)
     blocks: list[Block] = [Table("Runs:", [Column("run"), Column("path")],
                                  [[r["name"], r["path"]] for r in compared["runs"]],
-                                 text_layout=lambda t: [_fit(f"  {name:<8}  {path}", WIDTH) for name, path in t.rows])]
-    if compared["refused"]:
+                                 text_layout=lambda t: [_fit(f"  {name:<{RUN_COLUMN}}  {path}", WIDTH)
+                                                        for name, path in t.rows])]
+    if compared["refused"]:  # judged nothing: the opening sentences give the refusal
         return blocks
     blocks.append("")
     changed = [m for m in compared["measures"] if m["verdict"] != "unchanged"]
@@ -339,7 +343,7 @@ def _bisect_body(result: dict) -> list[Block]:
     if not bisected["runs"]:  # a threshold dry run reads no runs
         return []
     unit = bisected["measure"]["unit"]
-    named = max(8, *(len(r["name"]) for r in bisected["runs"]))  # tested-10 on is 9 wide
+    named = max(RUN_COLUMN, *(len(r["name"]) for r in bisected["runs"]))  # tested-10 on is 9 wide
     return [Table(f"Runs, with their {unit}:", [Column("run"), Column(unit, right=True), Column("path")],
                   [[r["name"], "-" if r["value"] is None else format(r["value"], ".3f"), r["path"]]
                    for r in bisected["runs"]],
@@ -384,7 +388,7 @@ def _per_run_table(compared: dict) -> Table:
 def _per_run_text(table: Table) -> list[str]:
     """Columns past WIDTH go into a further table, which repeats the run
     column; a header too wide for one is cut."""
-    room = WIDTH - len(f"  {'run':<8}")  # what the run column leaves
+    room = WIDTH - len(f"  {'run':<{RUN_COLUMN}}")  # what the run column leaves
     columns = []  # (width, header, one cell a run)
     for i, column in enumerate(table.columns[1:], 1):
         header = _fit(column.header, room - GAP)
@@ -400,8 +404,8 @@ def _per_run_text(table: Table) -> list[str]:
     tables.append(current)
     lines = []
     for part in tables:
-        lines.append(f"  {'run':<8}" + "".join(f"{'':{GAP}}{header:>{width}}" for width, header, _ in part))
-        lines += [f"  {row[0]:<8}" + "".join(f"{'':{GAP}}{cells[r]:>{width}}" for width, _, cells in part)
+        lines.append(f"  {'run':<{RUN_COLUMN}}" + "".join(f"{'':{GAP}}{header:>{width}}" for width, header, _ in part))
+        lines += [f"  {row[0]:<{RUN_COLUMN}}" + "".join(f"{'':{GAP}}{cells[r]:>{width}}" for width, _, cells in part)
                   for r, row in enumerate(table.rows)]
         lines.append("")
     return lines[:-1]
@@ -599,6 +603,7 @@ def _variants_body(compared: dict) -> list[Block]:
     return [Table("Variants, the largest saving first:",
                   [Column("rank", 4, True), Column("variant", 32), Column("verdict", 12),  # 32: § 4.16's longest name
                    Column(f"median {unit}", 10, True), Column(f"change {unit}", 10, True),
+                   # "measure": the rank measure's own verdict (§ 4.16), not its name
                    Column("change %", 8, True), Column("measure")], rows)]
 
 

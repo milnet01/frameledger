@@ -66,7 +66,7 @@ struct kit_row {{
 
 static const char run_id[] = {run_id};
 static const char header[] = {header};
-{static_text}static const char *const static_json = {static};
+{static_declaration}static const char *const static_json = {static};
 static const struct kit_row rows[] = {{
 {rows}
 }};
@@ -185,7 +185,7 @@ def driver(case: dict) -> str:
     rows, which C cannot hold as an empty array."""
     header = json.dumps(case["header"], ensure_ascii=False, separators=(",", ":"))
     static = case.get("static")
-    static_text = None if static is None else json.dumps(static, ensure_ascii=False, separators=(",", ":"))
+    static_line = None if static is None else json.dumps(static, ensure_ascii=False, separators=(",", ":"))
     rows = []
     for entry, row in ordered_rows(case):
         # repr gives the shortest text that reads back as the same double,
@@ -199,11 +199,12 @@ def driver(case: dict) -> str:
     return DRIVER.format(
         run_id=c_chars(case["header"]["run_id"]),
         header=c_chars(header),
-        static_text="" if static_text is None else f"static const char static_text[] = {c_chars(static_text)};\n",
-        static="NULL" if static_text is None else "static_text",
+        static_declaration=("" if static_line is None
+                            else f"static const char static_text[] = {c_chars(static_line)};\n"),
+        static="NULL" if static_line is None else "static_text",
         rows="\n".join(rows),
         # The opening lines take under 100 bytes beyond the JSON; 1024 is room to spare.
-        buf_size=f"{len(header.encode()) + len((static_text or '').encode()) + 1024} + FLED_CLOSE_MAX + FLED_ROW_MAX",
+        buf_size=f"{len(header.encode()) + len((static_line or '').encode()) + 1024} + FLED_CLOSE_MAX + FLED_ROW_MAX",
         close="" if close is None else CLOSE.format(frames=int(close["frames"])),
     )
 

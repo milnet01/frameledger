@@ -1,5 +1,7 @@
-"""Build the release archive: frameledger.pyz, its launchers, the writer header
-and the licence. Also build the wheel pip installs (FLED-0043).
+"""Build the release archive: frameledger.pyz, its launchers, the writer header,
+the licence and schemas/, for an engine that pins the archive and not the .pyz
+(docs/design.md § The stack, and what it rules out). Also build the wheel pip
+installs (FLED-0043).
 
     python3 -I scripts/build_release.py OUTDIR TAG
 
@@ -113,7 +115,8 @@ INSTALLED_ONLY = "__init__.py"  # the installed form's entry point; the .pyz nev
 
 
 def build_pyz() -> bytes:
-    """The analyser's modules and the kit; the zip's __main__.py runs them as the tree does."""
+    """The analyser's modules and their data, kit/ and schemas/; the zip's
+    __main__.py runs them as the tree does."""
     files = {name: source_bytes(ANALYSER / name) for name in tracked_files() if name != INSTALLED_ONLY}
     return zip_bytes(files, prefix=SHEBANG)
 

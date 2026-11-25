@@ -69,10 +69,11 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     unused_notices = compare.unused_override_notices([f for f in overrides if f in unused])
     notices = [n for group in scene_notices for n in group] + unused_notices
     measures = sum(len(e["compare"]["measures"]) for e in judged)
-    absent = [n for n in named_measures if n in absent] if judged or lacking else []
-    if absent:  # § 4.14 step 2: refused as a plain compare is, with nothing judged shown
+    # In named_measures' order, and only where some scene was judged or read.
+    absent_named = [n for n in named_measures if n in absent] if judged or lacking else []
+    if absent_named:  # § 4.14 step 2: refused as a plain compare is, with nothing judged shown
         return {"verdict": "error", "summary": [*compare.overrides_sentences(override_list),
-                                                compare.absent_sentence(absent, all_read)],
+                                                compare.absent_sentence(absent_named, all_read)],
                 "warnings": [], "overrides": override_list,
                 "result": {"named_measures": list(named_measures)}}
     verdict = _verdict(scenes, unread, lacking) if judged else "error"
@@ -201,7 +202,7 @@ def _segment(measure: dict, old: list[ledger.Run], new: list[ledger.Run]) -> str
     if measure["segment_kind"] is None:
         return None
     wanted = (measure["category"], measure["name"], measure["depth"], measure["statistic"])
-    p99_of = compare.needing_p99([(measure["category"], measure["name"], measure["statistic"])])
+    p99_of = compare.p99_to_compute([(measure["category"], measure["name"], measure["statistic"])])
     sides = []
     for runs in (old, new):
         values: dict[str, list[int]] = defaultdict(list)

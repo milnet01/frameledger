@@ -4,7 +4,8 @@ Over every tracked Markdown file:
 
 - a relative link names a file that exists, and its `#anchor`, if any,
   names a heading in the target, slugged as GitHub slugs them;
-- a cited test, `tests/<file>.py::<name>`, names a function in that file.
+- a cited test, `tests/<file>.py::<name>` or `tests/<file>.py::<Class>::<name>`,
+  names a test function, or a method of that class, in that file.
   A cited file that does not exist yet is a test still to be built (a
   spec names its tests before they are written), so it is not an error.
 
@@ -16,17 +17,19 @@ from __future__ import annotations
 
 import ast
 import re
+import urllib.parse
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 CODE_SPAN = re.compile(r"`[^`]*`")
 INLINE_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 REFERENCE_LINK = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
-CITED_TEST = re.compile(r"(tests/[\w/.-]+\.py)::(\w+)")
+CITED_TEST = re.compile(r"(tests/[\w/.-]+\.py)::(\w+)(?:::(\w+))?")
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def tracked_markdown() -> list[Path]:
@@ -37,12 +40,18 @@ def tracked_markdown() -> list[Path]:
 
 
 def prose_lines(path: Path) -> list[tuple[int, str]]:
-    """(line number, text) for each line outside a fenced code block."""
-    lines, fenced = [], False
+    """(line number, text) for each line outside a fenced code block. A
+    fence closes only on a run of its own character at least as long, as
+    GitHub reads it, so a ~~~ line inside a ``` block is code."""
+    lines, opened = [], None
     for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if FENCE.match(text):
-            fenced = not fenced
-        elif not fenced:
+        fence = FENCE.match(text)
+        if opened is None and fence:
+            opened = fence.group(1)
+        elif opened is not None:
+            if fence and fence.group(1)[0] == opened[0] and len(fence.group(1)) >= len(opened):
+                opened = None
+        else:
             lines.append((number, text))
     return lines
 
@@ -77,11 +86,13 @@ def link_problems(path: Path) -> list[str]:
         for target in INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text):
             if "://" in target or target.startswith("mailto:"):
                 continue
-            file_part, _, anchor = target.partition("#")
+            file_part, _, anchor = (urllib.parse.unquote(part) for part in target.partition("#"))
             linked = (path.parent / file_part).resolve() if file_part else path
             where = f"{path.relative_to(ROOT)}:{number}"
             if not linked.exists():
                 problems.append(f"{where}: link to {target}: no such file")
+            # Only a Markdown file's anchors can be worked out here, so an
+            # anchor into any other file, such as #L10, is not checked.
             elif anchor and linked.suffix == ".md" and anchor not in anchors(linked):
                 problems.append(f"{where}: link to {target}: no heading with that anchor")
     return problems
@@ -90,14 +101,19 @@ def link_problems(path: Path) -> list[str]:
 def test_problems(path: Path) -> list[str]:
     problems = []
     for number, text in prose_lines(path):
-        for file_name, name in CITED_TEST.findall(text):
+        for file_name, name, method in CITED_TEST.findall(text):
             test_file = ROOT / file_name
             if not test_file.exists():
                 continue  # a test still to be built
             tree = ast.parse(test_file.read_text(encoding="utf-8"))
-            defined = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
-            if name not in defined:
-                problems.append(f"{path.relative_to(ROOT)}:{number}: cites {file_name}::{name}, "
+            if method:  # Class::method: a method of that class
+                defined = {node.name for group in ast.walk(tree) if isinstance(group, ast.ClassDef) and
+                           group.name == name for node in group.body if isinstance(node, FUNCTIONS)}
+            else:
+                defined = {node.name for node in ast.walk(tree) if isinstance(node, FUNCTIONS)}
+            if (method or name) not in defined:
+                cited = f"{name}::{method}" if method else name
+                problems.append(f"{path.relative_to(ROOT)}:{number}: cites {file_name}::{cited}, "
                                 "which that file does not define")
     return problems
 

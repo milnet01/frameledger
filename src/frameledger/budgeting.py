@@ -239,7 +239,8 @@ def _judge_lines(measured: dict[tuple, list[int]], budget_file: BudgetFile) -> J
         depth = _depth(measured, budget, kinds, budget_file.path)
         judged = [k for k in kinds if k in _kinds(measured, budget, depth)]
         if budget.kind == EVERY_KIND:
-            # In no frame at all; a `*` line whose every kind a named line took matched.
+            # Unmatched only when its pass is in no frame at all; a `*` line
+            # whose every kind a named line took still matched.
             matched = bool(_kinds(measured, budget, ANY_DEPTH if budget.depth is None else budget.depth))
         else:
             matched = bool(judged)
@@ -292,7 +293,7 @@ def _refuse_mismatch(run: ledger.Run, match: dict) -> None:
                                  + "; ".join(differ), run.path)
 
 
-def _after_warmup(run: ledger.Run, warmup_us: int) -> tuple[set[int] | None, str | None]:
+def _after_warmup(run: ledger.Run, warmup_us: int) -> tuple[set[int] | None, ledger.Stop | None]:
     """The frames ending at or after the warm-up, on floor's timeline, and
     what stops the timeline early; (None, None) with no warm-up, when every
     frame counts. So at 0 the last frame, which has no frame/wall, counts,

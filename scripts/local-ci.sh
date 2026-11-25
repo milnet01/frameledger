@@ -26,9 +26,10 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-# The one definition of what counts as documentation. The pre-push hook reads
-# it with `--docs-glob` and does its own matching, so the decision has one home
-# as well as one value.
+# The one definition of what counts as documentation. setup-hooks.sh copies
+# it, through `--docs-glob`, into git config (ants.gate.docsGlob) once, and the
+# pre-push hook matches against that copy. After changing it, rerun
+# ./scripts/setup-hooks.sh in each clone, or the hook keeps the old value.
 DOCS_GLOB='docs/*|*.md|LICENSE'
 
 # Tool versions are pinned HERE, and every step runs them through the pinned
@@ -55,19 +56,13 @@ if [[ ${1:-} == --docs-glob ]]; then printf '%s\n' "$DOCS_GLOB"; exit 0; fi
 if [[ ${1:-} == --uv-version ]]; then printf '%s\n' "$UV_VERSION"; exit 0; fi
 if [[ ${1:-} == --python-version ]]; then printf '%s\n' "$PYTHON_VERSION"; exit 0; fi
 
-DOCS_ONLY=0
-[[ ${1:-} == --docs ]] && DOCS_ONLY=1
-
-# ── Have you filled anything in yet? ────────────────────────────────────────
-# SET THIS TO 1 once the steps below run at least one real check. Until then
-# this script reports honestly that it verified nothing.
-#
-# Why it exists: as shipped, every step below is a commented example, so the
-# script ran nothing and printed "all checks passed". A gate that cannot fail
-# is worse than no gate — it spends the attention that would have caught the
-# defect, and the machine-wide pre-push hook reports its exit 0 as a pass.
-# Measured 2026-09-26 on a fresh scaffold.
-CONFIGURED=1
+# Anything else is refused: a mistyped --docs would otherwise run the whole
+# gate and read as the check that was asked for.
+case "$#:${1:-}" in
+    0:) DOCS_ONLY=0 ;;
+    1:--docs) DOCS_ONLY=1 ;;
+    *) printf 'local-ci: unknown arguments: %s; see the usage at the top of this script\n' "$*" >&2; exit 2 ;;
+esac
 
 step() { printf '\n=== %s ===\n' "$1" >&2; }
 
@@ -127,21 +122,9 @@ step 'documentation'
 # reads a document, so on a documentation-only push this step is everything
 # GitHub's run could find different.
 run docs py python -I scripts/check_docs.py
-# SET THIS TO 1 once the documentation step runs a real check. CONFIGURED
-# covers the script as a whole, so a project with lint and tests filled in
-# still had --docs report a pass that checked nothing (Deedbox, 2026-09-28).
-DOCS_CONFIGURED=1
 
 if (( DOCS_ONLY )); then
-    if (( CONFIGURED && DOCS_CONFIGURED )); then
-        printf '\nlocal-ci: --docs passed; build and test legs skipped by design.\n' >&2
-    elif (( CONFIGURED )); then
-        printf '\nlocal-ci: --docs ran NO documentation check (none configured) — nothing was verified.\n' >&2
-        printf 'local-ci: fill in the documentation step, then set DOCS_CONFIGURED=1.\n' >&2
-    else
-        printf '\nlocal-ci: NO CHECKS ARE CONFIGURED YET — this run verified nothing.\n' >&2
-        printf 'local-ci: fill in the steps above, then set CONFIGURED=1.\n' >&2
-    fi
+    printf '\nlocal-ci: --docs passed; build and test legs skipped by design.\n' >&2
     exit 0
 fi
 
@@ -150,12 +133,6 @@ fi
 step 'lint'
 # The rules and target version are pyproject.toml's [tool.ruff].
 run lint py ruff check .
-
-step 'types'
-# e.g. need mypy && run types mypy
-
-step 'build'
-# e.g. run build cmake --build build
 
 step 'test'
 run test py python -m pytest -q
@@ -181,9 +158,4 @@ step "newest Python ($PYTHON_NEWEST_VERSION)"
 run test-newest py_on "$PYTHON_NEWEST_VERSION" python -m pytest -q
 run selftest-newest py_on "$PYTHON_NEWEST_VERSION" python -I -W error::DeprecationWarning src/frameledger --selftest
 
-if (( CONFIGURED )); then
-    printf '\nlocal-ci: all checks passed.\n' >&2
-else
-    printf '\nlocal-ci: NO CHECKS ARE CONFIGURED YET — this run verified nothing.\n' >&2
-    printf 'local-ci: fill in the steps above, then set CONFIGURED=1.\n' >&2
-fi
+printf '\nlocal-ci: all checks passed.\n' >&2

@@ -28,6 +28,15 @@ def test_bad_argument_is_exit_3(capsys):
     assert "no-such-flag" in capsys.readouterr().err
 
 
+def test_no_command_names_every_command(capsys):
+    """The refusal of a bare `frameledger` lists the commands _parser
+    defines, so a new command cannot be left out of it."""
+    assert cli.main([]) == 3
+    listed = capsys.readouterr().err.split("name a command (", 1)[1].split(")", 1)[0].split(", ")
+    commands = next(a for a in cli._parser()._actions if a.dest == "command")
+    assert sorted(listed) == sorted(commands.choices)
+
+
 def test_a_bad_argument_prints_its_usage(capsys):
     """The message, cleaned, then the command's usage on lines of its own,
     never one line holding a literal \\n (FLED-0089)."""

@@ -41,5 +41,5 @@ def test_render_kind_name_is_run_reports(kind):
 
 
 def test_frame_names_follow_frame_measures():
-    """compare.FRAME_NAMES is FRAME_MEASURES' names in its order, each once."""
-    assert compare.FRAME_NAMES == tuple(dict.fromkeys(name for name, _ in compare.FRAME_MEASURES))
+    """compare.JUDGED_FRAME_NAMES is FRAME_MEASURES' names in its order, each once."""
+    assert compare.JUDGED_FRAME_NAMES == tuple(dict.fromkeys(name for name, _ in compare.FRAME_MEASURES))

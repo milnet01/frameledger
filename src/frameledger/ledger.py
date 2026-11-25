@@ -85,7 +85,7 @@ class Stop(NamedTuple):
     "frame 70 is missing", for a sentence to quote."""
 
     frame: int  # the first frame that cannot be placed in time
-    why: str  # "is missing" or "has no frame/wall row"
+    why: str  # MISSING or NO_WALL
 
     def __str__(self) -> str:
         return f"frame {self.frame} {self.why}"
@@ -413,6 +413,7 @@ class _Reader:
                             "probably among the dropped rows", first_line)
             elif ("frame", "cpu_span") not in rows:
                 self.breach(first_line, "cpu_span", f"frame {frame} has no frame/cpu_span row")
+            # A wall runs to the next frame's start, so the last frame has none (§ 4.4).
             if ("frame", "wall") not in rows and frame != last:
                 self.notice("wall_missing", f"frame {frame} has no frame/wall row, so the timeline "
                             "stops there", first_line)
@@ -453,7 +454,7 @@ def _row_problem(run_id, segment, frame, category, name, depth, value, header_ru
         return "value", (f"value '{clip(value)}' must be a decimal number of at most {DIGITS_MAX} whole "
                          "digits, with '.' as the point and exactly three places after it")
     if abs(_thousandths(value)) >= VALUE_LIMIT:
-        return "value", f"value '{clip(value)}' must be below 1000000000 in size"
+        return "value", f"value '{clip(value)}' must be below {VALUE_LIMIT // 1000} in size"
     return None
 
 
@@ -655,7 +656,8 @@ def _facts_unknown_message(listed: frozenset[str]) -> str:
 
 def listed_names(names: list[str]) -> str:
     """`a`, `a and b`, `a, b and c`, every name: for names this analyser
-    knows, which need no cut (`listed` is for values from a file)."""
+    knows, which need no cut (`listed` is for values from a file). Unlike
+    `listed`, it needs at least one name: an empty list raises IndexError."""
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 

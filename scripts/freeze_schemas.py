@@ -27,8 +27,8 @@ the files to: keys are named under `properties`, array items under
 (`if`, `then`, `allOf` and the like) names no key the plain
 `properties` beside it does not.
 
-`key_paths` and `named_paths` are what tests/test_schemas.py compares
-with. Standard library only. Exit 0 on success, 1 on a refusal.
+`key_paths`, `named_paths` and `missing_keys` are what
+tests/test_schemas.py compares with. Standard library only. Exit 0 on success, 1 on a refusal.
 """
 
 from __future__ import annotations
@@ -131,32 +131,32 @@ def run_samples(work: Path) -> dict[str, dict]:
     return outputs
 
 
-def read_sums(root: Path) -> dict[str, str]:
-    """SHA256SUMS as {path under `root`: hash}; empty when there is none."""
-    sums = root / SUMS
+def read_sums(frozen_root: Path) -> dict[str, str]:
+    """SHA256SUMS as {path under `frozen_root`: hash}; empty when there is none."""
+    sums = frozen_root / SUMS
     if not sums.is_file():
         return {}
     return {name: digest for digest, name in (line.split("  ", 1) for line in
                                               sums.read_text(encoding="utf-8").splitlines())}
 
 
-def freeze(root: Path, outputs: dict[str, dict], version: str = cli.VERSION) -> list[str]:
-    """Write `root`/`version`/ and its lines in SHA256SUMS; return the
+def freeze(frozen_root: Path, outputs: dict[str, dict], version: str = cli.VERSION) -> list[str]:
+    """Write `frozen_root`/`version`/ and its lines in SHA256SUMS; return the
     paths written. Raises FileExistsError, writing nothing, when the
     folder is there."""
-    folder = root / version
+    folder = frozen_root / version
     if folder.exists():
         raise FileExistsError(f"{folder} exists; a frozen set is never changed")
     contents = {file_name(command): (SCHEMAS / file_name(command)).read_bytes() for command in schemas.COMMANDS}
     keys = json.dumps(sample_keys(outputs, tree_schemas()), indent=1) + "\n"
     contents[KEYS] = keys.encode("utf-8")
     folder.mkdir(parents=True)
-    sums = read_sums(root)
+    sums = read_sums(frozen_root)
     for name, data in contents.items():
         (folder / name).write_bytes(data)
         sums[f"{version}/{name}"] = hashlib.sha256(data).hexdigest()
     lines = "".join(f"{digest}  {name}\n" for name, digest in sorted(sums.items()))
-    (root / SUMS).write_bytes(lines.encode("utf-8"))  # bytes: LF on any system
+    (frozen_root / SUMS).write_bytes(lines.encode("utf-8"))  # bytes: LF on any system
     return sorted(f"{version}/{name}" for name in contents)
 
 

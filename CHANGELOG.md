@@ -90,6 +90,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   and the summary says how long the run claims to be. The single-frame
   check still runs (FLED-0088, decided by Vestige, UT Ants and DOOM
   Ants).
+- The gate, `scripts/local-ci.sh`, refuses an argument it does not know
+  with exit 2, where a mistyped `--docs` ran every check (FLED-0097).
+  Its document check finds a cited test written `async def` or inside a
+  class (`tests/test_x.py::TestGroup::test_member`), closes a code fence
+  only on its own marker, as GitHub does, and reads a `%20` in a link.
 
 ### Changed
 

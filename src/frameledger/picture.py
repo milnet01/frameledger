@@ -250,7 +250,7 @@ def _band_shapes(plot: _Plot, bands: list[Band]) -> list[str]:
 
 
 def _band_list(bands: list[Band]) -> list[str]:
-    """Under the graph: the first of its bands by segment, labelled and
+    """Under the graph: its first LISTED bands, in run order, labelled and
     drawn or not, so each one's name is text a screen reader reaches; then
     how many bands the list leaves out. `bands` are the graph's, so none
     is from past where it stops."""

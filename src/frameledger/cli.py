@@ -50,9 +50,10 @@ PASS, FAIL, INCONCLUSIVE, ERROR = 0, 1, 2, 3
 VERDICT_EXITS = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}
 STOP = bisecting.VERDICT_CODES["stop"]
 EXPECT_LISTED = 20  # § 4.19: check --expect's JSON lists this many differences
-# The references' floor when no flag sets it; the flags default to None, so
-# a floor given with --bad-above can be refused.
-BISECT_FLOORS = compare.Floors(min_ms=Decimal("0.050"), min_mb=Decimal("1.000"), min_pct=Decimal(3))
+# The commands _parser defines: each in schemas.COMMANDS but selftest, which
+# is a flag, and also schema, which prints a schema, not a result. test_cli
+# holds this to _parser.
+COMMAND_NAMES = (*(c for c in schemas.COMMANDS if c != "selftest"), "schema")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -257,12 +258,13 @@ def _add_compare_flags(command) -> None:
     """§ 4.10's judging flags, which `alternate` passes on to its compare."""
     command.add_argument("--override", action="append", type=_override, default=[],
                          metavar="FIELD=REASON", help="let one compare-blocking header field differ")
-    command.add_argument("--min-ms", type=_bounded, default=Decimal("0.050"), metavar="M",
-                         help="the smallest change that counts, in ms (default 0.050)")
-    command.add_argument("--min-mb", type=_bounded, default=Decimal("1.000"), metavar="M",
-                         help="the smallest change that counts for a mem measure, in MB (default 1.000)")
-    command.add_argument("--min-pct", type=_bounded, default=Decimal(3), metavar="P",
-                         help="the smallest change that counts, in percent of the old (default 3)")
+    floors = compare.DEFAULT_FLOORS
+    command.add_argument("--min-ms", type=_bounded, default=floors.min_ms, metavar="M",
+                         help=f"the smallest change that counts, in ms (default {floors.min_ms})")
+    command.add_argument("--min-mb", type=_bounded, default=floors.min_mb, metavar="M",
+                         help=f"the smallest change that counts for a mem measure, in MB (default {floors.min_mb})")
+    command.add_argument("--min-pct", type=_bounded, default=floors.min_pct, metavar="P",
+                         help=f"the smallest change that counts, in percent of the old (default {floors.min_pct})")
     command.add_argument("--max-load", type=_share(1), default=compare.DEFAULT_LIMITS.max_load, metavar="L",
                          help="a run whose load.peak, the CPU share other programs used, is above this "
                          f"was taken under load (default {compare.DEFAULT_LIMITS.max_load})")
@@ -310,7 +312,7 @@ def _add_bisect(commands) -> None:
     # Every file list follows its own flag, so a file cannot join the wrong
     # set by being written after --bad (UT Ants).
     bisect.add_argument("--tested", nargs="+", metavar="FILE", help="the runs of the commit under test")
-    frame_measures = ", ".join(f"frame/{n}" for n in compare.FRAME_NAMES)
+    frame_measures = ", ".join(f"frame/{n}" for n in compare.JUDGED_FRAME_NAMES)
     bisect.add_argument("--measure", required=True, metavar="CATEGORY/NAME",
                         help=f"{frame_measures}, a cpu or gpu pass, or a mem row")
     frames = bisect.add_mutually_exclusive_group(required=True)
@@ -327,14 +329,16 @@ def _add_bisect(commands) -> None:
                         "runs of a known-bad commit")
     bisect.add_argument("--override", action="append", type=_override, default=[],
                         metavar="FIELD=REASON", help="let one compare-blocking header field differ")
+    # No default: None says the flag was not given, so a floor given with
+    # --bad-above can be refused. _bisect fills in compare.DEFAULT_FLOORS.
+    floors = compare.DEFAULT_FLOORS
     bisect.add_argument("--min-ms", type=_bounded, metavar="M",
-                        help=f"the references' smallest change, in ms (default {BISECT_FLOORS.min_ms})")
+                        help=f"the references' smallest change, in ms (default {floors.min_ms})")
     bisect.add_argument("--min-mb", type=_bounded, metavar="M",
-                        help="the references' smallest change for a mem measure, in MB "
-                        f"(default {BISECT_FLOORS.min_mb})")
+                        help=f"the references' smallest change for a mem measure, in MB (default {floors.min_mb})")
     bisect.add_argument("--min-pct", type=_bounded, metavar="P",
                         help="the references' smallest change, in percent of the good runs "
-                        f"(default {BISECT_FLOORS.min_pct})")
+                        f"(default {floors.min_pct})")
     bisect.add_argument("--skip-straddle", action="store_true",
                         help="skip a commit whose runs fall on both sides of the line")
     bisect.add_argument("--dry-run", type=_value, metavar="VALUE",
@@ -343,9 +347,9 @@ def _add_bisect(commands) -> None:
     _add_output_flags(bisect)
 
 
-# In the unit of the flag it bounds. A file's values are below it
-# (spec § 4.4).
-BUDGET_LIMIT = Decimal(1_000_000_000)
+# Every number flag is below this, in the unit of the flag it bounds. A
+# file's values are below it too (spec § 4.4).
+FLAG_LIMIT = Decimal(1_000_000_000)
 
 
 def _number(text: str) -> Decimal:
@@ -382,8 +386,8 @@ def _milliseconds(text: str) -> Decimal:
     """A budget compares exactly with the file's values, so it has their
     precision and range: at most three decimal places, below 1000000000."""
     value = _positive(text)
-    if value >= BUDGET_LIMIT:
-        raise argparse.ArgumentTypeError(f"'{text}' must be below {BUDGET_LIMIT}")
+    if value >= FLAG_LIMIT:
+        raise argparse.ArgumentTypeError(f"'{text}' must be below {FLAG_LIMIT}")
     if value != value.quantize(Decimal("0.001")):
         raise argparse.ArgumentTypeError(f"'{text}' has more than three decimal places")
     return value
@@ -393,19 +397,19 @@ def _value(text: str) -> Decimal:
     """A threshold or a dry-run value compares exactly with the file's
     values, so it has their precision and range."""
     value = _number(text)
-    if abs(value) >= BUDGET_LIMIT:
-        raise argparse.ArgumentTypeError(f"'{text}' must be below {BUDGET_LIMIT} in size")
+    if abs(value) >= FLAG_LIMIT:
+        raise argparse.ArgumentTypeError(f"'{text}' must be below {FLAG_LIMIT} in size")
     if value != value.quantize(Decimal("0.001")):
         raise argparse.ArgumentTypeError(f"'{text}' has more than three decimal places")
     return value
 
 
 def _bounded(text: str) -> Decimal:
-    """0 or more and below BUDGET_LIMIT, so what is worked out from it
+    """0 or more and below FLAG_LIMIT, so what is worked out from it
     fits a float (FLED-0023)."""
     value = _non_negative(text)
-    if value >= BUDGET_LIMIT:
-        raise argparse.ArgumentTypeError(f"'{text}' must be below {BUDGET_LIMIT}")
+    if value >= FLAG_LIMIT:
+        raise argparse.ArgumentTypeError(f"'{text}' must be below {FLAG_LIMIT}")
     return value
 
 
@@ -513,8 +517,7 @@ def _dispatch(args: argparse.Namespace) -> dict:
         return _alternate(args)
     if args.command == "import":
         return _import(args)
-    raise ledger.LedgerError("name a command (check, report, floor, compare, alternate, bisect, budget, "
-                             "survey, import, kit, schema) or --selftest; --help lists them")
+    raise ledger.LedgerError(f"name a command ({', '.join(COMMAND_NAMES)}) or --selftest; --help lists them")
 
 
 def _bisect_main(argv: list[str]) -> int:
@@ -984,9 +987,9 @@ def _parse_name(measure: str, given: str) -> tuple[str, str]:
     category, slash, name = measure.partition("/")
     if not (slash and name) or category not in bisecting.CATEGORIES:
         raise ledger.LedgerError(f"--measure {given} must be frame/NAME, cpu/NAME, gpu/NAME or mem/NAME")
-    if category == "frame" and name not in compare.FRAME_NAMES:
+    if category == "frame" and name not in compare.JUDGED_FRAME_NAMES:
         raise ledger.LedgerError(f"--measure {given} is not judged; the frame measures are "
-                                 + ", ".join(f"frame/{n}" for n in compare.FRAME_NAMES))
+                                 + ", ".join(f"frame/{n}" for n in compare.JUDGED_FRAME_NAMES))
     return category, name
 
 
@@ -1084,7 +1087,7 @@ def _import(args: argparse.Namespace) -> dict:
 
 def _frame_time_us(fps: Decimal, hint: str = "") -> int:
     """1000/--fps ms in whole microseconds, rounded up, once it is in range:
-    0.001 ms to below BUDGET_LIMIT. An absurd exponent overflows decimal
+    0.001 ms to below FLAG_LIMIT. An absurd exponent overflows decimal
     arithmetic, which is exit 3, not a traceback."""
     try:
         raw_frame_ms = 1000 / fps
@@ -1093,9 +1096,9 @@ def _frame_time_us(fps: Decimal, hint: str = "") -> int:
         raise ledger.LedgerError(f"--fps is out of range ({type(error).__name__})") from None
     # Rounded up, anything above 0 ms would pass a lower bound, so the
     # bound is on the exact value.
-    if not (raw_frame_ms >= Decimal("0.001") and frame_us < BUDGET_LIMIT * 1000):
+    if not (raw_frame_ms >= Decimal("0.001") and frame_us < FLAG_LIMIT * 1000):
         raise ledger.LedgerError(f"--fps {fps} gives a frame time of {raw_frame_ms:.3e} ms, "
-                                 f"outside 0.001 to {BUDGET_LIMIT} ms{hint}")
+                                 f"outside 0.001 to {FLAG_LIMIT} ms{hint}")
     return frame_us
 
 
@@ -1106,7 +1109,7 @@ def _budget_us(budget_ms: Decimal) -> int:
 
 def _warmup_us(seconds: Decimal) -> int:
     """--warmup-s in whole microseconds. _bounded keeps it below
-    BUDGET_LIMIT seconds, so the product cannot overflow."""
+    FLAG_LIMIT seconds, so the product cannot overflow."""
     return int((seconds * 1_000_000).to_integral_value(ROUND_HALF_UP))
 
 
@@ -1125,10 +1128,11 @@ def _bisect(args: argparse.Namespace) -> dict:
     wanted = _wanted(args)
     overrides = _overrides(args.override)
     _check_bisect_flags(args, wanted)
+    default = compare.DEFAULT_FLOORS
     floors = compare.Floors(
-        min_ms=BISECT_FLOORS.min_ms if args.min_ms is None else args.min_ms,
-        min_mb=BISECT_FLOORS.min_mb if args.min_mb is None else args.min_mb,
-        min_pct=BISECT_FLOORS.min_pct if args.min_pct is None else args.min_pct)
+        min_ms=default.min_ms if args.min_ms is None else args.min_ms,
+        min_mb=default.min_mb if args.min_mb is None else args.min_mb,
+        min_pct=default.min_pct if args.min_pct is None else args.min_pct)
     tested, good, bad = (_load(paths, args.all_frames) for paths in (args.tested, args.good, args.bad))
     built = bisecting.bisect(wanted, tested, good, bad, overrides, floors, bad_above=args.bad_above,
                              dry_value=args.dry_run, skip_straddle=args.skip_straddle, all_frames=args.all_frames)

@@ -137,6 +137,8 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     if code == 0 and POSIX and not _waited(process, lambda: bool(stops), SETTLE_S):
         # Left running, it would overlap the next run (UT Ants). SETTLE_S
         # lets a headless display finish tearing down first (DOOM Ants).
+        # POSIX only: on Windows the group cannot be seen once the shell
+        # has ended (_group_alive).
         if stops:
             return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
         return None, "the command left processes running" + _end_group(process, signal.SIGTERM, stops)
