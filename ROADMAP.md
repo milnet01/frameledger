@@ -2203,7 +2203,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0090] **The reader refuses every malformed line it now lets through.**
+- 🚧 [FLED-0090] **The reader refuses every malformed line it now lets through.**
   Review: Codebase. Findings (review-code lane 01,
   readability lane 01):
   - ledger.py:426: a non-finite static value ("draws":1e400)
@@ -2221,6 +2221,15 @@ re-checked against the source before its fix.
     for a moment (atomic.py:65-68).
   - docs/design.md § What may depend on what: atomic.py's
     callers are listed wrong.
+  2026-11-25: fixed in 1879ec3, awaiting the engines' code review.
+  Fixed: the static number past a double and the RFC 4180 quoting
+  now warn `forgiven_breach` (FLED-0040 § 4.3); a close line in the
+  column slot is read; --expect counts the first static and close
+  line; baseline paths are not folded by text; the PresentMon time
+  message; fsync and lone surrogates in atomic.py; spec § 4.17 says
+  white space; design.md names presentmon.py as atomic's caller.
+  Dismissed: indented `#` (the spec defines both rules, frozen by
+  FLED-0040); the umask moment (no threads).
   **Layman:** A few kinds of broken run file are accepted or misread today; each is refused with a reason.
   Kind: fix.
   Source: review-2026-11-24.
