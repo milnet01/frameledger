@@ -2203,7 +2203,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0090] **The reader refuses every malformed line it now lets through.**
+- ✅ [FLED-0090] **The reader refuses every malformed line it now lets through.**
   Review: Codebase. Findings (review-code lane 01,
   readability lane 01):
   - ledger.py:426: a non-finite static value ("draws":1e400)
@@ -2230,6 +2230,13 @@ re-checked against the source before its fix.
   white space; design.md names presentmon.py as atomic's caller.
   Dismissed: indented `#` (the spec defines both rules, frozen by
   FLED-0040); the umask moment (no threads).
+  2026-11-25: shipped in 1879ec3 and c44720f. Vestige, UT Ants and
+  DOOM Ants reviewed: one regression found and fixed (the too-large-
+  number text reached header strings). Settled: one `forgiven_breach`
+  with a `rule` field; § 4.17 says white space; a folder that cannot
+  be synced still counts as written, any other folder-sync error says
+  the file is written. Not taken: grouping per-row warnings (a question
+  for every per-row code).
   **Layman:** A few kinds of broken run file are accepted or misread today; each is refused with a reason.
   Kind: fix.
   Source: review-2026-11-24.
