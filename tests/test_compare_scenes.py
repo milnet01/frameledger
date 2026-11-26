@@ -6,6 +6,7 @@ within a segment, so a measure's per-run value is the value written.
 """
 
 import json
+import weakref
 from pathlib import Path
 
 import cli
@@ -185,15 +186,47 @@ def test_each_file_is_read_whole_once(capsys, tmp_path, monkeypatch):
     late_b, early_a, only_z = broken("b"), broken("a"), broken("z")
     old = [late_b, *files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3), early_a, only_z]
     new = [*files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3)]
-    reads = []
-    whole_read = scenes.generated.read
-    monkeypatch.setattr(scenes.generated, "read", lambda path, *rest: reads.append(path) or whole_read(path, *rest))
+    reads = []  # (path, bytes): every read of a file's contents, whole or its header line
+    read_bytes = scenes.ledger.read_bytes
+
+    def counted(data: bytes, path: str):
+        reads.append((path, len(data)))
+        return read_bytes(data, path)
+
+    monkeypatch.setattr(scenes.ledger, "read_bytes", counted)
 
     code, out = by_scene(capsys, old, new)
-    assert sorted(reads) == sorted(old + new)
+    whole = sorted(path for path, size in reads if size == Path(path).stat().st_size)
+    assert whole == sorted(old + new)
+    first_line = {path: len(Path(path).read_bytes().split(b"\n")[0]) + 1 for path in old + new}
+    assert all(size == first_line[path] for path, size in reads if size != Path(path).stat().st_size)
     assert (code, [(s["scene"], s["verdict"]) for s in out["result"]["scenes"]]) == (2, [("a", "pass"), ("b", "pass")])
     assert [u["path"] for u in out["result"]["unread"]] == [late_b, early_a, only_z]
     assert all(u["reason"].startswith("a row has 7 fields; this line has 4;") for u in out["result"]["unread"])
+
+
+def test_a_scenes_runs_are_let_go_before_the_next(capsys, tmp_path, monkeypatch):
+    """§ 4.14: a scene's runs are let go once it is judged, so memory
+    grows with the largest scene: no run of scene a is alive when scene
+    b's files are read."""
+    files = Files(tmp_path)
+    old = [*files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3)]
+    new = [*files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3)]
+    read_scene, earlier, alive = scenes._read_scene, [], []
+
+    def watched(placed, label, all_frames):
+        alive.extend(ref for ref in earlier if ref() is not None)
+        runs, unread = read_scene(placed, label, all_frames)
+        if label == "new":  # a scene's two sides are read, then it is judged
+            earlier.extend(weakref.ref(run) for run in [*held, *runs])
+        held[:] = runs if label == "old" else []
+        return runs, unread
+
+    held = []
+    monkeypatch.setattr(scenes, "_read_scene", watched)
+    code, _ = by_scene(capsys, old, new)
+    assert code == 0
+    assert len(earlier) == 12 and alive == []
 
 
 def test_nothing_judged(capsys, tmp_path):

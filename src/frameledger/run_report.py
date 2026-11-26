@@ -378,7 +378,9 @@ def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], war
 
 def costs(run: ledger.Run, by_segment: bool = False) -> Costs:
     """The run's Costs, built on the first call and kept on the run:
-    compare and each variant ask for the same run's several times."""
+    compare and each variant ask for the same run's several times. Use
+    this wherever a run's Costs may be asked for again; build Costs
+    directly only for `only`, which is never kept."""
     kept = run.derived.setdefault("costs", {})
     if by_segment not in kept:
         kept[by_segment] = Costs(run, by_segment)

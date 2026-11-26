@@ -148,7 +148,7 @@
               },
               "compare": {
                 "$ref": "#/$defs/comparison",
-                "description": "The compare of the scene's runs; null when the scene is unjudged for lacking runs or for a file that changed after it was first read."
+                "description": "The compare of the scene's runs; null when the scene is unjudged for lacking runs or for a file whose scene changed after it was first read."
               }
             },
             "required": [

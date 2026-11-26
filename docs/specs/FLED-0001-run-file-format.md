@@ -1815,7 +1815,7 @@ otherwise. `rank` counts from 1 over failing scenes, or is null.
 `measure` is the verdict measure's entry from `compare`'s `measures`,
 or null. `segment` is the segment named, or null. `compare` is
 § 4.10's result for the scene, or null when the scene is unjudged for
-lacking runs or for a file that changed after it was first read; a
+lacking runs or for a file whose scene changed after it was first read; a
 refused scene's is § 4.10's refused result, and a scene with none of
 the named measures has its full result.
 `judged.scenes` counts the scenes not unjudged; `judged.measures` sums

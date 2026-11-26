@@ -85,12 +85,25 @@ def test_each_runs_costs_are_worked_out_once(capsys, tmp_path, monkeypatch):
     variants = {"a": side(files, SAME), "b": side(files, SLOWER), "c": side(files, SAME)}
     built = []
     real_init = run_report.Costs.__init__
-    monkeypatch.setattr(run_report.Costs, "__init__",
-                        lambda costs, run, *rest, **named: built.append(run.path) or real_init(costs, run, *rest,
-                                                                                                **named))
+
+    def counting_init(costs, run, *rest, **named):
+        built.append(run.path)
+        real_init(costs, run, *rest, **named)
+
+    monkeypatch.setattr(run_report.Costs, "__init__", counting_init)
     code, _ = against_base(capsys, base, variants)
     assert code == 1
     assert sorted(built) == sorted(base + [path for paths in variants.values() for path in paths])
+
+
+def test_a_kept_costs_cannot_gain_entries(tmp_path):
+    """FLED-0099: run_report.costs() shares one Costs among its callers, so
+    its tables are plain dicts: looking up a key that is not there raises,
+    where a defaultdict would add an empty list another caller then sees."""
+    kept = run_report.costs(ledger.read(side(Files(tmp_path), SAME)[0]))
+    for table in (kept.frame_values, kept.pass_values, kept.mem_values, kept.span_totals):
+        with pytest.raises(KeyError):
+            table[("no such kind", "no such name")]
 
 
 FILES = ["f1", "f2", "f3"]  # never read: a setup error stops first

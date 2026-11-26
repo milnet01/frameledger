@@ -126,9 +126,10 @@ class Run:
     start_us: int = 0
     start_unknown: Stop | None = None
     # Figures worked out from the frames, kept so each is worked out once:
-    # run_report.costs() keeps the run's Costs here. A run's frames are not
-    # changed once read. Not copied by dataclasses.replace, which builds a
-    # run with other frames (generated.py).
+    # run_report.costs() keeps {"costs": {by_segment: Costs}} here. Nothing
+    # changes a run's frames once read; code that ever does must clear this.
+    # Not copied by dataclasses.replace, which builds a run with other
+    # frames (generated.py).
     derived: dict = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def after(self, frame: int) -> int:
@@ -438,10 +439,11 @@ def frame_segment(rows: dict) -> str:
     return row.segment
 
 
-def _row_problem(run_id, segment, frame, category, name, depth, value, header_run_id):
-    """(problem, thousandths): the first rule a row's fields break, as
-    (rule, message), and None; or None and the value in thousandths. One
-    function does both so the value is parsed once."""
+def _row_problem(run_id, segment, frame, category, name, depth, value,
+                 header_run_id) -> tuple[tuple[str, str] | None, int | None]:
+    """((rule, message), None) for the first rule a row's fields break;
+    otherwise (None, its value in thousandths). One function does both so
+    the value is parsed once."""
     problem = _field_problem(run_id, segment, frame, category, name, depth, header_run_id)
     if problem:
         return problem, None
