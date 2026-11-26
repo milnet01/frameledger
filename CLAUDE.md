@@ -20,9 +20,6 @@ that will disagree.
 
 ## This project's own facts
 
-Everything below is specific to this project, which is why it lives here
-rather than in a standard.
-
 ### Stack
 
 The analyser is Python 3.10 or newer, standard library only; the writer
@@ -49,8 +46,7 @@ is one C header. `docs/design.md` § The stack, and what it rules out.
 
 ### Roadmap IDs
 
-`FLED-NNNN`, per `roadmap-format.md` § 3.5.1. Commit subjects
-are `<ID>: <description>`, per `commits.md`.
+`FLED-NNNN`, per `roadmap-format.md` § 3.5.1.
 
 `ROADMAP.md` is generated from the Ants roadmap store, as its header
 says: change it with `roadmap_log`, never by hand.
