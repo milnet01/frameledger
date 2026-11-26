@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=115 -->
+<!-- ants-roadmap-id-high-water: FLED=116 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2491,7 +2491,7 @@ re-checked against the source before its fix.
   Kind: doc-fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0099] **Measured slow spots in the analyser and writer are made faster.**
+- 🚧 [FLED-0099] **Measured slow spots in the analyser and writer are made faster.**
   Review: Codebase (review-code lanes 06-07; none measured).
   Measure first; drop a candidate that measures small.
   - frameledger.h:345 fled_row: inside the engine's frame, first.
@@ -2502,6 +2502,12 @@ re-checked against the source before its fix.
     and cli.py:607.
   - compare.py:165, presentmon.py:149, run_report.py:124,
     generated.py:62, strict.py:136.
+  Fixed in 3c370cd, out for review (2026-11-26). Measured on 100,000-row
+  runs: by-scene reads each file once (14.2 to 6.5 s); each run's Costs
+  built once (compare 4.1 to 3.2 s, four variants 11.6 to 8.5 s); Row
+  slots and one value parse (42 to 25 MB a run); import keeps only the
+  columns it reads (386 to 222 MB). Dismissed as measured small: the
+  eight others. Queued: compare holding every run whole, as FLED-0116.
   **Layman:** Time the places the review suspects are slow, and speed up only those that measure slow.
   Kind: perf.
   Source: review-2026-11-24.
@@ -2698,6 +2704,20 @@ re-checked against the source before its fix.
   **Layman:** A column in one results table is labelled "measure" but shows a pass/fail verdict; relabel it when the output next changes anyway.
   Kind: ux.
   Source: review-2026-11-25-FLED-0097.
+
+- 📋 [FLED-0116] **Compare holds a summary of each run, not the run whole.**
+  Review: review-code lane 06, compare.py `compare()`: every Run of
+  both sets stays whole for the whole compare, though after reading
+  it needs only each run's header, notices, counts, noise and values.
+  Queued from FLED-0099, not fixed there: the change reshapes
+  compare()'s interface and its callers (variants, scenes, bisect),
+  so it needs a decision. Measured 2026-11-26 after FLED-0099:
+  about 33 MB held per 100,000-row run, so a 3-against-3 compare of
+  such runs peaks near 200 MB. Ask the engines their rows per run
+  and runs per compare before building it.
+  **Layman:** A compare of many long runs needs less memory, if the engines say their runs are long enough to need it.
+  Kind: perf.
+  Source: review-2026-11-24.
 
 ## 1.0.0 — fully working
 
