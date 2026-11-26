@@ -2491,7 +2491,7 @@ re-checked against the source before its fix.
   Kind: doc-fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0099] **Measured slow spots in the analyser and writer are made faster.**
+- ✅ [FLED-0099] **Measured slow spots in the analyser and writer are made faster.**
   Review: Codebase (review-code lanes 06-07; none measured).
   Measure first; drop a candidate that measures small.
   - frameledger.h:345 fled_row: inside the engine's frame, first.
@@ -2508,6 +2508,11 @@ re-checked against the source before its fix.
   slots and one value parse (42 to 25 MB a run); import keeps only the
   columns it reads (386 to 222 MB). Dismissed as measured small: the
   eight others. Queued: compare holding every run whole, as FLED-0116.
+  Reviews of 3c370cd (Vestige, UT Ants, DOOM Ants, ExperiRays) folded in
+  the fold commit after it (2026-11-26): two test gaps closed (a header
+  read made whole, a scene's runs not let go), Costs' plain tables
+  tested, readability fixes, § 4.14's Result reworded. Peak memory
+  measured: compare 305 to 201 MB, four variants 306 to 217 MB.
   **Layman:** Time the places the review suspects are slow, and speed up only those that measure slow.
   Kind: perf.
   Source: review-2026-11-24.
