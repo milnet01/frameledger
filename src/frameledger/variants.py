@@ -222,7 +222,7 @@ def _rank_measure(base_runs: list[ledger.Run], named_measures: tuple[str, ...]) 
     category, name, statistic = compare.split_named(named_measures[0] if named_measures else DEFAULT_RANK_MEASURE)
     frames: Counter[tuple[int, str | None]] = Counter()  # (depth, kind): frames carrying the measure
     for run in base_runs:
-        costs = run_report.Costs(run)
+        costs = run_report.costs(run)
         for (kind, frame_name), values in costs.frame_values.items():
             if (category, name) == ("frame", frame_name):
                 frames[(0, kind)] += len(values)

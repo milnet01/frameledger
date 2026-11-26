@@ -376,6 +376,15 @@ def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], war
     return full, skipped
 
 
+def costs(run: ledger.Run, by_segment: bool = False) -> Costs:
+    """The run's Costs, built on the first call and kept on the run:
+    compare and each variant ask for the same run's several times."""
+    kept = run.derived.setdefault("costs", {})
+    if by_segment not in kept:
+        kept[by_segment] = Costs(run, by_segment)
+    return kept[by_segment]
+
+
 class Costs:
     """Every frame's rows sorted into per-pass and per-frame-measure lists,
     keyed by segment kind. A cpu or gpu row counts only in a frame that has
@@ -415,6 +424,10 @@ class Costs:
                     span.thousandths - _top_level_sum(rows, category))
         # Each pass's total time over the run, in thousandths: the ranking's key.
         self.pass_totals = {key: sum(values) for key, values in self.pass_values.items()}
+        # Plain dicts from here: costs() shares one Costs among its callers,
+        # and a defaultdict would gain an empty list on a missing key.
+        self.pass_values, self.span_totals = dict(self.pass_values), dict(self.span_totals)
+        self.frame_values, self.mem_values = dict(self.frame_values), dict(self.mem_values)
 
     def passes(self) -> list[dict]:
         """Ranked by the time the run spent on each pass, so a pass in every

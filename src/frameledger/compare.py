@@ -442,7 +442,7 @@ def noise_of(run: ledger.Run) -> list[dict]:
     values are those the kind's frame/wall median is taken over, in
     thousandths of a ms; each is above zero (§ 4.4), so the median is
     too."""
-    costs = run_report.Costs(run)
+    costs = run_report.costs(run)
     entries = []
     for kind in sorted((k for k, name in costs.frame_values if name == "wall"), key=run_report.kind_order):
         walls = costs.frame_values[(kind, "wall")]
@@ -620,7 +620,7 @@ def run_values(run: ledger.Run, by_segment: bool = False,
     `p99_of` (FLED-0076). A mem measure's value is in MB, the others' in
     ms. With by_segment, a Measure's kind is the whole segment (`view:3`),
     and its value is over that segment's frames alone."""
-    costs = run_report.Costs(run, by_segment)
+    costs = run_report.costs(run, by_segment)
     values = {}
     for (kind, name), times in costs.frame_values.items():
         # dict.fromkeys: frame/wall has its p99 already, so asking again adds nothing.

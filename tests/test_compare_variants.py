@@ -13,6 +13,7 @@ import pytest
 
 import cli
 import ledger
+import run_report
 from test_alternate import Bench, analyser, without_added
 from test_compare_scenes import Files
 
@@ -72,6 +73,24 @@ def test_variant_is_one_compare(capsys, tmp_path):
         assert variant(out, name)["compare"] == plain_result
         assert [r["name"] for r in variant(out, name)["compare"]["runs"]] == [
             "base-1", "base-2", "base-3", f"{name}-1", f"{name}-2", f"{name}-3"]
+
+
+def test_each_runs_costs_are_worked_out_once(capsys, tmp_path, monkeypatch):
+    """FLED-0099: a run's Costs are built once however many times compare
+    asks: for its noise, its values and the rank measure, and the base's
+    again for every variant. A Costs by segment, which a failing scene
+    asks for, would be a second one; this compare asks for none."""
+    files = Files(tmp_path)
+    base = side(files, SAME)
+    variants = {"a": side(files, SAME), "b": side(files, SLOWER), "c": side(files, SAME)}
+    built = []
+    real_init = run_report.Costs.__init__
+    monkeypatch.setattr(run_report.Costs, "__init__",
+                        lambda costs, run, *rest, **named: built.append(run.path) or real_init(costs, run, *rest,
+                                                                                                **named))
+    code, _ = against_base(capsys, base, variants)
+    assert code == 1
+    assert sorted(built) == sorted(base + [path for paths in variants.values() for path in paths])
 
 
 FILES = ["f1", "f2", "f3"]  # never read: a setup error stops first

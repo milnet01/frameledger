@@ -16,6 +16,7 @@ import csv
 import json
 import math
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from fractions import Fraction
@@ -95,7 +96,7 @@ MISSING = "is missing"
 NO_WALL = "has no frame/wall row"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)  # slots: a run holds one per row, and compare holds several runs
 class Row:
     segment: str
     frame: int
@@ -124,6 +125,11 @@ class Run:
     left_out: frozenset[int] = frozenset()
     start_us: int = 0
     start_unknown: Stop | None = None
+    # Figures worked out from the frames, kept so each is worked out once:
+    # run_report.costs() keeps the run's Costs here. A run's frames are not
+    # changed once read. Not copied by dataclasses.replace, which builds a
+    # run with other frames (generated.py).
+    derived: dict = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def after(self, frame: int) -> int:
         """The frame number that follows `frame`, past any left out as generated."""
@@ -366,11 +372,13 @@ class _Reader:
             self.breach(number, "row", f"a row has 7 fields; this line has {len(fields) if text else 0}")
             return
         run_id, segment, frame, category, name, depth, value = fields
-        problem = _row_problem(run_id, segment, frame, category, name, depth, value, self.run_id)
+        problem, thousandths = _row_problem(run_id, segment, frame, category, name, depth, value, self.run_id)
         if problem:
             self.breach(number, *problem)
             return
-        row = Row(segment, int(frame), category, name, int(depth), _thousandths(value), number)
+        # Interned, every row of a kind shares one copy of each string.
+        category, name = sys.intern(category), sys.intern(name)
+        row = Row(sys.intern(segment), int(frame), category, name, int(depth), thousandths, number)
         rows = self.run.frames.setdefault(row.frame, {})
         key = (category, name)
         if key in rows:
@@ -431,7 +439,25 @@ def frame_segment(rows: dict) -> str:
 
 
 def _row_problem(run_id, segment, frame, category, name, depth, value, header_run_id):
-    """The first rule a row's fields break, as (rule, message), or None."""
+    """(problem, thousandths): the first rule a row's fields break, as
+    (rule, message), and None; or None and the value in thousandths. One
+    function does both so the value is parsed once."""
+    problem = _field_problem(run_id, segment, frame, category, name, depth, header_run_id)
+    if problem:
+        return problem, None
+    parts = VALUE_RE.fullmatch(value)
+    if not parts:
+        return ("value", f"value '{clip(value)}' must be a decimal number of at most {DIGITS_MAX} whole "
+                "digits, with '.' as the point and exactly three places after it"), None
+    thousandths = _thousandths(parts)
+    if abs(thousandths) >= VALUE_LIMIT:
+        return ("value", f"value '{clip(value)}' must be below {VALUE_LIMIT // 1000} in size"), None
+    return None, thousandths
+
+
+def _field_problem(run_id, segment, frame, category, name, depth, header_run_id):
+    """The first rule a row's fields other than its value break, as
+    (rule, message), or None."""
     if header_run_id is not None and run_id != header_run_id:
         return "run_id", f"run_id '{clip(run_id)}' differs from the header's '{clip(header_run_id)}'"
     if segment:
@@ -450,11 +476,6 @@ def _row_problem(run_id, segment, frame, category, name, depth, value, header_ru
                         "and '_ . / -'")
     if not COUNT_RE.fullmatch(depth):
         return "depth", f"depth '{clip(depth)}' must be a whole number, 0 or more, of at most {DIGITS_MAX} digits"
-    if not VALUE_RE.fullmatch(value):
-        return "value", (f"value '{clip(value)}' must be a decimal number of at most {DIGITS_MAX} whole "
-                         "digits, with '.' as the point and exactly three places after it")
-    if abs(_thousandths(value)) >= VALUE_LIMIT:
-        return "value", f"value '{clip(value)}' must be below {VALUE_LIMIT // 1000} in size"
     return None
 
 
@@ -493,8 +514,9 @@ def listed(names) -> str:
     return "".join(names) if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def _thousandths(value: str) -> int:
-    sign, whole, places = VALUE_RE.fullmatch(value).groups()
+def _thousandths(parts: re.Match) -> int:
+    """A VALUE_RE match's value as an exact integer of thousandths."""
+    sign, whole, places = parts.groups()
     magnitude = int(whole) * 1000 + int(places)
     return -magnitude if sign else magnitude
 

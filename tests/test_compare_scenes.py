@@ -156,14 +156,44 @@ def test_unjudged_scenes(capsys, tmp_path, monkeypatch):
     assert (code, scene(out, "a")["verdict"], scene(out, "a")["compare"]) == (3, "unjudged", None)
     assert scene(out, "a")["reason"] == f"{moved} changed since it was first read: its scene is now 'z'"
 
-    # A file broken after the first read (here, emptied, so it has no header) leaves its scene unjudged too.
+    # A file broken after its header line named the scene (here, emptied) is
+    # unread, as any broken file is, and its scene is judged without it.
     emptied = tmp_path / "emptied.csv"
     emptied.write_text("")
     monkeypatch.setattr(scenes, "_scene_of",
                         lambda path, *rest: ("a", None) if path == str(emptied) else first_read(path, *rest))
-    code, out = by_scene(capsys, [*files.runs("a", [10.0] * 2), str(emptied)], files.runs("a", [10.0] * 3))
-    assert (code, scene(out, "a")["verdict"], scene(out, "a")["compare"]) == (3, "unjudged", None)
-    assert scene(out, "a")["reason"].startswith(f"{emptied} changed since it was first read: ")
+    code, out = by_scene(capsys, [*files.runs("a", [10.0] * 3), str(emptied)], files.runs("a", [10.0] * 3))
+    assert (code, scene(out, "a")["verdict"]) == (2, "pass")
+    [unread] = out["result"]["unread"]
+    assert (unread["path"], unread["set"]) == (str(emptied), "old")
+    assert unread["reason"].startswith("the file is empty;")
+
+
+def test_each_file_is_read_whole_once(capsys, tmp_path, monkeypatch):
+    """FLED-0099: the scenes are found from the header lines, so each file
+    is read whole once, when its scene is judged. A file whose header names
+    a scene but whose rows break the format is unread all the same, listed
+    in the order the files were given, whichever scene each is in; a scene
+    whose every file is unread is not listed."""
+    files = Files(tmp_path)
+
+    def broken(scene: str) -> str:
+        """A run of `scene` with a short row after its column line."""
+        lines = run_text(scene, "rx", "2026-11-04T13:00:00Z", {"view:1": alike(10.0)}).split("\n")
+        return files.write("\n".join([*lines[:2], "rx,view:1,0,cpu", *lines[2:]]))
+
+    late_b, early_a, only_z = broken("b"), broken("a"), broken("z")
+    old = [late_b, *files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3), early_a, only_z]
+    new = [*files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3)]
+    reads = []
+    whole_read = scenes.generated.read
+    monkeypatch.setattr(scenes.generated, "read", lambda path, *rest: reads.append(path) or whole_read(path, *rest))
+
+    code, out = by_scene(capsys, old, new)
+    assert sorted(reads) == sorted(old + new)
+    assert (code, [(s["scene"], s["verdict"]) for s in out["result"]["scenes"]]) == (2, [("a", "pass"), ("b", "pass")])
+    assert [u["path"] for u in out["result"]["unread"]] == [late_b, early_a, only_z]
+    assert all(u["reason"].startswith("a row has 7 fields; this line has 4;") for u in out["result"]["unread"])
 
 
 def test_nothing_judged(capsys, tmp_path):

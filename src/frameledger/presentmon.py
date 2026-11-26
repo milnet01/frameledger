@@ -26,6 +26,10 @@ NEEDED = ("Application", "ProcessID", "SwapChainAddress", "MsBetweenPresents", "
 VERSION_1 = ("msBetweenPresents", "TimeInSeconds")  # PresentMon 1, or 2 with --v1_metrics
 # --qpc_time, --qpc_time_ms, the default, --date_time; the first present is used.
 START_COLUMNS = ("CPUStartQPC", "CPUStartQPCTime", "CPUStartTime", "CPUStartDateTime")
+# Every column the import reads; a row keeps these alone, as a capture has
+# dozens more and a long one would be held many times over (FLED-0099).
+READ = frozenset((*NEEDED, *START_COLUMNS, "MsGPUBusy", "DisplayedTime", "FrameType", "PresentRuntime",
+                  "SyncInterval"))
 THOUSANDTH = Decimal("0.001")
 TOO_LARGE = Decimal(1_000_000_000)  # § 4.4 holds values below this, in ms
 # A number as a capture writes it. Decimal() alone also takes "1_000",
@@ -59,9 +63,12 @@ class Chosen:
 @dataclass(frozen=True)
 class _Row:
     line: int
-    values: dict[str, str]  # column name -> its text, for every column the capture has
+    values: dict[str, str]  # column name -> its text, for each column in READ the capture has
 
     def get(self, column: str) -> str | None:
+        """The column's text; None where the capture lacks it."""
+        if column not in READ:
+            raise KeyError(f"{column} is not in READ, so no row keeps it")
         return self.values.get(column)
 
 
@@ -139,6 +146,7 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
         raise ledger.LedgerError(f"the capture has no {ledger.listed_names(lacking)} "
                                  f"{'column' if len(lacking) == 1 else 'columns'}, which an import needs",
                                  capture)
+    kept = [(place, name) for place, name in enumerate(names) if name in READ]  # a repeated name: the last wins
     rows = []
     try:
         for fields in reader:
@@ -147,8 +155,7 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
             if len(fields) != len(names):
                 raise ledger.LedgerError(f"the row has {len(fields)} fields and the column line {len(names)}",
                                          capture, reader.line_num)
-            rows.append(_Row(reader.line_num, {name: field.strip()
-                                               for name, field in zip(names, fields, strict=True)}))
+            rows.append(_Row(reader.line_num, {name: fields[place].strip() for place, name in kept}))
     except csv.Error as error:  # such as a field longer than csv's limit
         raise ledger.LedgerError(f"the row is not CSV the import can read ({error})", capture,
                                  reader.line_num) from None

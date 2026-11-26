@@ -108,6 +108,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- The analyser is faster and holds a run in less memory (FLED-0099).
+  `compare --by-scene` reads each run file once, not twice, so it takes
+  about half the time. Every command holds a run in less memory, and
+  `compare` works out each run's figures once, however many variants
+  are judged against it. `import presentmon` keeps only the capture's
+  columns it reads. Results are the same, but for one case: under
+  `--by-scene`, a file that breaks after its header line was read is
+  unread, as any broken file is, where it left its scene unjudged.
 - Messages that said one thing several ways now say it one way (FLED-0096).
   `floor`, `budget` and `bisect` give an incomplete run's reasons in
   the same words: "the writer dropped 3 rows, so the file does not hold

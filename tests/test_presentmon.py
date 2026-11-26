@@ -97,6 +97,23 @@ def test_capture_becomes_a_run(capsys, tmp_path):
     assert run.header["unknown"]  # no fact flags, so the header lists what it lacks
 
 
+def test_a_row_keeps_only_the_columns_read():
+    """FLED-0099: each row keeps only the columns in presentmon.READ, so a
+    capture's dozens of others are not held for every present; a column
+    read that READ lacks is an error, never a silent None. A repeated
+    column name keeps its last value, as it did when a row kept them all."""
+    text = capture_text(frames(2)).replace("MsCPUBusy,", "MsCPUBusy,MsCPUBusy,", 1)
+    text = "\n".join(line if i == 0 else line.replace(",4.0,", ",4.0,4.5,", 1)
+                     for i, line in enumerate(text.split("\n")))
+    _, rows = presentmon._read_capture(text.encode(), "capture.csv")
+    assert set(rows[0].values) == {"Application", "ProcessID", "SwapChainAddress", "PresentRuntime", "SyncInterval",
+                                   "MsBetweenPresents", "MsCPUBusy", "MsGPUBusy", "DisplayedTime",
+                                   "CPUStartDateTime"}
+    assert rows[0].get("MsCPUBusy") == "4.5"
+    with pytest.raises(KeyError):
+        rows[0].get("Extra")
+
+
 def test_a_long_start_fraction(capsys, tmp_path):
     """A CPUStartDateTime fraction longer than int() reads is cut to
     DIGITS_MAX digits wherever it is read, not only for the header's

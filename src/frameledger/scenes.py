@@ -28,29 +28,36 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     --measure's list, kept in every scene; a name no judged scene has is
     an error. `baseline` says `old` came from a baseline file (§ 4.17).
     `all_frames` counts generated frames (§ 4.20)."""
+    # Each file keeps its place in the arguments, old then new, so `unread`
+    # lists them in that order whichever read set them aside.
     unread, paths = [], {"old": defaultdict(list), "new": defaultdict(list)}
-    for label, group in (("old", old), ("new", new)):
-        for path in group:
-            scene, reason = _scene_of(path, all_frames)
-            if reason is None:
-                paths[label][scene].append(path)
-            else:
-                unread.append({"path": path, "set": label, "reason": reason})
+    for place, (label, path) in enumerate([*(("old", p) for p in old), *(("new", p) for p in new)]):
+        scene, reason = _scene_of(path, all_frames)
+        if reason is None:
+            paths[label][scene].append((place, path))
+        else:
+            unread.append((place, {"path": path, "set": label, "reason": reason}))
 
     scenes, unused, absent, lacking = [], set(overrides), set(named_measures), set()
-    all_read = not unread  # whether every run's names were seen, for the absent sentence
+    every_scene_read = True  # whether every run's names were seen, for the absent sentence
     for name in sorted(set(paths["old"]) | set(paths["new"])):
-        entry, scene_unused, scene_absent = _judge(name, paths["old"][name], paths["new"][name], overrides,
-                                                   floors, limits, named_measures, baseline, all_frames)
+        old_runs, new_runs = (_read_scene(paths[label][name], label, all_frames, unread) for label in ("old", "new"))
+        if not (old_runs or new_runs):  # every file of the scene is unread, so it has no runs to name it
+            continue
+        entry, scene_unused, scene_absent = _judge(name, old_runs, new_runs, overrides, floors, limits,
+                                                   named_measures, baseline, all_frames)
+        del old_runs, new_runs  # let go before the next scene is read, so memory grows with one scene (§ 4.14)
         scenes.append(entry)
         if scene_unused is not None:  # the scene's runs were read
             unused &= scene_unused
         if scene_absent is not None:  # judged, or read and left out for lacking every name
             absent &= scene_absent
         else:
-            all_read = False
+            every_scene_read = False
         if entry["reason"] == compare.LACKS_NAMED:
             lacking.add(name)
+    unread = [entry for _, entry in sorted(unread, key=lambda placed: placed[0])]
+    all_read = every_scene_read and not unread
     if not any(e["compare"] for e in scenes):
         unused = set()  # no scene was read, so no field was seen not to differ
 
@@ -130,9 +137,13 @@ def _read_failure(error: ledger.LedgerError) -> str:
 
 
 def _scene_of(path: str, all_frames: bool) -> tuple[str | None, str | None]:
-    """The file's scene, or why it is unread. The whole file is read and
-    let go, so a breach anywhere in it is found before any scene is
-    judged; the scene's own read comes later, one scene at a time."""
+    """The file's scene, or why it is unread. Only the header line is
+    read, so each file is read whole once, when its scene is judged
+    (_read_scene), which finds any other breach. A header that gives no
+    scene has the whole file read here, for the reason a full read gives."""
+    scene = _header_scene(path)
+    if scene is not None:
+        return scene, None
     try:
         run = generated.read(path, all_frames)  # a run of generated frames alone is unread here, not later
         run_report.refuse_breaches(run)
@@ -145,19 +156,55 @@ def _scene_of(path: str, all_frames: bool) -> tuple[str | None, str | None]:
     return run.header["scene"], None
 
 
-def _judge(name: str, old: list[str], new: list[str], overrides: dict[str, str], floors: compare.Floors,
+def _header_scene(path: str) -> str | None:
+    """The scene the file's header line names, or None when that line
+    alone cannot say: unreadable, not a header, a header that breaks the
+    format, or a scene unknown or empty."""
+    try:
+        with open(path, "rb") as stream:
+            run = ledger.read_bytes(stream.readline(), path)
+    except (OSError, ledger.LedgerError):
+        return None
+    if run.header is None or any(breach.rule == "header" for breach in run.breaches) or "scene" in run.unknown:
+        return None
+    return run.header["scene"] or None
+
+
+def _read_scene(placed: list[tuple[int, str]], label: str, all_frames: bool,
+                unread: list[tuple[int, dict]]) -> list[ledger.Run]:
+    """The runs of one side of a scene, each file read whole. A file that
+    cannot be read or breaks the format is added to `unread`, with its
+    place, and the scene goes on without it."""
+    runs = []
+    for place, path in placed:
+        try:
+            run = generated.read(path, all_frames)  # a run of generated frames alone is unread
+            run_report.refuse_breaches(run)
+        except ledger.LedgerError as error:
+            unread.append((place, {"path": path, "set": label, "reason": _read_failure(error)}))
+            continue
+        runs.append(run)
+    return runs
+
+
+def _judge(name: str, old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, str], floors: compare.Floors,
            limits: compare.LoadLimits, named_measures: tuple[str, ...], baseline: bool,
            all_frames: bool) -> tuple[dict, set[str] | None, set[str] | None]:
     """One scene's entry; the overridden fields that differed in none of
-    its runs, None when its runs were not read; and the names in
+    its runs, None when its runs were not compared; and the names in
     `named_measures` none of its runs has, for a scene whose runs were
     read: judged, refused, or left out for lacking them all. None for
     any other unjudged scene, which says nothing of which names it has."""
     entry = {"scene": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
              "segment": None, "compare": None, "warnings": [], "generated": []}
-    missing = [label for label, paths in (("old", old), ("new", new)) if not paths]
-    short = [f"the {label} side has {run_report.counted(len(paths), 'run')}"
-             for label, paths in (("old", old), ("new", new)) if 0 < len(paths) < compare.FEWEST_RUNS]
+    moved = next((run for run in old + new if run.header["scene"] != name), None)
+    if moved is not None:  # its header line named this scene a moment ago
+        entry["reason"] = (f"{moved.path} changed since it was first read: "
+                           f"its scene is now {_named(moved.header)!r}")
+        return entry, None, None
+    missing = [label for label, runs in (("old", old), ("new", new)) if not runs]
+    short = [f"the {label} side has {run_report.counted(len(runs), 'run')}"
+             for label, runs in (("old", old), ("new", new)) if 0 < len(runs) < compare.FEWEST_RUNS]
     if missing:
         entry["reason"] = f"no {missing[0]} runs"
         return entry, None, None
@@ -165,18 +212,8 @@ def _judge(name: str, old: list[str], new: list[str], overrides: dict[str, str],
         entry["reason"] = f"{' and '.join(short)}; each side needs at least {compare.FEWEST_RUNS}"
         return entry, None, None
 
-    try:
-        old_runs = [generated.read(p, all_frames) for p in old]
-        new_runs = [generated.read(p, all_frames) for p in new]
-        for run in old_runs + new_runs:
-            run_report.refuse_breaches(run)  # a file broken since may have no header to check
-            if run.header["scene"] != name:
-                raise ledger.LedgerError(f"its scene is now {_named(run.header)!r}", run.path)
-        built = compare.compare(old_runs, new_runs, overrides, floors, limits, named_measures, baseline=baseline,
-                                all_frames=all_frames)
-    except ledger.LedgerError as error:  # the file changed since it was first read
-        entry["reason"] = f"{error.path} changed since it was first read: {_read_failure(error)}"
-        return entry, None, None
+    built = compare.compare(old, new, overrides, floors, limits, named_measures, baseline=baseline,
+                            all_frames=all_frames)
     unused, absent = set(built["unused"]), set(built["absent"])
     entry["generated"] = built["generated"]
     if named_measures and absent == set(named_measures):  # judges nothing here, by the caller's choice
@@ -186,11 +223,11 @@ def _judge(name: str, old: list[str], new: list[str], overrides: dict[str, str],
     entry["warnings"] = [w for w in built["warnings"] if w["code"] != "override_unused"]
     if built["verdict"] == "error":  # refused, so its compare looked for no measure; its runs were still read
         entry["reason"] = built["reason"]
-        return entry, unused, set(compare.absent_names(old_runs + new_runs, named_measures))
+        return entry, unused, set(compare.absent_names(old + new, named_measures))
     entry["verdict"], entry["reason"] = built["verdict"], built["reason"]
     if built["verdict"] == "fail":
         entry["measure"] = compare.worse_measure(built["result"]["measures"])
-        entry["segment"] = _segment(entry["measure"], old_runs, new_runs)
+        entry["segment"] = _segment(entry["measure"], old, new)
     return entry, unused, absent
 
 
