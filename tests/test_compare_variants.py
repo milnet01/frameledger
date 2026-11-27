@@ -498,7 +498,8 @@ def test_alternate_variants_setup_errors(tmp_path):
         done = analyser(args)
         assert done.returncode == 3 and done.stdout == ""
         assert bench.order() == [] and bench.files() == []
-    assert "--variant b must hold {run}" in analyser(no_placeholder).stderr
+        if args is no_placeholder:
+            assert "--variant b must hold {run}" in done.stderr
 
 
 @pytest.mark.parametrize("empty, code", [("b-2", 2), ("base-2", 3)])

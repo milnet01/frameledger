@@ -12,7 +12,7 @@ import cli
 import ledger
 from floor_runs import HEADER
 
-FRAMES = 4000
+FRAMES = 2000  # gpu/X on half of them: 1000, the fewest a 99th percentile is judged on (INV-123)
 
 
 def run_text(run_id: str, slow: str, holding: int = FRAMES // 2, short_kind: int = 0, frames: int = FRAMES,
@@ -83,13 +83,13 @@ def test_p99_of_a_pass(capsys, tmp_path):
     assert code == 1
     p99 = entry(out, "p99")
     assert (p99["old_centre"], p99["new_centre"], p99["verdict"]) == (4.0, 8.0, "slower")
-    assert p99["old_frames"] == p99["new_frames"] == [2000, 2000, 2000]
+    assert p99["old_frames"] == p99["new_frames"] == [1000, 1000, 1000]
     assert out["result"]["named_measures"] == ["gpu/X:p99"]
     assert [m["statistic"] for m in out["result"]["measures"]] == ["p99"]
 
     code, text = compare(capsys, old, new, "gpu/X:p99", json_out=False)
-    assert "slower, 2000 frames" in text  # beside the entry
-    assert "8.000 (2000)" in text  # in each run's values
+    assert "slower, 1000 frames" in text  # beside the entry
+    assert "8.000 (1000)" in text  # in each run's values
 
     # Any frame measure takes :p99, ranked beside its median.
     code, out = compare(capsys, old, new, "frame/cpu_span", "frame/gpu_span:p99", "frame/wall:p99")
@@ -100,7 +100,7 @@ def test_p99_of_a_pass(capsys, tmp_path):
     code, out = compare(capsys, old, new, "gpu/X", "gpu/X:p99")  # two measures
     assert code == 1
     assert sorted(m["statistic"] for m in out["result"]["measures"]) == ["median", "p99"]
-    assert entry(out, "median")["old_frames"] == [2000, 2000, 2000]  # JSON gives frames for every measure
+    assert entry(out, "median")["old_frames"] == [1000, 1000, 1000]  # JSON gives frames for every measure
 
 
 def test_suffix_refusals(capsys, tmp_path):
@@ -123,7 +123,7 @@ def test_too_few_frames(capsys, tmp_path):
     code, out = compare(capsys, old, new, "gpu/X:p99")
     assert code == 2
     assert entry(out, "p99")["verdict"] == "too_few"
-    assert entry(out, "p99")["old_frames"] == [999, 2000, 2000]
+    assert entry(out, "p99")["old_frames"] == [999, 1000, 1000]
     assert any("999 frames" in sentence for sentence in out["summary"])
     code, text = compare(capsys, old, new, "gpu/X:p99", json_out=False)
     assert "too few, 999 frames" in text  # listed, never absent

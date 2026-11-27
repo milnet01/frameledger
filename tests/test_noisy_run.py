@@ -71,10 +71,10 @@ def test_noisy_run(capsys, tmp_path):
     assert noisy(quiet) == [] and noise(quiet, "new-2")[0]["over_twice"] == 0
     assert (quiet_code, quiet["verdict"]) == VERDICT
 
-    # A long run just over the limit rounds to 2.00%; the counts show it is over.
-    _, result = compare(capsys, tmp_path, *sides([CALM, with_slow(401, 40.0, frames=20001), CALM]))
+    # A run just over the limit rounds to 2.00%; the counts show it is over (21 / 1049 is 2.002%).
+    _, result = compare(capsys, tmp_path, *sides([CALM, with_slow(21, 40.0, frames=1049), CALM]))
     assert [m.split(" are ")[0] for m in noisy(result)] == [
-        "new-2: 401 of its 20001 frame/wall values in view segments, 2.00%,"]
+        "new-2: 21 of its 1049 frame/wall values in view segments, 2.00%,"]
     # A script reads `warns`: share_pct shows 2.0 (Vestige).
     assert {k: noise(result, "new-2")[0][k] for k in ("share_pct", "warns")} == {"share_pct": 2.0, "warns": True}
 

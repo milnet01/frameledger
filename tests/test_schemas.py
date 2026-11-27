@@ -28,6 +28,7 @@ taught first.
 
 import contextlib
 import copy
+import functools
 import hashlib
 import importlib.util
 import io
@@ -136,6 +137,12 @@ def errors(schema, output):
     return sorted(found)
 
 
+def refuses(validator, output):
+    """Whether `validator` refuses `output`: it stops at the first error,
+    where errors() walks the whole output for every one."""
+    return next(validator.iter_errors(output), None) is not None
+
+
 def key_path(parts):
     """A validator's path as keys.json writes one: result.runs[].commit."""
     path = ""
@@ -209,14 +216,23 @@ def test_strict_form_refuses_an_unknown_key(name, outputs):
     `then`, or skipped a nested object, would fail one half or the other."""
     output = outputs[name]
     schema = TREE[output["command"]]
-    closed = strict(schema)
+    closed = jsonschema.Draft202012Validator(strict(schema))
     places = [path for path in objects(output) if described(schema, schema, path)]
     assert () in places
+    changed = copy.deepcopy(output)
     for path in places:
-        changed = copy.deepcopy(output)
         dig(changed, path)["not_in_the_schema"] = 1
-        assert errors(closed, changed), f"an unknown key at {key_path(path) or 'the top'} passed"
-        assert errors(schema, changed) == [], f"the published schema refused a new key at {key_path(path)}"
+        assert refuses(closed, changed), f"an unknown key at {key_path(path) or 'the top'} passed"
+        del dig(changed, path)["not_in_the_schema"]
+    # The published half, with the key at every place at once. Of the
+    # keywords the files use, only additionalProperties reads a key no
+    # schema names, and it sits on no object with named keys
+    # (test_each_file_is_a_schema); so no keyword reads the added keys, a
+    # place is refused alone exactly when it is refused beside the others,
+    # and errors() names each place refused.
+    for path in places:
+        dig(changed, path)["not_in_the_schema"] = 1
+    assert errors(schema, changed) == []
 
 
 # Where a command's shapes differ in their keys, the verdict of one shape
@@ -279,6 +295,9 @@ def test_each_file_is_a_schema(command):
     for node, under in subschemas(schema):
         assert set(node) <= KEYWORDS, f"{sorted(set(node) - KEYWORDS)}: a keyword the walkers do not know"
         assert node.get("additionalProperties") is not False
+        # A map's keys are data; an object with named keys reads no other
+        # key, which the unknown-key test relies on.
+        assert "additionalProperties" not in node or "properties" not in node
         if "$ref" in node:
             assert node["$ref"].removeprefix("#/$defs/") in schema["$defs"], node["$ref"]
             assert "properties" not in node
@@ -405,11 +424,11 @@ def test_each_shape_requires_its_keys(sample, outputs):
     one key of `result` removed the published schema refuses the output,
     so no `if` is dead and no `required` list is short."""
     output = outputs[sample.name]
+    published = jsonschema.Draft202012Validator(TREE[sample.command])
     for key in output["result"]:
-        changed = copy.deepcopy(output)
-        del changed["result"][key]
+        changed = {**output, "result": {name: value for name, value in output["result"].items() if name != key}}
         if (sample.command, sample.shape, key) not in NOT_REQUIRED:
-            assert errors(TREE[sample.command], changed), f"{key} can go unnoticed"
+            assert refuses(published, changed), f"{key} can go unnoticed"
 
 
 def test_samples_cover_the_schemas(outputs):
@@ -445,10 +464,12 @@ def release(tmp_path_factory):
 @pytest.mark.parametrize("command", schemas.COMMANDS)
 def test_schema_command_prints_the_file(command, release):
     """INV-4: the file's bytes, from the tree and from the .pyz; --json and
-    --markdown change nothing."""
+    --markdown change nothing. cli.main prints a schema without consulting
+    either flag, whatever the command, so one command tries the flags."""
     wanted = (SCHEMAS / freeze_schemas.file_name(command)).read_bytes()
+    flag_sets = ((), ("--json",), ("--markdown",), ("--json", "--markdown")) if command == "check" else ((),)
     for target in (ROOT / "src" / "frameledger", release.parent / "frameledger.pyz"):
-        for flags in ((), ("--json",), ("--markdown",), ("--json", "--markdown")):
+        for flags in flag_sets:
             done = run_frameledger(target, "schema", command, *flags)
             assert (done.returncode, done.stdout, done.stderr) == (0, wanted, b"")
 
@@ -502,10 +523,18 @@ def frozen_sets(root):
         yield folder.name, frozen, json.loads((folder / freeze_schemas.KEYS).read_text(encoding="utf-8"))
 
 
+@functools.cache
+def errors_of_text(schema_text, output_text):
+    """errors(), cached by the two texts: the breaks below each re-check
+    every sample, and all but one are as before."""
+    return errors(json.loads(schema_text), json.loads(output_text))
+
+
 def retyped(frozen, outputs):
     """(command, key path, what) for each output a frozen schema refuses."""
     return [(output["command"], where, f"{name}: {message}") for name, output in outputs.items()
-            if output["command"] in frozen for where, message in errors(frozen[output["command"]], output)]
+            if output["command"] in frozen
+            for where, message in errors_of_text(json.dumps(frozen[output["command"]]), json.dumps(output))]
 
 
 def lost_keys(frozen, keys, outputs):

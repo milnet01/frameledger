@@ -4777,8 +4777,8 @@ breaks.
   twice their median of 16.000 ms, where more than 2% warns; something
   else may have slowed the run, so re-run it". The compare passes, exit
   0. 21 at exactly 32.000 ms give no warning, and pass, exit 0. 20 at
-  40.000 ms, 2.00%, give none, with `warns` false. 401 of 20001 at
-  40.000 ms warn, "401 of its 20001 frame/wall values in view segments,
+  40.000 ms, 2.00%, give none, with `warns` false. 21 of 1049 at
+  40.000 ms warn, "21 of its 1049 frame/wall values in view segments,
   2.00%", with `share_pct` 2.0 and `warns` true. Its `noise` entry is
   `{"segment_kind": "view", "frames": 1000, "median": 16.0,
   "over_twice": 21, "share_pct": 2.1, "quartile_spread": 0.0, "judged":
