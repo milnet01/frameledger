@@ -2517,7 +2517,7 @@ re-checked against the source before its fix.
   Kind: perf.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0100] **The slowest tests run faster with the same checks.**
+- ✅ [FLED-0100] **The slowest tests run faster with the same checks.**
   Review: Test (review-tests dim 12; times taken at load 8-13,
   so profile before fixing). Suite: 154 s on one CPU, 170 MB.
   - test_measure_p99.py:15 FRAMES 4000, about 22 s.
@@ -2531,6 +2531,11 @@ re-checked against the source before its fix.
     test_compare_measure.py:95.
   Fixed in the FLED-0100 commit (2026-11-27), out for review with the
   three engines and ExperiRays.
+  Shipped 2026-11-27: profiled, then the schema, p99, noisy-run and
+  variant setup tests made faster with the same checks (each break shown
+  red); reviewed by the three engines and ExperiRays, folded. Dismissed
+  as measured: the warm-up order test, the SETTLE_S wait, the
+  generated-frames runs, test_compare_measure.
   **Layman:** Cut the time the test suite takes without checking any less.
   Kind: optimize.
   Source: review-2026-11-24.
