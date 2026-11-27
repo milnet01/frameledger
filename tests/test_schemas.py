@@ -138,8 +138,10 @@ def errors(schema, output):
 
 
 def refuses(validator, output):
-    """Whether `validator` refuses `output`: it stops at the first error,
-    where errors() walks the whole output for every one."""
+    """Whether `validator` refuses `output`. It stops at the first error;
+    errors() collects them all. Used on a sample changed once, whose
+    unchanged output passes (test_output_matches_its_schema), so any
+    error is the change's."""
     return next(validator.iter_errors(output), None) is not None
 
 
@@ -224,12 +226,13 @@ def test_strict_form_refuses_an_unknown_key(name, outputs):
         dig(changed, path)["not_in_the_schema"] = 1
         assert refuses(closed, changed), f"an unknown key at {key_path(path) or 'the top'} passed"
         del dig(changed, path)["not_in_the_schema"]
-    # The published half, with the key at every place at once. Of the
-    # keywords the files use, only additionalProperties reads a key no
-    # schema names, and it sits on no object with named keys
-    # (test_each_file_is_a_schema); so no keyword reads the added keys, a
-    # place is refused alone exactly when it is refused beside the others,
-    # and errors() names each place refused.
+    # The published half: the schema reads no key it does not name. It is
+    # checked once, with the key at every place. That is the same as once
+    # per place unless one added key could hide another's refusal, which
+    # needs a keyword that reads unnamed keys under a conditional. Of the
+    # keywords the files use, additionalProperties, const and enum could;
+    # test_each_file_is_a_schema holds additionalProperties to maps outside
+    # any conditional, and const and enum to plain values.
     for path in places:
         dig(changed, path)["not_in_the_schema"] = 1
     assert errors(schema, changed) == []
@@ -295,9 +298,12 @@ def test_each_file_is_a_schema(command):
     for node, under in subschemas(schema):
         assert set(node) <= KEYWORDS, f"{sorted(set(node) - KEYWORDS)}: a keyword the walkers do not know"
         assert node.get("additionalProperties") is not False
-        # A map's keys are data; an object with named keys reads no other
-        # key, which the unknown-key test relies on.
-        assert "additionalProperties" not in node or "properties" not in node
+        # What the unknown-key test relies on: additionalProperties only on
+        # a map (no named keys, no $ref), under no conditional; const and
+        # enum hold plain values, so neither reads an object's keys.
+        if "additionalProperties" in node:
+            assert not {"properties", "$ref"} & set(node) and not set(under) & set(CONDITIONAL), under
+        assert all(not isinstance(value, (dict, list)) for value in [*node.get("enum", []), node.get("const")])
         if "$ref" in node:
             assert node["$ref"].removeprefix("#/$defs/") in schema["$defs"], node["$ref"]
             assert "properties" not in node
@@ -462,16 +468,17 @@ def release(tmp_path_factory):
 
 
 @pytest.mark.parametrize("command", schemas.COMMANDS)
-def test_schema_command_prints_the_file(command, release):
+def test_schema_command_prints_the_file(command, release, capsysbinary):
     """INV-4: the file's bytes, from the tree and from the .pyz; --json and
-    --markdown change nothing. cli.main prints a schema without consulting
-    either flag, whatever the command, so one command tries the flags."""
+    --markdown change nothing. The flags are tried in this process, where a
+    run costs little; each copy is started once."""
     wanted = (SCHEMAS / freeze_schemas.file_name(command)).read_bytes()
-    flag_sets = ((), ("--json",), ("--markdown",), ("--json", "--markdown")) if command == "check" else ((),)
+    for flags in ((), ("--json",), ("--markdown",), ("--json", "--markdown")):
+        assert cli.main(["schema", command, *flags]) == 0
+        assert capsysbinary.readouterr() == (wanted, b"")
     for target in (ROOT / "src" / "frameledger", release.parent / "frameledger.pyz"):
-        for flags in flag_sets:
-            done = run_frameledger(target, "schema", command, *flags)
-            assert (done.returncode, done.stdout, done.stderr) == (0, wanted, b"")
+        done = run_frameledger(target, "schema", command)
+        assert (done.returncode, done.stdout, done.stderr) == (0, wanted, b"")
 
 
 @pytest.mark.parametrize("name", [None, "schema", "nothing", "../cli.py", "check.schema.json", "kit/README.txt",
@@ -525,8 +532,11 @@ def frozen_sets(root):
 
 @functools.cache
 def errors_of_text(schema_text, output_text):
-    """errors(), cached by the two texts: the breaks below each re-check
-    every sample, and all but one are as before."""
+    """errors(), cached by the two JSON texts, since a dict cannot be a
+    key. Each break below changes one sample or one frozen file, so every
+    other (schema, sample) pair repeats and is served from the cache. It
+    checks the output read back from its text, as a command prints it;
+    every break made here survives that round trip."""
     return errors(json.loads(schema_text), json.loads(output_text))
 
 

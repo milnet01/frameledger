@@ -4779,7 +4779,7 @@ breaks.
   0. 21 at exactly 32.000 ms give no warning, and pass, exit 0. 20 at
   40.000 ms, 2.00%, give none, with `warns` false. 21 of 1049 at
   40.000 ms warn, "21 of its 1049 frame/wall values in view segments,
-  2.00%", with `share_pct` 2.0 and `warns` true. Its `noise` entry is
+  2.00%", with `share_pct` 2.0 and `warns` true. The 1000-value run's `noise` entry is
   `{"segment_kind": "view", "frames": 1000, "median": 16.0,
   "over_twice": 21, "share_pct": 2.1, "quartile_spread": 0.0, "judged":
   true, "warns": true}`. 250 values at 12.000 ms, 499 at 16.000 and 251 at 24.000 have
