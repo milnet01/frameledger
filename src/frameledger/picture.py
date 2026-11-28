@@ -12,11 +12,11 @@ the page's text size whatever the browser's zoom.
 
 from __future__ import annotations
 
-import floor_check
 import os
 from itertools import groupby
 from typing import NamedTuple
 
+import floor_check
 import ledger
 import render
 import run_report

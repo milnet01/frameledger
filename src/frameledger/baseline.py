@@ -8,11 +8,11 @@ else, and never opens a run.
 from __future__ import annotations
 
 import os
-import quoting
 import re
 from pathlib import Path
 
 import ledger
+import quoting
 
 SCHEMA = 1
 KEYWORD = "# frameledger-baseline"

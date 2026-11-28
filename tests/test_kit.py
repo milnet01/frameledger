@@ -8,7 +8,6 @@ tests/writer/test_kit.sh.
 
 import json
 import pkgutil
-import quoting
 import subprocess
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -20,6 +19,7 @@ import cli
 import expect
 import kit
 import ledger
+import quoting
 from test_release import build
 
 KIT = Path(__file__).parent.parent / "src" / "frameledger" / "kit"

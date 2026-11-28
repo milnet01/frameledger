@@ -232,6 +232,25 @@ def test_nothing_judged_is_inconclusive(capsys):
     assert sum("no frame ends after" in s.lower() for s in out["summary"]) == 1, out["summary"]
 
 
+def test_a_reason_the_verdict_leaves_out_is_in_the_summary(capsys, tmp_path):
+    """Where the verdict sentence gives another reason, an incomplete run
+    or a failure, the summary still says why each check could not run,
+    once (ExperiRays)."""
+    no_window, no_frame = "no full one-second window follows", "no frame ends after"
+    lines = (FIXTURES / "passing-run.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+    unfinished = tmp_path / "unfinished.csv"
+    unfinished.write_text("".join(lines[:-1]), encoding="utf-8")
+    code, out = run_floor(capsys, unfinished, "--warmup-s", "100")
+    assert (code, out["verdict"]) == (2, "inconclusive")
+    assert "incomplete" in next(s for s in out["summary"] if s.startswith("The floor check"))
+    for reason in (no_window, no_frame):
+        assert sum(reason in s.lower() for s in out["summary"]) == 1, (reason, out["summary"])
+
+    code, out = run_floor(capsys, FIXTURES / "short-views.csv", "--budget-ms", "1")
+    assert (code, out["verdict"]) == (1, "fail")
+    assert sum(no_window in s.lower() for s in out["summary"]) == 1, out["summary"]
+
+
 def test_timeline_gap_is_inconclusive(capsys, tmp_path):
     """§ 6: a frame other than the last with no wall, or a frame number
     with no rows at all, stops the timeline."""
@@ -288,10 +307,10 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
         patched.setattr(floor_check, "_windows", never)
         code, out = run_walls(capsys, tmp_path, huge, "--no-frames")
         assert (code, out["verdict"], out["result"]["windows"]) == (2, "inconclusive", [])
-        assert any(past in s for s in out["summary"]), out["summary"]
+        assert sum(past in s for s in out["summary"]) == 1, out["summary"]
         code, out = run_walls(capsys, tmp_path, huge)
         assert (code, out["verdict"], out["result"]["frames_over_budget"]) == (1, "fail", 1000)
-        assert any(past in s for s in out["summary"]), out["summary"]
+        assert sum(past in s for s in out["summary"]) == 1, out["summary"]
 
         # With rows dropped too, the verdict gives that reason, and the length has its own sentence.
         dropped = tmp_path / "dropped.csv"
@@ -300,6 +319,7 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
         assert (code, out["verdict"]) == (2, "inconclusive")
         assert "dropped 1 row" in out["summary"][0]
         assert any(s.startswith("The " + past) for s in out["summary"]), out["summary"]
+        assert sum(past in s for s in out["summary"]) == 1, out["summary"]
 
     # Exactly 24 h is judged. The windows start each second from 2 s; the last
     # starts at 86401 s and ends at 86402 s, where the run ends.

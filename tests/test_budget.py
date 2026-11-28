@@ -4,12 +4,12 @@ Invariants from docs/specs/FLED-0001-run-file-format.md § 5: INV-54 to
 INV-63, the rules of § 4.12. Every run and budget file is built here.
 """
 
-import floor_check
 import json
 
 import pytest
 
 import cli
+import floor_check
 import ledger
 
 HEADER = {

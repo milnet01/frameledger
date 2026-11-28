@@ -13,7 +13,6 @@ import hashlib
 import io
 import json
 import os
-import quoting
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -22,6 +21,7 @@ from fractions import Fraction
 
 import atomic
 import ledger
+import quoting
 
 NEEDED = ("Application", "ProcessID", "SwapChainAddress", "MsBetweenPresents", "MsCPUBusy")
 VERSION_1 = ("msBetweenPresents", "TimeInSeconds")  # PresentMon 1, or 2 with --v1_metrics

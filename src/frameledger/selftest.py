@@ -6,7 +6,6 @@ and an engine can run the checks on any machine with Python alone.
 
 from __future__ import annotations
 
-import floor_check
 import json
 from collections.abc import Callable
 from decimal import Decimal
@@ -15,6 +14,7 @@ from typing import NamedTuple
 import bisecting
 import budgeting
 import compare
+import floor_check
 import ledger
 import run_report
 

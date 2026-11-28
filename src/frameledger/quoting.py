@@ -2,8 +2,9 @@
 cut short, a header string with its backslashes doubled, a list that
 cannot flood a line, and the names this analyser knows joined in full.
 
-Every module's messages go through here (docs/specs/FLED-0001-run-file-format.md
-§ 4.8), so they quote alike. Nothing here reads a file.
+A message that quotes a value from a file goes through here
+(docs/specs/FLED-0001-run-file-format.md § 4.8), so every such message
+quotes alike. Nothing here reads a file.
 """
 
 from __future__ import annotations

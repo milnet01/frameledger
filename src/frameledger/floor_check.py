@@ -82,13 +82,13 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
                      f"{round((end - warmup_us) / HOUR)} h) after the {warmup}, more than the "
                      f"{LONGEST_WINDOWED_HOURS} h the window check judges at most")
     no_frame = f"no frame ends after the {warmup}"
-    verdict, opening, said = _verdict(
-        fps, bool(reasons),
+    window_check = CheckState(
         window_state, f"{run_report.counted(len(failed), 'one-second window')} fell below {run_report.num(fps)} FPS",
-        no_window,
-        frame_state, (f"{run_report.counted(len(slow), 'frame')} took longer than "
-                      f"{run_report.ms(budget):.3f} ms ({allowed} allowed)"),
-        no_frame)
+        no_window)
+    single_frame_check = CheckState(
+        frame_state, f"{run_report.counted(len(slow), 'frame')} took longer than {run_report.ms(budget):.3f} ms "
+        f"({allowed} allowed)", no_frame)
+    verdict, opening, said = _verdict(fps, bool(reasons), window_check, single_frame_check)
 
     notices = judged_notices(run, judged)
     shown = [n for n in notices if n.code not in FLOOR_REASONS]
@@ -139,32 +139,33 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
             "warnings": run_report.warning_entries(notices), "result": result}
 
 
-def _verdict(fps: Decimal, incomplete: bool, window_state: str | None, window_failure: str, no_window: str,
-             frame_state: str | None, frame_failure: str, no_frame: str) -> tuple[str, str, frozenset[str]]:
-    """floor's verdict and its opening sentence, from the two checks'
-    states: "pass", "fail", "inconclusive", or None for a check turned
-    off. Each check brings the clause that says it failed and the one
-    that says why it could not run. Also which checks' reasons the
-    opening gives, "windows" and "frames", so the summary after it does
-    not say them again. An incomplete run gives one reason for both."""
-    states = {window_state, frame_state}
-    said = set()
-    if "fail" in states:
-        failures = [clause for state, clause in ((window_state, window_failure), (frame_state, frame_failure))
-                    if state == "fail"]
+class CheckState(NamedTuple):
+    """One of floor's two checks, as its verdict step sees it."""
+    state: str | None  # "pass", "fail", "inconclusive", or None for a check turned off
+    failure: str  # the clause that says it failed
+    unjudged: str  # the clause that says why it could not run
+
+
+def _verdict(fps: Decimal, run_incomplete: bool, windows: CheckState,
+             frames: CheckState) -> tuple[str, str, frozenset[str]]:
+    """floor's verdict and its opening sentence, from its two checks.
+    Also which checks' reasons the opening gives, "windows" and
+    "frames", so the summary after it does not say them again. An
+    incomplete run gives one reason for both, and the summary still says
+    each check's own."""
+    if "fail" in (windows.state, frames.state):
+        failures = [check.failure for check in (windows, frames) if check.state == "fail"]
         return "fail", f"The run fails the {run_report.num(fps)} FPS floor: {' and '.join(failures)}.", frozenset()
-    if "inconclusive" in states:
-        whys = []
-        if incomplete:
-            whys.append("the run is incomplete, so it cannot pass")
-        else:
-            if window_state == "inconclusive":
-                whys.append(f"{no_window}, so the window check could not run")
-                said.add("windows")
-            if frame_state == "inconclusive":
-                whys.append(f"{no_frame}, so the single-frame check could not run")
-                said.add("frames")
-        return "inconclusive", f"The floor check is inconclusive: {' and '.join(whys)}.", frozenset(said)
+    if "inconclusive" in (windows.state, frames.state):
+        if run_incomplete:
+            return ("inconclusive", "The floor check is inconclusive: the run is incomplete, so it cannot pass.",
+                    frozenset())
+        unrun = [(name, label, check) for name, label, check in
+                 (("windows", "window check", windows), ("frames", "single-frame check", frames))
+                 if check.state == "inconclusive"]
+        whys = [f"{check.unjudged}, so the {label} could not run" for _name, label, check in unrun]
+        return ("inconclusive", f"The floor check is inconclusive: {' and '.join(whys)}.",
+                frozenset(name for name, _label, _check in unrun))
     return "pass", f"The run passes the {run_report.num(fps)} FPS floor.", frozenset()
 
 
@@ -283,7 +284,6 @@ def timeline(run: ledger.Run) -> tuple[list[Timed], list[tuple[int, int]], ledge
         now += wall.thousandths
         timed.append(Timed(frame, rows, now, wall.thousandths))
     return timed, cuts, stop, now if stopped_at is None else stopped_at
-
 
 
 def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], warmup_us: int,

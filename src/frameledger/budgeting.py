@@ -10,14 +10,14 @@ limits are exact thousandths; a single frame never breaches.
 from __future__ import annotations
 
 import csv
-import floor_check
-import quoting
 import re
 from pathlib import Path
 from typing import NamedTuple
 
 import compare
+import floor_check
 import ledger
+import quoting
 import run_report
 import stats
 import trust

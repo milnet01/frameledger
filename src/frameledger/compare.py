@@ -10,9 +10,7 @@ tested-1), never by path, in every sentence and warning.
 
 from __future__ import annotations
 
-import floor_check
 import json
-import quoting
 import statistics
 from collections import Counter
 from datetime import datetime
@@ -20,8 +18,10 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import NamedTuple
 
+import floor_check
 import generated
 import ledger
+import quoting
 import run_report
 import stats
 import trust

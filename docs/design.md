@@ -36,7 +36,7 @@ Four parts. The format spec is the only thing the other three share.
     it breaks the format. It reads every older schema version (S6's
     older files; `docs/specs/FLED-0040-format-stability-promise.md`) and Windows files, with CRLF endings and Windows paths
     (S11). The `check` command (S18) reports that list.
-  - `quoting.py` — how every message quotes and lists what it names:
+  - `quoting.py` — how a message quotes and lists what it names:
     a value from a file cut short, a list that cannot flood a line
     (§ 4.8).
   - `stats.py` — percentiles, lows, spreads, one-second windows,
@@ -46,8 +46,10 @@ Four parts. The format spec is the only thing the other three share.
   - `run_report.py` — one run: cost ranking, bound-by, worst frames,
     pacing (S2, S3, S13, S14).
   - `floor_check.py` — the floor check (S8) and the timeline it judges.
-    `survey.py` gives its single-frame check, and `budgeting.py`,
-    `bisecting.py` and `picture.py` read its timeline.
+    `cli.py` runs the `floor` command from it, and `survey.py` gives its
+    single-frame check. `budgeting.py` and `picture.py` read its
+    timeline, and `compare.py`, `bisecting.py` and `budgeting.py` its
+    reasons a run is incomplete.
   - `budgeting.py` — pass budgets: reads a budget file and judges one
     run's passes and frame spans on `run_report.py`'s figures (S12). It takes the
     compare-blocking fields from `compare.py`, which `run_report.py`
@@ -171,14 +173,14 @@ tool, not by any one part.
   built from the spec alone (S7) meets the same contract as ours.
 - **Inside the analyser, imports run one way:** `cli.py` →
   `bisecting.py`, `budgeting.py`, `scenes.py`, `alternate.py`,
-  `variants.py` → `run_report.py`, `compare.py`,
-  `survey.py` → `trust.py`, `stats.py`, `ledger.py`. `compare.py` and
+  `variants.py` → `compare.py`, `survey.py` → `floor_check.py` →
+  `run_report.py` → `trust.py`, `stats.py`, `ledger.py`. `compare.py` and
   `survey.py` may import `run_report.py`; it imports neither. `bisecting.py` may import
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
   `scenes.py`, `alternate.py` and `variants.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
-  `compare.py`, `survey.py`, `bisecting.py`, `budgeting.py` and
-  `picture.py` may import it.
+  `compare.py`, `survey.py`, `bisecting.py`, `budgeting.py`,
+  `picture.py` and `cli.py` may import it.
   `cli.py` imports `selftest.py`,
   which may import any file but `cli.py`. `render.py` and `picture.py`
   are called only by `cli.py`. `render.py` imports no other analyser
@@ -186,8 +188,8 @@ tool, not by any one part.
   tables, and `floor_check.py`, `run_report.py`, `stats.py` and `ledger.py`.
 - **`quoting.py` and `stats.py` import no other analyser file, and
   `ledger.py` imports only `quoting.py`.** A file whose messages quote
-  a value may import `quoting.py`; the rest of this list leaves it
-  out. `baseline.py`, `atomic.py`, `expect.py` and `kit.py` import only
+  a value imports `quoting.py`, and `tests/test_layout.py` lists which
+  do; the rest of this list leaves it out. `baseline.py`, `atomic.py`, `expect.py` and `kit.py` import only
   `ledger.py`, and `presentmon.py` only `ledger.py` and `atomic.py`; `strict.py` imports `ledger.py` and `stats.py`, whose
   `median` is § 4.19's lower middle. Only `cli.py` calls them, but
   `presentmon.py` calls `atomic.py`, and `selftest.py` may call any,
