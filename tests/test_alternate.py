@@ -488,9 +488,10 @@ def test_engine_output_to_stderr(tmp_path):
 
 @pytest.fixture
 def sigterm_caught():
-    """These tests send SIGTERM to pytest itself for run_all to handle. One
-    run_all fails to handle lands here instead of ending pytest and every
-    result after it, and the test reports an error at teardown."""
+    """These tests send SIGTERM to their own process, pytest or the xdist
+    worker running them, for run_all to handle. One run_all fails to
+    handle lands here instead of ending that process and every result
+    after it, and the test reports an error at teardown."""
     missed = []
     previous = signal.signal(signal.SIGTERM, lambda signum, frame: missed.append(signum))
     yield

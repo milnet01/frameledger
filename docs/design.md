@@ -275,12 +275,12 @@ tool, not by any one part.
   for a final release only, in a job of its own so a failed upload can
   be re-run. It uploads the wheel file the release tested, once the
   Linux and Windows builds have tested the same wheel.
-- **Our tests: pytest, and `jsonschema`** to hold each JSON result to
-  its schema with the validator a script's author would use
-  (FLED-0041 § 4.8), and `pytest-xdist`, with which the gate runs the
-  tests on several processes (FLED-0102). All three are test-time
-  tools only, pinned in `scripts/local-ci.sh`. The analyser and its
-  `--selftest` need nothing installed.
+- **Our tests: pytest, `pytest-xdist` and `jsonschema`.** The gate
+  runs the tests on several processes with `pytest-xdist` (FLED-0102).
+  `jsonschema` holds each JSON result to its schema with the validator
+  a script's author would use (FLED-0041 § 4.8). All three are
+  test-time tools only, pinned in `scripts/local-ci.sh`. The analyser
+  and its `--selftest` need nothing installed.
 - **No CMake ships.** An engine fetches the archive itself.
 
 ## Close calls
