@@ -2572,13 +2572,21 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: review-2026-11-24.
 
-- 💭 [FLED-0102] **The test suite may run in parallel.**
+- 🚧 [FLED-0102] **The test suite may run in parallel.**
   Review: Test (review-tests question). The suite uses one CPU.
   pytest-xdist would be a new test-only dependency, and
   test_alternate.py:477 signals its own process. Measure before
   adopting; the engines decide.
   Engines, 2026-11-24: measure pytest-xdist as an experiment only; adopt
   only on the measurement, and with the engines.
+  2026-11-28, measured at ef95d6f under a quiet-machine hold, the gate's
+  pinned uv, Python 3.10.22 and pytest 9.1.1, pytest-xdist 3.8.0, 12
+  cores, two rounds, wall time: serial 92-98 s; -n 2 52 s; -n 4 31-34 s;
+  -n 6 28.5 s; -n auto (12) 29-32 s. Every run 1946 passed, 4 skipped.
+  The SIGTERM tests signal os.getpid(), the worker's own process, and
+  pass. Built at fafc757: the gate's two pytest legs run with -n auto
+  --maxprocesses 6; bare pytest unchanged. Out to the engines for the
+  decision, and to ExperiRays for a cold read.
   **Layman:** Running tests on several CPU cores at once could cut test time a lot; measure it first.
   Kind: optimize.
   Source: review-2026-11-24.
