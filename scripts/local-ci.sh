@@ -48,6 +48,9 @@ PYTHON_VERSION='3.10.22'
 PYTHON_NEWEST_VERSION='3.15.1'
 PYTEST_VERSION='9.1.1'
 RUFF_VERSION='0.17.2'
+# Runs the tests on several processes (FLED-0102). Test-only, like
+# jsonschema; bare `pytest` runs without it, on one process.
+XDIST_VERSION='3.8.0'
 # The tests' validator for the result schemas (FLED-0041 § 4.8). Test-only:
 # nothing under src/frameledger imports it.
 JSONSCHEMA_VERSION='4.26.0'
@@ -72,7 +75,8 @@ py_on() {
     local version=$1
     shift
     uvx "uv@$UV_VERSION" run --quiet --no-project --managed-python --python "$version" \
-        --with "pytest==$PYTEST_VERSION" --with "ruff==$RUFF_VERSION" \
+        --with "pytest==$PYTEST_VERSION" --with "pytest-xdist==$XDIST_VERSION" \
+        --with "ruff==$RUFF_VERSION" \
         --with "jsonschema==$JSONSCHEMA_VERSION" -- "$@"
 }
 # py ARGS... — the same, on the floor.
@@ -134,7 +138,10 @@ step 'lint'
 run lint py ruff check .
 
 step 'test'
-run test py python -m pytest -q
+# auto is one process per core, so GitHub's smaller runners get fewer;
+# past six, more were no faster here (FLED-0102).
+PARALLEL=(-n auto --maxprocesses 6)
+run test py python -m pytest -q "${PARALLEL[@]}"
 
 step 'writer'
 # include/frameledger.h under GCC, Clang and mingw-w64, as C and as C++;
@@ -154,7 +161,7 @@ run selftest py python -I -W error::DeprecationWarning src/frameledger --selftes
 step "newest Python ($PYTHON_NEWEST_VERSION)"
 # The same tests and selftest on the newest release, so a break there is
 # found before an engine meets it.
-run test-newest py_on "$PYTHON_NEWEST_VERSION" python -m pytest -q
+run test-newest py_on "$PYTHON_NEWEST_VERSION" python -m pytest -q "${PARALLEL[@]}"
 run selftest-newest py_on "$PYTHON_NEWEST_VERSION" python -I -W error::DeprecationWarning src/frameledger --selftest
 
 printf '\nlocal-ci: all checks passed.\n' >&2
