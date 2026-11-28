@@ -11,7 +11,9 @@ into text, Markdown or JSON.
 from __future__ import annotations
 
 import argparse
+import floor_check
 import os
+import quoting
 import sys
 import traceback
 from collections import Counter
@@ -556,7 +558,7 @@ def _complain(error: ledger.LedgerError) -> None:
     """A setup error on standard error, cut and cleaned as plain text is
     (§ 4.8): it can quote a baseline file's line, not only the command
     line (Vestige, UT Ants)."""
-    print(f"frameledger: {render.visible(ledger.clip(str(error), STDERR_MOST))}", file=sys.stderr)
+    print(f"frameledger: {render.visible(quoting.clip(str(error), STDERR_MOST))}", file=sys.stderr)
     if isinstance(error, _UsageError):  # argparse's text, prog fixed as "frameledger": nothing to clean
         print(error.usage, file=sys.stderr)
 
@@ -789,7 +791,7 @@ def _floor(args: argparse.Namespace) -> dict:
     budget_us = frame_us if args.budget_ms is None else _budget_us(args.budget_ms)
     try:
         run = generated.read(args.file, args.all_frames)
-        built = _say_generated(run_report.floor(run, args.fps, _warmup_us(args.warmup_s), budget_us,
+        built = _say_generated(floor_check.floor(run, args.fps, _warmup_us(args.warmup_s), budget_us,
                                                 windows=not args.no_windows, frames=not args.no_frames,
                                                 allowed=args.allow_frames), run, args.all_frames)
     except ledger.LedgerError as error:
@@ -1092,7 +1094,7 @@ def _frame_time_us(fps: Decimal, hint: str = "") -> int:
     arithmetic, which is exit 3, not a traceback."""
     try:
         raw_frame_ms = 1000 / fps
-        frame_us = run_report.frame_time_us(fps)
+        frame_us = floor_check.frame_time_us(fps)
     except DecimalException as error:
         raise ledger.LedgerError(f"--fps is out of range ({type(error).__name__})") from None
     # Rounded up, anything above 0 ms would pass a lower bound, so the

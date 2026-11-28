@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ledger
+import quoting
 
 ABSENT = object()  # a line or key the file does not have, told apart from a JSON null
 DEPTH_MOST = 100  # a header or static line nests a few deep; this leaves room under Python's recursion limit
@@ -51,9 +52,9 @@ class Difference:
 
     def sentence(self) -> str:
         if self.kind == "row":
-            return (f"the row '{ledger.quoted(self.where, ledger.LONG_QUOTE)}' is there {_times(self.expected)} "
+            return (f"the row '{quoting.quoted(self.where, quoting.LONG_QUOTE)}' is there {_times(self.expected)} "
                     f"in the expected file and {_times(self.found)} in this one")
-        what = f"the {self.kind} line's '{ledger.quoted(self.where)}'" if self.where else f"the {self.kind} line"
+        what = f"the {self.kind} line's '{quoting.quoted(self.where)}'" if self.where else f"the {self.kind} line"
         return f"{what} is {_shown(self.expected)} in the expected file and {_shown(self.found)} in this one"
 
 
@@ -86,8 +87,8 @@ def first(differences: list[Difference]) -> str:
         other = differences[1]
         if other.kind == "row" and _row_key(other.where) == _row_key(head.where) \
                 and (head.expected, head.found, other.expected, other.found) == (1, 0, 0, 1):
-            return (f"the expected row '{ledger.quoted(head.where, ledger.LONG_QUOTE)}' is written "
-                    f"'{ledger.quoted(other.where, ledger.LONG_QUOTE)}' in this one")
+            return (f"the expected row '{quoting.quoted(head.where, quoting.LONG_QUOTE)}' is written "
+                    f"'{quoting.quoted(other.where, quoting.LONG_QUOTE)}' in this one")
     return head.sentence()
 
 
@@ -122,7 +123,7 @@ def _json_value(value):
 
 
 def _shown(value) -> str:
-    return "missing" if value is ABSENT else ledger.quoted(json.dumps(value), ledger.LONG_QUOTE)
+    return "missing" if value is ABSENT else quoting.quoted(json.dumps(value), quoting.LONG_QUOTE)
 
 
 def _times(count: int) -> str:

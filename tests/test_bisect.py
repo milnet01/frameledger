@@ -190,7 +190,7 @@ def test_skip(capsys, tmp_path, broken):
     assert "tested-1" in result["summary"][0]
     why = {"dropped": "the writer dropped 1 row, so the file does not hold the whole run",
            "unclosed": "the file has no close line, so the run did not finish"}.get(broken)
-    if why:  # in floor's and budget's words (run_report.incomplete)
+    if why:  # in floor's and budget's words (floor_check.incomplete)
         assert result["summary"][0] == f"tested-1 cannot be judged: {why}."
 
 
@@ -293,7 +293,7 @@ def test_reference_refusal(capsys, tmp_path):
     assert references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")[0] == 128
     code, result = references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
                               "--dry-run", "11")
-    assert code == 128  # in floor's and budget's words (run_report.incomplete)
+    assert code == 128  # in floor's and budget's words (floor_check.incomplete)
     assert result["summary"][0] == ("bad-1 is a broken reference file: the writer dropped 1 row, so the file "
                                     "does not hold the whole run.")
     code, result = references(capsys, tmp_path, [run_text([("view:1", rows(10.0))] * 120, close=False)] * 3, bad,

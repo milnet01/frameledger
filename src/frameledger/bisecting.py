@@ -15,7 +15,9 @@ from fractions import Fraction
 from typing import NamedTuple
 
 import compare
+import floor_check
 import ledger
+import quoting
 import run_report
 import stats
 
@@ -275,7 +277,7 @@ def _unreadable(r: _Run) -> str | None:
 
 def _incomplete(r: _Run) -> str | None:
     """Why a conforming run's rows cannot all be trusted, or None."""
-    return "; ".join(run_report.incomplete(r.run)) or None
+    return "; ".join(floor_check.incomplete(r.run)) or None
 
 
 def _times_by_depth(wanted: Wanted, run: ledger.Run) -> dict[int | None, list[int]]:
@@ -348,14 +350,14 @@ def _frames_it_has(wanted: Wanted, run: ledger.Run) -> str:
 
 def _tested_notices(refs: list[_Run], tested_runs: list[_Run], overrides: dict[str, str]) -> list[ledger.Notice]:
     """§ 4.9's warnings for each tested run, then override_unused and dirty_build."""
-    notices = [n for n in compare.run_notices(tested_runs) if n.code not in run_report.INCOMPLETE_CODES]
+    notices = [n for n in compare.run_notices(tested_runs) if n.code not in floor_check.INCOMPLETE_CODES]
     notices += _unused_overrides(refs + tested_runs, overrides)
     for r in tested_runs:
         listed = [field for field in ("commit", "dirty") if field in r.run.unknown]
         dirty = "dirty" not in listed and r.run.header["dirty"]
         said = []
         if listed:
-            said.append(f"the header does not know its build's {ledger.listed_names(listed)}")
+            said.append(f"the header does not know its build's {quoting.listed_names(listed)}")
         if dirty:
             said.append("the build had uncommitted changes")
         if said:

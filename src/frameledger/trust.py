@@ -11,6 +11,7 @@ the run. Comparing two runs (the refusal half of S5) is FLED-0008's.
 from __future__ import annotations
 
 import ledger
+import quoting
 
 # Matched anywhere in `renderer` or `device`, in any case.
 SOFTWARE_RENDERERS = ("llvmpipe", "lavapipe", "softpipe", "swrast", "swiftshader",
@@ -40,12 +41,12 @@ def warnings(run: ledger.Run, measured: int, cut_frames: set[int] | None = None)
              "Debug build")
     sanitizers = header.get("sanitizers")
     if sanitizers:  # absent is unknown and [] is none: neither warns
-        names = ledger.listed(f"'{ledger.quoted(name)}'" for name in sanitizers)
+        names = quoting.listed(f"'{quoting.quoted(name)}'" for name in sanitizers)
         warn("sanitizer_build", f"the build has {'sanitizer' if len(sanitizers) == 1 else 'sanitizers'} "
              f"{names}, so the run timed instrumented code")
     for field in ("renderer", "device"):
         if field not in run.unknown and any(name in header[field].casefold() for name in SOFTWARE_RENDERERS):
-            warn("software_renderer", f"the {field} is '{ledger.quoted(header[field], ledger.LONG_QUOTE)}', "
+            warn("software_renderer", f"the {field} is '{quoting.quoted(header[field], quoting.LONG_QUOTE)}', "
                  "which draws in software, "
                  "so the run says nothing about a GPU")
             break

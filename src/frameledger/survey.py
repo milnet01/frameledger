@@ -3,7 +3,7 @@ segment kind, and those floor would fail flagged (S9, S19).
 
 Builds the `survey` command's sentences and result, in the shape of
 docs/specs/FLED-0001-run-file-format.md § 4.13. The flag is
-run_report.frame_check, floor's own single-frame check, so survey and
+floor_check.frame_check, floor's own single-frame check, so survey and
 floor cannot disagree on one file (INV-69). The rank is a separate
 question: a run can rank first and pass, or be flagged by one frame.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+import floor_check
 import generated
 import ledger
 import run_report
@@ -35,7 +36,7 @@ def survey(paths: list[str], budget_us: int, warmup_us: int, allowed: int, all_f
         entry["rank"] = rank
     runs = ranked + [e for e in entries if e["p99_ms"] is None]
 
-    warmup = f"{run_report.seconds(warmup_us)} s warm-up"
+    warmup = f"{floor_check.seconds(warmup_us)} s warm-up"
     summary = [said for _, said in read if said]
     summary += [_flag_sentence(e, warmup, budget_us, allowed) for e in runs if e["verdict"] == "flagged"]
     summary += [_unjudged_sentence(e, warmup) for e in runs if e["verdict"] in ("inconclusive", "unjudged")]
@@ -55,7 +56,7 @@ def survey(paths: list[str], budget_us: int, warmup_us: int, allowed: int, all_f
         verdict = "pass"
         summary.append(f"The survey passes: none of the {run_report.counted(len(runs), 'run')} is "
                        "flagged by floor's single-frame check; its per-second check was not run.")
-    result = {"runs": runs, "budget_ms": budget_us / 1000, "warmup_s": warmup_us / run_report.SECOND,
+    result = {"runs": runs, "budget_ms": budget_us / 1000, "warmup_s": warmup_us / floor_check.SECOND,
               "allowed": allowed, "all_frames": all_frames}
     return {"verdict": verdict, "summary": summary, "warnings": warnings, "result": result}
 
@@ -69,7 +70,7 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
              "generated_frames": None}
     try:
         run = generated.read(path, all_frames)
-        check = run_report.frame_check(run, warmup_us, budget_us, allowed)
+        check = floor_check.frame_check(run, warmup_us, budget_us, allowed)
     except ledger.LedgerError as error:
         entry["reason"] = error.reason if error.line is None else f"{error.reason} (line {error.line})"
         return entry, None
@@ -80,17 +81,17 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
         entry["reason"] = " ".join(check.reasons) or None
     entry["frames_over_budget"] = len(check.slow)
     if check.slow:
-        entry["slowest_over"] = run_report.slow_frame(min(check.slow, key=lambda t: (-t.wall, t.frame)))
+        entry["slowest_over"] = floor_check.slow_frame(min(check.slow, key=lambda t: (-t.wall, t.frame)))
     entry["kinds"], worst = _kinds(check.judged)
     if worst:
         entry.update(worst)
-    notices = run_report.judged_notices(run, check.judged)
+    notices = floor_check.judged_notices(run, check.judged)
     entry["warnings"] = [n.entry(f"{path}: {n.message}")
-                         for n in notices if n.code not in run_report.FLOOR_REASONS]
+                         for n in notices if n.code not in floor_check.FLOOR_REASONS]
     return entry, generated.sentence(run, all_frames, path)
 
 
-def _kinds(judged: list[run_report.Timed]) -> tuple[list[dict], dict | None]:
+def _kinds(judged: list[floor_check.Timed]) -> tuple[list[dict], dict | None]:
     """Each segment kind's frame/wall figures over the judged frames, and
     the worst kind of trust.FEWEST_FRAMES or more with its worst segment (UT
     Ants), or None when no kind has that many."""

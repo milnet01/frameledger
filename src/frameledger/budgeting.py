@@ -10,6 +10,8 @@ limits are exact thousandths; a single frame never breaches.
 from __future__ import annotations
 
 import csv
+import floor_check
+import quoting
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -118,7 +120,7 @@ def _budget(text: str, number: int, path: str) -> Budget:
     try:
         fields = next(csv.reader([text]))
     except csv.Error as error:  # a field longer than csv's limit, or a NUL on Python 3.10
-        raise ledger.LedgerError(f"the line cannot be read as CSV: {ledger.clip(str(error), 60)}", path,
+        raise ledger.LedgerError(f"the line cannot be read as CSV: {quoting.clip(str(error), 60)}", path,
                                  number) from None
     if len(fields) != len(COLUMNS.split(",")):
         raise ledger.LedgerError(f"the line has {len(fields)} fields; a budget has "
@@ -129,29 +131,29 @@ def _budget(text: str, number: int, path: str) -> Budget:
         return ledger.LedgerError(message, path, number)
 
     if category not in (*run_report.SPAN, FRAME):
-        raise bad(f"category '{ledger.clip(category)}' must be cpu or gpu for a pass, or frame for a span")
+        raise bad(f"category '{quoting.clip(category)}' must be cpu or gpu for a pass, or frame for a span")
     if category == FRAME and name == "wall":
         raise bad(f"frame/wall is frame time, which floor judges; a frame line budgets {SPANS_NAMED}")
     if category == FRAME and name not in SPANS:
-        raise bad(f"a frame line budgets {SPANS_NAMED}, not frame/{ledger.clip(name)}")
+        raise bad(f"a frame line budgets {SPANS_NAMED}, not frame/{quoting.clip(name)}")
     if category == FRAME and depth:
-        raise bad(f"a frame span has no depth, so a frame line's depth is empty, not '{ledger.clip(depth)}'")
+        raise bad(f"a frame span has no depth, so a frame line's depth is empty, not '{quoting.clip(depth)}'")
     if not ledger.NAME_RE.fullmatch(name) or len(name) > ledger.NAME_MAX:
-        raise bad(f"name '{ledger.clip(name)}' must be 1 to {ledger.NAME_MAX} ASCII letters, digits and '_ . / -'")
+        raise bad(f"name '{quoting.clip(name)}' must be 1 to {ledger.NAME_MAX} ASCII letters, digits and '_ . / -'")
     if ":" in kind or len(kind.encode()) > ledger.PART_MAX:
-        raise bad(f"kind '{ledger.clip(kind)}' must be a segment kind of at most {ledger.PART_MAX} bytes, "
+        raise bad(f"kind '{quoting.clip(kind)}' must be a segment kind of at most {ledger.PART_MAX} bytes, "
                   f"'{EVERY_KIND}', or empty")
     if depth and not DEPTH_RE.fullmatch(depth):
-        raise bad(f"depth '{ledger.clip(depth)}' must be a whole number of at most nine digits, or empty")
+        raise bad(f"depth '{quoting.clip(depth)}' must be a whole number of at most nine digits, or empty")
     if statistic not in stats.RANKS:
-        raise bad(f"statistic '{ledger.clip(statistic)}' must be median or p99")
+        raise bad(f"statistic '{quoting.clip(statistic)}' must be median or p99")
     parts = LIMIT_RE.fullmatch(limit)
     thousandths = 0
     if parts:
         whole, places = parts.groups()
         thousandths = int(whole) * 1000 + int((places or "").ljust(3, "0"))
     if thousandths < 1:  # also a limit_ms that is not a number at all
-        raise bad(f"limit_ms '{ledger.clip(limit)}' must be 0.001 to 999999999.999, at most three places")
+        raise bad(f"limit_ms '{quoting.clip(limit)}' must be 0.001 to 999999999.999, at most three places")
     return Budget(number, category, name, kind or None, int(depth) if depth else None, statistic, thousandths)
 
 
@@ -171,16 +173,16 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
     entries, unmatched, few = _judge_lines(_measured(costs), budget_file)
     notices += few
 
-    reasons = run_report.incomplete(run, stop)
+    reasons = floor_check.incomplete(run, stop)
     over = sorted((e for e in entries if e["over"]), key=lambda e: -e["over_ms"])
-    said = run_report.INCOMPLETE_CODES + (run_report.STOP_CODES if stop else ())  # the reasons say these
+    said = floor_check.INCOMPLETE_CODES + (floor_check.STOP_CODES if stop else ())  # the reasons say these
     summary = run_report.warning_sentences([n for n in notices if n.code not in said])
     summary += [f"{_label(e['category'], e['name'], e['statistic'], e['segment_kind'])} is "
                 f"{e['value_ms']:.3f} ms, over its "
                 f"{e['limit_ms']:.3f} ms budget." for e in over]
     if only is not None and not only:
         # Every line is unmatched, but the run is too short, not the file wrong (UT Ants).
-        summary.append(f"No frame ends after the {run_report.seconds(warmup_us)} s warm-up, so no budget "
+        summary.append(f"No frame ends after the {floor_check.seconds(warmup_us)} s warm-up, so no budget "
                        "can be judged; a longer run is the fix.")
     else:
         summary += [_unmatched_sentence(b) for b in unmatched]
@@ -199,7 +201,7 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
             "result": {
                 "budgets": entries,
                 "unmatched": [_unmatched_entry(b) for b in unmatched],
-                "warmup_s": warmup_us / run_report.SECOND,
+                "warmup_s": warmup_us / floor_check.SECOND,
                 "rows_dropped": run.close["rows_dropped"] if run.close else None,
                 "finished": run.close is not None,
             }}
@@ -280,14 +282,14 @@ def _refuse_mismatch(run: ledger.Run, match: dict) -> None:
     differ = []
     for field, wanted in match.items():
         if field in run.unknown:  # a stand-in matches nothing (§ 4.18.1)
-            differ.append(f"{field} is {compare.shown(wanted, ledger.LONG_QUOTE)} in the budget file and "
+            differ.append(f"{field} is {compare.shown(wanted, quoting.LONG_QUOTE)} in the budget file and "
                           "unknown in the run")
             continue
         have = run.header.get(field, compare.ABSENT)
         want_key, have_key = compare.match_key(field, wanted), compare.match_key(field, have)
         if want_key is None or have_key is None or want_key != have_key:
-            have_shown = "absent" if have is compare.ABSENT else compare.shown(have, ledger.LONG_QUOTE)
-            differ.append(f"{field} is {compare.shown(wanted, ledger.LONG_QUOTE)} in the budget file and "
+            have_shown = "absent" if have is compare.ABSENT else compare.shown(have, quoting.LONG_QUOTE)
+            differ.append(f"{field} is {compare.shown(wanted, quoting.LONG_QUOTE)} in the budget file and "
                           f"{have_shown} in the run")
     if differ:
         raise ledger.LedgerError("the run does not have the settings the budgets were set for: "
@@ -302,7 +304,7 @@ def _after_warmup(run: ledger.Run, warmup_us: int) -> tuple[set[int] | None, led
     Ants)."""
     if not warmup_us:
         return None, None
-    timed, _, stop, _ = run_report.timeline(run)
+    timed, _, stop, _ = floor_check.timeline(run)
     return {frame for frame, _rows, end, _wall in timed if end >= warmup_us}, stop
 
 

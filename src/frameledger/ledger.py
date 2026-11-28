@@ -23,6 +23,8 @@ from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
+import quoting
+
 SCHEMA = 1
 COLUMNS = "run_id,segment,frame,category,name,depth,value"
 HEADER, STATIC, CLOSE = "# frameledger ", "# frameledger-static ", "# frameledger-close "
@@ -308,7 +310,7 @@ class _Reader:
             self.breach(number, "header", problem)
         for name in sorted(header.keys() - HEADER_FIELDS.keys()):
             self.notice("unknown_field", f"the header has a field this format does not define: "
-                        f"'{quoted(name)}'", number)
+                        f"'{quoting.quoted(name)}'", number)
         listed = unknown_fields(header)
         if listed:
             self.notice("facts_unknown", _facts_unknown_message(listed), number)
@@ -359,15 +361,15 @@ class _Reader:
         self._read_row(number, text)
         if len(self.run.breaches) == before and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
             # read as releases before FLED-0090 read it
-            self.notice("forgiven_breach", f"the row '{clip(text, LONG_QUOTE)}' has a quote that RFC 4180 "
-                        "does not allow, outside a quoted field or after its closing quote; schema 1 "
-                        "forgives it", number, "row_quoting")
+            self.notice("forgiven_breach", f"the row '{quoting.clip(text, quoting.LONG_QUOTE)}' has a quote "
+                        "that RFC 4180 does not allow, outside a quoted field or after its closing quote; "
+                        "schema 1 forgives it", number, "row_quoting")
 
     def _read_row(self, number: int, text: str) -> None:
         try:
             fields = next(csv.reader([text])) if '"' in text else text.split(",")
         except csv.Error as error:  # such as a field longer than csv's limit (ExperiRays)
-            self.breach(number, "row", f"the row cannot be read as CSV: {clip(str(error), 60)}")
+            self.breach(number, "row", f"the row cannot be read as CSV: {quoting.clip(str(error), 60)}")
             return
         if len(fields) != 7:
             self.breach(number, "row", f"a row has 7 fields; this line has {len(fields) if text else 0}")
@@ -449,11 +451,11 @@ def _row_problem(run_id, segment, frame, category, name, depth, value,
         return problem, None
     parts = VALUE_RE.fullmatch(value)
     if not parts:
-        return ("value", f"value '{clip(value)}' must be a decimal number of at most {DIGITS_MAX} whole "
+        return ("value", f"value '{quoting.clip(value)}' must be a decimal number of at most {DIGITS_MAX} whole "
                 "digits, with '.' as the point and exactly three places after it"), None
     thousandths = _thousandths(parts)
     if abs(thousandths) >= VALUE_LIMIT:
-        return ("value", f"value '{clip(value)}' must be below {VALUE_LIMIT // 1000} in size"), None
+        return ("value", f"value '{quoting.clip(value)}' must be below {VALUE_LIMIT // 1000} in size"), None
     return None, thousandths
 
 
@@ -461,59 +463,26 @@ def _field_problem(run_id, segment, frame, category, name, depth, header_run_id)
     """The first rule a row's fields other than its value break, as
     (rule, message), or None."""
     if header_run_id is not None and run_id != header_run_id:
-        return "run_id", f"run_id '{clip(run_id)}' differs from the header's '{clip(header_run_id)}'"
+        return "run_id", f"run_id '{quoting.clip(run_id)}' differs from the header's '{quoting.clip(header_run_id)}'"
     if segment:
         kind, colon, ident = segment.partition(":")
         if not (colon and kind and ident):
-            return "segment", f"segment '{clip(segment)}' must be '<kind>:<id>' or empty"
+            return "segment", f"segment '{quoting.clip(segment)}' must be '<kind>:<id>' or empty"
         if len(kind.encode()) > PART_MAX or len(ident.encode()) > PART_MAX:
             return "segment", f"a segment's kind and id are at most {PART_MAX} bytes each"
     if not COUNT_RE.fullmatch(frame):
-        return "frame", f"frame '{clip(frame)}' must be a whole number, 0 or more, of at most {DIGITS_MAX} digits"
+        return "frame", (f"frame '{quoting.clip(frame)}' must be a whole number, 0 or more, of at most "
+                         f"{DIGITS_MAX} digits")
     if not CATEGORY_RE.fullmatch(category) or len(category) > PART_MAX:
-        return "category", (f"category '{clip(category)}' must be frame, cpu, gpu, mem, event or "
+        return "category", (f"category '{quoting.clip(category)}' must be frame, cpu, gpu, mem, event or "
                             f"ext.<engine>, at most {PART_MAX} bytes")
     if not NAME_RE.fullmatch(name) or len(name) > NAME_MAX:
-        return "name", (f"name '{clip(name)}' must be 1 to {NAME_MAX} ASCII letters, digits "
+        return "name", (f"name '{quoting.clip(name)}' must be 1 to {NAME_MAX} ASCII letters, digits "
                         "and '_ . / -'")
     if not COUNT_RE.fullmatch(depth):
-        return "depth", f"depth '{clip(depth)}' must be a whole number, 0 or more, of at most {DIGITS_MAX} digits"
+        return "depth", (f"depth '{quoting.clip(depth)}' must be a whole number, 0 or more, of at most "
+                         f"{DIGITS_MAX} digits")
     return None
-
-
-def clip(text: str, most: int = 20) -> str:
-    """A field short enough to quote in a sentence: at most `most`
-    characters. A longer one keeps both ends, since two renderers or two
-    drivers mostly differ at the end, in a version (Vestige). Any text
-    from a file that a message quotes goes through here or `quoted`
-    (§ 4.8): tests/test_plain_text.py feeds each one far too much."""
-    if len(text) <= most:
-        return text
-    head = (most - 2) // 2
-    return f"{text[:head]}...{text[len(text) - (most - 3 - head):]}"
-
-
-LONG_QUOTE = 60  # for a value that is a sentence of its own, such as a renderer's name
-LISTED = 5  # a quoted list names this many entries and counts the rest, so it cannot flood a line
-
-
-def quoted(text: str, most: int = 20) -> str:
-    """A header string as a sentence quotes it: cut to `most` characters,
-    and each backslash doubled. Plain text shows a line break in it as
-    `\\n` (render.visible), and the doubling keeps the typed characters
-    backslash and n from reading as one (§ 4.8; Vestige, UT Ants). The
-    cut comes first, so an escape is never cut in half; a value of
-    nothing but control characters is then up to six times `most` wide."""
-    return clip(text, most).replace("\\", "\\\\")
-
-
-def listed(names) -> str:
-    """`a`, `a and b`, `a, b and c`, and past LISTED names `a, b, c, d, e
-    and N more`: values from a file as a sentence lists them."""
-    names = list(names)
-    if len(names) > LISTED:
-        names = [*names[:LISTED], f"{len(names) - LISTED} more"]
-    return "".join(names) if len(names) < 2 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _thousandths(parts: re.Match) -> int:
@@ -672,17 +641,10 @@ def _facts_unknown_message(listed: frozenset[str]) -> str:
     unseen = [field for field in ("renderer", "device") if field in listed]
     if unseen:
         skipped.append("software_renderer" + ("" if len(unseen) == 2 else f" on the {unseen[0]}"))
-    message = f"the header does not know its {listed_names(names)}; each holds a stand-in"
+    message = f"the header does not know its {quoting.listed_names(names)}; each holds a stand-in"
     if skipped:
-        message += f", so {listed_names(skipped)} {'is' if len(skipped) == 1 else 'are'} not judged"
+        message += f", so {quoting.listed_names(skipped)} {'is' if len(skipped) == 1 else 'are'} not judged"
     return message
-
-
-def listed_names(names: list[str]) -> str:
-    """`a`, `a and b`, `a, b and c`, every name: for names this analyser
-    knows, which need no cut (`listed` is for values from a file). Unlike
-    `listed`, it needs at least one name: an empty list raises IndexError."""
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _is_unknown(value) -> bool:

@@ -4,13 +4,13 @@ Invariants from docs/specs/FLED-0001-run-file-format.md § 5: INV-54 to
 INV-63, the rules of § 4.12. Every run and budget file is built here.
 """
 
+import floor_check
 import json
 
 import pytest
 
 import cli
 import ledger
-import run_report
 
 HEADER = {
     "schema": 1, "run_id": "r", "engine": "doom-ants", "tool": {"name": "bench", "version": "1.0"},
@@ -182,14 +182,14 @@ def test_table_names_a_measure_as_compare_does(capsys, tmp_path):
 ], ids=["dropped", "unfinished", "a hole"])
 def test_incomplete_in_floors_words(capsys, tmp_path, frames, incomplete, says, warning):
     """INV-58 and INV-63: budget says why a run is inconclusive in the
-    words floor's frame check uses (run_report.incomplete), once: the
+    words floor's frame check uses (floor_check.incomplete), once: the
     warning saying the same is left out of its sentences."""
     text = run_text(frames, **incomplete)
     code, out = budget(capsys, tmp_path, text, budget_text(GOOD), "--warmup-s", "0.5")
     assert (code, out["summary"][-1]) == (2, f"No budget is over, but the verdict is inconclusive: {says}.")
     given = [w["message"] for w in out["warnings"] if w["code"] == warning]
     assert given and not any(message in s for message in given for s in out["summary"])  # listed, not said
-    check = run_report.frame_check(ledger.read_bytes(text.encode(), "run.csv"), 500_000, 1_000_000, 0)
+    check = floor_check.frame_check(ledger.read_bytes(text.encode(), "run.csv"), 500_000, 1_000_000, 0)
     assert check.reasons == [f"{says[0].upper()}{says[1:]}."]
 
 

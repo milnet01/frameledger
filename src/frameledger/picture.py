@@ -12,6 +12,7 @@ the page's text size whatever the browser's zoom.
 
 from __future__ import annotations
 
+import floor_check
 import os
 from itertools import groupby
 from typing import NamedTuple
@@ -216,7 +217,7 @@ def _drawn(run: ledger.Run) -> tuple[list[Frame], int | None]:
     """The frames the graph draws, and the frame the timeline cannot be
     built past, or None when it reaches the run's end. Nothing from that
     frame on is drawn: its place in time would be a guess."""
-    timed, _cuts, stop, _stopped_at = run_report.timeline(run)
+    timed, _cuts, stop, _stopped_at = floor_check.timeline(run)
     past = None if stop is None else stop.frame
     return [Frame(number, ledger.frame_segment(rows), end - wall, end, wall)
             for number, rows, end, wall in timed if past is None or number < past], past

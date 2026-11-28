@@ -6,6 +6,7 @@ and an engine can run the checks on any machine with Python alone.
 
 from __future__ import annotations
 
+import floor_check
 import json
 from collections.abc import Callable
 from decimal import Decimal
@@ -86,7 +87,7 @@ _QUARTERS = _sample([row for f in range(6) for row in
 
 def _floor_windows(data: bytes) -> list[dict]:
     run = ledger.read_bytes(data, "sample")
-    return run_report.floor(run, Decimal(3), 0, 250_000)["result"]["windows"]
+    return floor_check.floor(run, Decimal(3), 0, 250_000)["result"]["windows"]
 
 
 def _compare_verdict(new: bytes) -> str:

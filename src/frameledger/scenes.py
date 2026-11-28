@@ -17,6 +17,7 @@ from collections import defaultdict
 import compare
 import generated
 import ledger
+import quoting
 import run_report
 
 
@@ -107,7 +108,7 @@ def _named(entry: dict) -> str:
     """A scene's name as a sentence gives it, from a scene's entry or a
     run's header: cut like any header string (§ 4.8). The table and
     --json name each scene whole."""
-    return ledger.clip(entry["scene"], ledger.LONG_QUOTE)
+    return quoting.clip(entry["scene"], quoting.LONG_QUOTE)
 
 
 def _summary(override_list: list[dict], said: list[str], scenes: list[dict], unread: list[dict], failing: list[dict],

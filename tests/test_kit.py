@@ -8,6 +8,7 @@ tests/writer/test_kit.sh.
 
 import json
 import pkgutil
+import quoting
 import subprocess
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -193,7 +194,7 @@ def run_file(path, header=HEADER, rows=ROWS, close=CLOSE, spaced=False, ending="
 # arguments, the `where` its first difference names, how many differences
 # there are, and the words the summary names it by). A changed row is two
 # differences: the expected line missing, and the new one extra.
-QUOTED = [ledger.quoted(row, ledger.LONG_QUOTE) for row in ROWS]
+QUOTED = [quoting.quoted(row, quoting.LONG_QUOTE) for row in ROWS]
 DIFFERENT = {
     "a row written twice": ({"rows": [*ROWS, ROWS[3]]}, ROWS[3], 1, QUOTED[3]),
     "one of two identical rows missing": ({"rows": ROWS[:3]}, ROWS[3], 1, QUOTED[3]),
@@ -249,7 +250,7 @@ def test_expect_names_counts_and_values(capsys, tmp_path):
     expected = run_file(tmp_path / "expected.csv")
     twice = run_file(tmp_path / "twice.csv", rows=[*ROWS, ROWS[3]])
     out = check(capsys, "--expect", expected, twice)[1]
-    assert f"the row '{ledger.quoted(ROWS[3], ledger.LONG_QUOTE)}' is there once in the expected file and twice " \
+    assert f"the row '{quoting.quoted(ROWS[3], quoting.LONG_QUOTE)}' is there once in the expected file and twice " \
            "in this one" in " ".join(out["summary"])
     assert out["result"]["expect"]["differences"] == [{"where": ROWS[3], "expected": 1, "found": 2}]
     changed = run_file(tmp_path / "changed.csv", header={**HEADER, "scene": "other"})
@@ -328,7 +329,7 @@ def test_a_changed_row_is_shown_beside_its_expected_line(capsys, tmp_path):
     out = check(capsys, "--expect", expected, found)[1]
     differences = out["result"]["expect"]["differences"]
     assert [d["where"] for d in differences] == [line for pair in zip(ROWS, changed, strict=True) for line in pair]
-    assert f"the expected row '{QUOTED[0]}' is written '{ledger.quoted(changed[0], ledger.LONG_QUOTE)}' " \
+    assert f"the expected row '{QUOTED[0]}' is written '{quoting.quoted(changed[0], quoting.LONG_QUOTE)}' " \
            "in this one" in " ".join(out["summary"])
 
 

@@ -8,6 +8,7 @@ else, and never opens a run.
 from __future__ import annotations
 
 import os
+import quoting
 import re
 from pathlib import Path
 
@@ -40,7 +41,7 @@ def read(path: str) -> list[str]:
             continue  # a blank line or a comment
         run = _resolve(written, os.path.dirname(path))
         if run is None:
-            raise ledger.LedgerError(f"'{ledger.clip(written, ledger.LONG_QUOTE)}' is neither a relative path "
+            raise ledger.LedgerError(f"'{quoting.clip(written, quoting.LONG_QUOTE)}' is neither a relative path "
                                      "nor an absolute one on this system", path, number)
         if not os.path.isfile(run):  # a moved run must not read as a regression (Vestige)
             raise ledger.LedgerError(f"this line names {run}, which is not a file", path, number)

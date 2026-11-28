@@ -13,7 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import cli
-import run_report
+import floor_check
 from floor_runs import WARMUP, run_text
 
 ROOT = Path(__file__).parent.parent
@@ -145,6 +145,8 @@ def test_cuts_and_partial_windows(capsys):
     assert (code, out["verdict"]) == (2, "inconclusive")
     assert out["result"]["windows"] == [] and out["result"]["windows_skipped"] == 4
     assert "no full one-second window" in out["summary"][0]
+    # The verdict gives the reason, so the summary does not say it again.
+    assert sum("no full one-second window" in s.lower() for s in out["summary"]) == 1, out["summary"]
     # Without the window check, the frames alone decide.
     assert run_floor(capsys, FIXTURES / "short-views.csv", "--no-windows")[0] == 0
 
@@ -226,6 +228,8 @@ def test_nothing_judged_is_inconclusive(capsys):
     # The verdict sentence follows the warnings, here too_few_frames (§ 4.8).
     assert any(s.startswith("The floor check is inconclusive: no frame ends after")
                for s in out["summary"])
+    # Said there, and not again in the summary.
+    assert sum("no frame ends after" in s.lower() for s in out["summary"]) == 1, out["summary"]
 
 
 def test_timeline_gap_is_inconclusive(capsys, tmp_path):
@@ -281,7 +285,7 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
         raise AssertionError("the window check stepped through a run past 24 h")
 
     with monkeypatch.context() as patched:
-        patched.setattr(run_report, "_windows", never)
+        patched.setattr(floor_check, "_windows", never)
         code, out = run_walls(capsys, tmp_path, huge, "--no-frames")
         assert (code, out["verdict"], out["result"]["windows"]) == (2, "inconclusive", [])
         assert any(past in s for s in out["summary"]), out["summary"]

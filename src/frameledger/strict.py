@@ -9,6 +9,7 @@ named by the code in § 4.19's table.
 from __future__ import annotations
 
 import ledger
+import quoting
 import stats
 
 FIXED_LEAST = 10  # walls, or frame/gpu_span rows, before all-equal means a fixed value
@@ -46,7 +47,7 @@ def _ms(thousandths: int) -> str:
 def _frames(numbers) -> str:
     """`frame 3`, or `frames 3, 9 and 15`, naming at most five."""
     numbers = list(numbers)
-    return f"frame{'' if len(numbers) == 1 else 's'} {ledger.listed(map(str, numbers))}"
+    return f"frame{'' if len(numbers) == 1 else 's'} {quoting.listed(map(str, numbers))}"
 
 
 def _known(run: ledger.Run, field: str, value: bool) -> bool:
@@ -218,7 +219,7 @@ def _whole_second_start(run: ledger.Run) -> list[ledger.Notice]:
 def _no_machine_state(run: ledger.Run) -> list[ledger.Notice]:
     if any(field in run.header for field in MACHINE_STATE):
         return []
-    return [ledger.Notice("no_machine_state", f"the header gives none of {ledger.listed_names(list(MACHINE_STATE))}, "
+    return [ledger.Notice("no_machine_state", f"the header gives none of {quoting.listed_names(list(MACHINE_STATE))}, "
                           "so a busy, slowed or hot machine cannot be told from a regression")]
 
 

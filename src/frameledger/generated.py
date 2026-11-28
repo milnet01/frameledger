@@ -9,7 +9,7 @@ as written. `check` never comes here: it judges the file.
 
 Who finds a hole in the frame numbers: `application_frames` before the
 first application frame, which no kept frame can show, and wherever a
-hole leaves an application frame's wall unknown; run_report.timeline
+hole leaves an application frame's wall unknown; floor_check.timeline
 everywhere else, stepping over the frames left out.
 """
 

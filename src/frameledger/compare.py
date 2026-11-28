@@ -10,7 +10,9 @@ tested-1), never by path, in every sentence and warning.
 
 from __future__ import annotations
 
+import floor_check
 import json
+import quoting
 import statistics
 from collections import Counter
 from datetime import datetime
@@ -214,7 +216,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
     measures, unmatched, absent, outliers = _judge_all(runs, floors, called, named_measures, asked, suffixed)
     notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + outliers
-    shown = [n for n in notices if n.code not in run_report.INCOMPLETE_CODES]  # _incomplete_sentences says them
+    shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
     short = _short_kinds(runs)
@@ -298,7 +300,7 @@ def build_of(run: ledger.Run) -> tuple:
 def build_name(run: ledger.Run) -> str:
     """A run's build as a sentence names it: the commit, then "(dirty)",
     or "unknown" and "(dirty unknown)" for what the header does not know."""
-    commit = "unknown" if "commit" in run.unknown else ledger.quoted(run.header["commit"], ledger.LONG_QUOTE)
+    commit = "unknown" if "commit" in run.unknown else quoting.quoted(run.header["commit"], quoting.LONG_QUOTE)
     if "dirty" in run.unknown:
         return f"{commit} (dirty unknown)"
     return commit + (" (dirty)" if run.header["dirty"] else "")
@@ -380,7 +382,7 @@ def refusal_reason(refused: list[dict]) -> str:
             key = ("unknown" if entry["field"] in ledger.UNKNOWABLE else "absent") if value is None \
                 else json.dumps(value)
             by_value.setdefault(key, []).append(name)
-            cut[key] = key if value is None else shown(value, ledger.LONG_QUOTE)
+            cut[key] = key if value is None else shown(value, quoting.LONG_QUOTE)
         if entry["field"] == "inputs" and list(by_value) == ["[]"]:
             what = "inputs is empty in every run, so the inputs are unknown"
         elif list(by_value) == ["unknown"]:
@@ -503,7 +505,7 @@ def _baseline_first_notice(runs: list[Named], called: dict[str, str], oldest: tu
     return ledger.Notice(
         "baseline_not_interleaved",
         f"the {called['old']} runs are a baseline of {'commit' if len(commits) == 1 else 'commits'} "
-        f"{ledger.listed(commits)}, started {oldest[0].date().isoformat()} (UTC), {_age(seconds)} before the first "
+        f"{quoting.listed(commits)}, started {oldest[0].date().isoformat()} (UTC), {_age(seconds)} before the first "
         f"{called['new']} run; nothing ran in turn with them, so a drift on the machine since then reads "
         "as a change")
 
@@ -532,7 +534,7 @@ def _baseline_differ_notices(runs: list[Named], called: dict[str, str]) -> list[
                     for label in ("old", "new"))
         if old != new and None not in old + new:
             # Quoted, so an empty value still shows (UT Ants).
-            shown_old, shown_new = (ledger.listed(f'"{ledger.quoted(value, ledger.LONG_QUOTE)}"' for value in values)
+            shown_old, shown_new = (quoting.listed(f'"{quoting.quoted(value, quoting.LONG_QUOTE)}"' for value in values)
                                     for values in (old, new))
             found.append(ledger.Notice(f"baseline_{field}_differs",
                                        f"the {called['old']} runs' {field} is {shown_old} and the "
@@ -587,7 +589,7 @@ def _setting_differ_notices(runs: list[Named], called: dict[str, str]) -> list[l
         old, new = (sorted({_whole(r.run.header[field]) for r in runs if r.set == label})
                     for label in ("old", "new"))
         if old != new:
-            shown_old, shown_new = (ledger.listed(shown(json.loads(value)) for value in values)
+            shown_old, shown_new = (quoting.listed(shown(json.loads(value)) for value in values)
                                     for values in (old, new))
             found.append(ledger.Notice(code, f"the {called['old']} runs' {field} is {shown_old} and the "
                                        f"{called['new']} runs' is {shown_new}"))
@@ -602,14 +604,14 @@ def _whole(value: object) -> str:
 
 def shown(value: object, most: int = 20) -> str:
     """A header value as it is quoted in a sentence: JSON, each string cut
-    to `most` characters and each list after its first ledger.LISTED."""
+    to `most` characters and each list after its first quoting.LISTED."""
     if isinstance(value, (list, dict)):
         items = ([shown(item, most) for item in value] if isinstance(value, list)
                  else [f"{shown(key, most)}: {shown(item, most)}" for key, item in value.items()])
-        more = f" and {len(items) - ledger.LISTED} more" if len(items) > ledger.LISTED else ""
-        inside = ", ".join(items[:ledger.LISTED]) + more
+        more = f" and {len(items) - quoting.LISTED} more" if len(items) > quoting.LISTED else ""
+        inside = ", ".join(items[:quoting.LISTED]) + more
         return f"[{inside}]" if isinstance(value, list) else f"{{{inside}}}"
-    return json.dumps(ledger.clip(value, most) if isinstance(value, str) else value)
+    return json.dumps(quoting.clip(value, most) if isinstance(value, str) else value)
 
 
 def run_values(run: ledger.Run, by_segment: bool = False,

@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import quoting
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -103,11 +104,11 @@ def import_capture(capture: str, run_path: str, chosen: Chosen, facts: dict, eng
     process, pid, swapchain = (first.get(c) for c in ("Application", "ProcessID", "SwapChainAddress"))
     shown = "" if not_displayed is None else \
         f"; {not_displayed} {'was' if not_displayed == 1 else 'were'} not displayed"
-    summary = [f"Wrote {len(rows)} {'frame' if len(rows) == 1 else 'frames'} of {ledger.quoted(process)} (pid "
-               f"{ledger.quoted(pid)}, swap chain {ledger.quoted(swapchain)}) to {run_path}{shown}.", *said]
+    summary = [f"Wrote {len(rows)} {'frame' if len(rows) == 1 else 'frames'} of {quoting.quoted(process)} (pid "
+               f"{quoting.quoted(pid)}, swap chain {quoting.quoted(swapchain)}) to {run_path}{shown}.", *said]
     if generated:
         total = sum(generated.values())
-        kinds = ", ".join(f"{ledger.quoted(name)} {count}" for name, count in generated.items())
+        kinds = ", ".join(f"{quoting.quoted(name)} {count}" for name, count in generated.items())
         summary.append(f"{total} {'was' if total == 1 else 'were'} generated ({kinds}).")
     if not_displayed is None:
         summary.append("The capture has no DisplayedTime column, so no frame is marked not displayed.")
@@ -115,7 +116,7 @@ def import_capture(capture: str, run_path: str, chosen: Chosen, facts: dict, eng
         summary.append("The capture has no FrameType column, so every frame is read as the application's.")
     unknown = header.get("unknown", [])
     if unknown:
-        summary.append(f"The header does not know its {ledger.listed_names(unknown)}; the fact flags "
+        summary.append(f"The header does not know its {quoting.listed_names(unknown)}; the fact flags "
                        "can give them.")
     return {"summary": summary, "notices": notices,
             "import": {"path": run_path, "process": process, "pid": pid, "swapchain": swapchain,
@@ -143,7 +144,7 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
                                  "2's default metrics", capture)
     lacking = [name for name in NEEDED if name not in columns]
     if lacking:
-        raise ledger.LedgerError(f"the capture has no {ledger.listed_names(lacking)} "
+        raise ledger.LedgerError(f"the capture has no {quoting.listed_names(lacking)} "
                                  f"{'column' if len(lacking) == 1 else 'columns'}, which an import needs",
                                  capture)
     kept = [(place, name) for place, name in enumerate(names) if name in READ]  # a repeated name: the last wins
@@ -173,16 +174,16 @@ def _choose(rows: list[_Row], chosen: Chosen, capture: str) -> list[_Row]:
             continue
         rows = [row for row in rows if row.get(column).casefold() == wanted.casefold()]
         if not rows:
-            raise ledger.LedgerError(f"no row matches {flag} {ledger.quoted(wanted)}", capture)
+            raise ledger.LedgerError(f"no row matches {flag} {quoting.quoted(wanted)}", capture)
     processes = _counted(rows, lambda row: (row.get("Application"), row.get("ProcessID")))
     if len(processes) > 1:
-        listed = ", ".join(f"{ledger.quoted(name)} (pid {ledger.quoted(pid)}, {count} frames)"
+        listed = ", ".join(f"{quoting.quoted(name)} (pid {quoting.quoted(pid)}, {count} frames)"
                            for (name, pid), count in processes)
         raise ledger.LedgerError(f"the capture holds {len(processes)} processes: {listed}; pick one with "
                                  "--process or --pid", capture)
     chains = _counted(rows, lambda row: row.get("SwapChainAddress"))
     if len(chains) > 1:
-        listed = ", ".join(f"{ledger.quoted(chain)} ({count} frames)" for chain, count in chains)
+        listed = ", ".join(f"{quoting.quoted(chain)} ({count} frames)" for chain, count in chains)
         raise ledger.LedgerError(f"the process holds {len(chains)} swap chains: {listed}; pick one with "
                                  "--swapchain", capture)
     return rows
@@ -217,8 +218,8 @@ def _start_order(rows: list[_Row], columns: set[str]) -> tuple[list[ledger.Notic
         return [], []
     before, after = back[0]
     more = f", and {len(back) - 1} more starts go back" if len(back) > 1 else ""
-    late = ledger.quoted(after.get(column), ledger.LONG_QUOTE)
-    early = ledger.quoted(before.get(column), ledger.LONG_QUOTE)
+    late = quoting.quoted(after.get(column), quoting.LONG_QUOTE)
+    early = quoting.quoted(before.get(column), quoting.LONG_QUOTE)
     return [ledger.Notice("start_out_of_order", f"line {after.line}'s {column} ({late}) is before line "
                           f"{before.line}'s ({early}){more}; the rows are kept in file order")], []
 
@@ -312,13 +313,13 @@ def _started(rows: list[_Row], columns: set[str], started: str | None, capture: 
         try:
             ledger.start_time(started)
         except ValueError:
-            raise ledger.LedgerError(f"--started {ledger.quoted(started)} must be a real UTC date and time, "
+            raise ledger.LedgerError(f"--started {quoting.quoted(started)} must be a real UTC date and time, "
                                      "written as 2026-10-24T12:00:00Z") from None
         return started
     text = rows[0].get("CPUStartDateTime") if "CPUStartDateTime" in columns else None
     parsed = _parse_date_time(text or "")
     if parsed is None or not parsed[2]:
-        shown = ledger.quoted(text or "", ledger.LONG_QUOTE)
+        shown = quoting.quoted(text or "", quoting.LONG_QUOTE)
         said = ("has no CPUStartDateTime" if text is None else
                 f"starts at CPUStartDateTime {shown}, which is not a real date and time" if parsed is None else
                 f"starts at CPUStartDateTime {shown}, which names no time zone")
@@ -344,7 +345,7 @@ def _run_lines(rows: list[_Row], columns: set[str], header: dict,
     for frame, row in enumerate(rows):
         cpu = _value(row, "MsCPUBusy", capture)
         if cpu is None:
-            raise ledger.LedgerError(f"MsCPUBusy is {ledger.quoted(row.get('MsCPUBusy'))}, not a number, so "
+            raise ledger.LedgerError(f"MsCPUBusy is {quoting.quoted(row.get('MsCPUBusy'))}, not a number, so "
                                      "the frame has no frame/cpu_span", capture, row.line)
         lines.append(f"{run_id},,{frame},frame,cpu_span,0,{cpu:f}")
         gpu = _value(row, "MsGPUBusy", capture) if "MsGPUBusy" in columns else None
@@ -378,7 +379,7 @@ def _value(row: _Row, column: str, capture: str) -> Decimal | None:
     # number too long for Decimal's precision, and 999999999.9996 rounds up.
     value = None if abs(number) >= TOO_LARGE else number.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
     if value is None or abs(value) >= TOO_LARGE:
-        raise ledger.LedgerError(f"{column} is {ledger.quoted(row.get(column))}, and a run holds values below "
+        raise ledger.LedgerError(f"{column} is {quoting.quoted(row.get(column))}, and a run holds values below "
                                  "1000000000 ms", capture, row.line)
     return abs(value) if value == 0 else value  # never -0.000
 
