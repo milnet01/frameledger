@@ -2540,7 +2540,7 @@ re-checked against the source before its fix.
   Kind: optimize.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0101] **The quoting helpers move to their own module.**
+- ✅ [FLED-0101] **The quoting helpers move to their own module.**
   Review: Debt (readability lanes 01, 05; co-change check only
   partly run).
   - ledger.py's `clip`, `quoted`, `listed`, `listed_names`, used
@@ -2562,6 +2562,12 @@ re-checked against the source before its fix.
   left report's part alone). floor's verdict step is _verdict, which
   returns `said`. Outputs byte-identical on every schema sample. Out for
   review with the engines and ExperiRays.
+  bcec6a4 (2026-11-28): the four reviews folded (Vestige, UT Ants,
+  DOOM Ants, ExperiRays; no bug, no output change). design.md names who
+  uses which part of floor_check; _verdict takes a CheckState per check;
+  a reason the verdict leaves out is tested in the summary. Not taken: a
+  timeline.py now (two of three engines: keep it in floor_check until a
+  caller needs it apart).
   **Layman:** Two groups of code might read better in files of their own; the engines decide.
   Kind: refactor.
   Source: review-2026-11-24.
