@@ -2540,7 +2540,7 @@ re-checked against the source before its fix.
   Kind: optimize.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0101] **The quoting helpers move to their own module.**
+- 🚧 [FLED-0101] **The quoting helpers move to their own module.**
   Review: Debt (readability lanes 01, 05; co-change check only
   partly run).
   - ledger.py's `clip`, `quoted`, `listed`, `listed_names`, used
@@ -2556,6 +2556,12 @@ re-checked against the source before its fix.
   moves, split floor's verdict step from its summary step, so the `said`
   set (today explained by a comment) is returned rather than shared
   (readability lane 05; UT Ants, Vestige).
+  ce0de3c (2026-11-28): quoting.py holds clip, quoted, listed,
+  listed_names, LONG_QUOTE and LISTED. floor_check.py holds the floor
+  block, moved on the co-change check (14 of the 22 commits touching it
+  left report's part alone). floor's verdict step is _verdict, which
+  returns `said`. Outputs byte-identical on every schema sample. Out for
+  review with the engines and ExperiRays.
   **Layman:** Two groups of code might read better in files of their own; the engines decide.
   Kind: refactor.
   Source: review-2026-11-24.
