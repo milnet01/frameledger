@@ -2650,7 +2650,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: FLED-0089 sweep, 2026-11-24.
 
-- 🚧 [FLED-0105] **A warning given once per row is grouped, so a repeated fault cannot bury the rest.**
+- ✅ [FLED-0105] **A warning given once per row is grouped, so a repeated fault cannot bury the rest.**
   UT Ants, reviewing FLED-0090 (2026-11-25): forgiven_breach
   (row_quoting), unknown_frame_name and negative_value each warn
   once per offending row, so a long capture with one repeated fault
@@ -2663,6 +2663,11 @@ re-checked against the source before its fix.
   file, code and rule, the first one's, with `count` (absent means 1),
   in every command's warnings and check's text list. Built in 3d7a547;
   out for review.
+  Reviews of 3d7a547 by Vestige, UT Ants, DOOM Ants and ExperiRays
+  folded in d1a5e2f: every grouped code, and the scenes and
+  variants call sites, now tested; summaries one sentence per code and
+  rule; § 4.8 says which first. Not taken: "minimum" in the schemas (the
+  walkers refuse it).
   **Layman:** A long run with the same fault on many rows gives one warning with a count, not thousands of copies.
   Kind: enhancement.
   Source: ut-ants-review-2026-11-25.
