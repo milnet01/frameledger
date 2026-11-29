@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=117 -->
+<!-- ants-roadmap-id-high-water: FLED=118 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2628,7 +2628,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24 lane 03, queued by FLED-0089.
 
-- 🚧 [FLED-0104] **--help into a closed pipe exits 120, and 120 under bisect reads as bad.**
+- ✅ [FLED-0104] **--help into a closed pipe exits 120, and 120 under bisect reads as bad.**
   Found next door during FLED-0089, present at eb40de0 too. argparse's
   --help buffers its text; the flush at exit fails on a closed pipe, so
   Python exits 120, outside main's handlers. `frameledger check --help`
@@ -2641,6 +2641,11 @@ re-checked against the source before its fix.
   write, not exit 120" (2026-11-29): both SystemExit handlers flush
   standard output, and a failure is a failed write, exit 3 or 128 under
   bisect. Out for review with the engines and ExperiRays.
+  Shipped 2026-11-29 in c27205a and its fold. --help's text now goes
+  through _write (_Parser.print_help), so a failed write is caught
+  whether standard output is buffered or not: exit 3, or 128 under
+  bisect. Reviewed by Vestige, UT Ants, DOOM Ants and ExperiRays. A
+  closed standard error is queued as FLED-0118.
   **Layman:** Asking a bisect run for help with its output cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0089 sweep, 2026-11-24.
@@ -2783,6 +2788,20 @@ re-checked against the source before its fix.
   **Layman:** If a tool ever needs to tidy up after a failed comparison run, the machine-readable result could list a file frameledger could not delete.
   Kind: enhancement.
   Source: review-2026-11-29 FLED-0103, all four reviewers.
+
+- 📋 [FLED-0118] **A closed standard error exits 120, and 120 under bisect reads as bad.**
+  Found by DOOM Ants and Vestige reviewing FLED-0104; older than it.
+  With standard error a pipe whose reader is gone, `check --bogus` and
+  `bisect --bogus` both exit 120 (checked 2026-11-29): _complain,
+  _print_fault and the bisect "stopped" line print to standard error
+  with nothing catching a failure. It matters for `2>&1 | head` under
+  git bisect run, which reads 120 as bad. Not fixed in FLED-0104: a
+  different stream, and the fix (what to do when the error report itself
+  cannot be written) is a decision of its own. FLED-0103's fold left the
+  alternate progress print's case alone for the same reason.
+  **Layman:** A bisect run whose error output is cut off must stop the bisect, not mark the commit bad.
+  Kind: fix.
+  Source: FLED-0104 review (DOOM Ants, Vestige), 2026-11-29.
 
 ## 1.0.0 — fully working
 
