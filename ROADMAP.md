@@ -2672,7 +2672,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: ut-ants-review-2026-11-25.
 
-- 🚧 [FLED-0106] **A dead standard error after a hangup never turns exit 3 into Python's 1.**
+- ✅ [FLED-0106] **A dead standard error after a hangup never turns exit 3 into Python's 1.**
   UT Ants, reviewing FLED-0091 (2026-11-25), low priority. Verified by
   read:
   - cli.py: _complain, _print_fault and bisect's "frameledger:
@@ -2691,6 +2691,11 @@ re-checked against the source before its fix.
   stderr line goes through it, alternate's progress line too. INV-52
   amended. Out for review with Vestige, UT Ants, DOOM Ants and
   ExperiRays.
+  Reviewed by Vestige, UT Ants, DOOM Ants and ExperiRays (2026-11-29);
+  all adopt. Folded in the next commit after 7a9c8c0: opening or putting
+  the null device in place can fail too, and is caught; a closed stream;
+  a descriptor the null device took is kept; _failed_write shares
+  standard_error.to_null, which also removes an older leak.
   **Layman:** If the terminal is gone, frameledger still ends with its own error code instead of a generic crash code.
   Kind: fix.
   Source: ut-ants-review-2026-11-25.
@@ -2804,7 +2809,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: review-2026-11-29 FLED-0103, all four reviewers.
 
-- 🚧 [FLED-0118] **A closed standard error exits 120, and 120 under bisect reads as bad.**
+- ✅ [FLED-0118] **A closed standard error exits 120, and 120 under bisect reads as bad.**
   Found by DOOM Ants and Vestige reviewing FLED-0104; older than it.
   With standard error a pipe whose reader is gone, `check --bogus` and
   `bisect --bogus` both exit 120 (checked 2026-11-29): _complain,
@@ -2819,6 +2824,7 @@ re-checked against the source before its fix.
   now exit 3 and 128 (measured 120 and 120 before);
   tests/test_cli.py::test_standard_error_on_a_closed_pipe (renamed in the review fold). Out for review
   with FLED-0106.
+  Shipped with FLED-0106 and its review fold (2026-11-29).
   **Layman:** A bisect run whose error output is cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0104 review (DOOM Ants, Vestige), 2026-11-29.
