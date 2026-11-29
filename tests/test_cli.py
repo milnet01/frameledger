@@ -225,12 +225,13 @@ def test_headless_tree():
     assert done.returncode == 0, done.stderr
 
 
-def closed_pipe(args):
-    """Run the tree with standard output a pipe whose reader is gone."""
+def closed_pipe(args, python=()):
+    """Run the tree with standard output a pipe whose reader is gone, and
+    `python`'s options given to Python."""
     reader, writer = os.pipe()
     os.close(reader)
     try:
-        return subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+        return subprocess.run([sys.executable, *python, "-I", str(ROOT / "src" / "frameledger"), *args],
                               stdout=writer, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, check=False)
     finally:
         os.close(writer)
@@ -243,12 +244,14 @@ def test_failed_write_closed_pipe():
     """INV-52: a write that fails never reads as a verdict: Python's own
     exit on a failed flush is 120, which git bisect run reads as bad. A
     fault would give the same codes, so the message is checked too.
-    --help prints through argparse, not _write (FLED-0104)."""
-    for args, code in ((BISECT, 128), (["check", RUN], 3), (["bisect", "--help"], 128),
-                       (["check", "--help"], 3), (["--help"], 3)):
-        done = closed_pipe(args)
-        assert done.returncode == code, args
-        assert b"the output could not be written" in done.stderr, args
+    --help is printed by argparse, which drops a failed write of its own;
+    unbuffered (-u), that write is the one that fails (FLED-0104)."""
+    for python in ((), ("-u",)):
+        for args, code in ((BISECT, 128), (["check", RUN], 3), (["bisect", "--help"], 128),
+                           (["check", "--help"], 3), (["--help"], 3)):
+            done = closed_pipe(args, python)
+            assert done.returncode == code, (python, args)
+            assert b"the output could not be written" in done.stderr, (python, args)
 
 
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full on this system")

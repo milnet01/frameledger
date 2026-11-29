@@ -65,6 +65,14 @@ class _Parser(argparse.ArgumentParser):
     def error(self, message: str):
         raise _UsageError(message, self.format_usage().rstrip())
 
+    def print_help(self, file=None):
+        """--help's text through _write: argparse's own write drops an
+        OSError, so a failed write would exit 0 (FLED-0104)."""
+        if file is None:
+            _write(self.format_help())
+        else:
+            super().print_help(file)
+
 
 class _UsageError(ledger.LedgerError):
     """A bad argument, and the command's usage to print after it. The usage
@@ -480,10 +488,6 @@ def main(argv: list[str] | None = None) -> int:
         _complain(error)
         return ERROR
     except SystemExit as stop:  # --help prints and stops
-        try:
-            _flush()
-        except _WriteFailed as failed:
-            return _failed_write(failed.error, ERROR)
         return stop.code if isinstance(stop.code, int) else ERROR
     except _WriteFailed as failed:  # standard output closed early, or the disk is full
         return _failed_write(failed.error, ERROR)
@@ -544,10 +548,6 @@ def _bisect_main(argv: list[str]) -> int:
     except ledger.LedgerError as error:
         _complain(error)
     except SystemExit as stop:  # --help prints and stops; anything else says so
-        try:
-            _flush()
-        except _WriteFailed as failed:
-            return _failed_write(failed.error, STOP)
         if stop.code:
             print(f"frameledger: stopped ({stop.code})", file=sys.stderr)
     except _WriteFailed as failed:
@@ -586,8 +586,7 @@ def _os_error(error: OSError) -> ledger.LedgerError:
 
 
 def _write(text: str) -> None:
-    """Print `text` and flush it now, so a write that fails raises here and
-    not at exit, where Python would end with 120."""
+    """Print `text` and flush it now."""
     if sys.stdout is None:  # standard output was closed before the start
         return
     try:
@@ -599,7 +598,7 @@ def _write(text: str) -> None:
 
 def _flush() -> None:
     """Flush standard output now, so a write that fails raises here and not
-    at exit. Also for what argparse printed itself: --help's text."""
+    at exit, where Python would end with 120."""
     if sys.stdout is None:
         return
     try:
@@ -617,8 +616,8 @@ def _write_bytes(data: bytes) -> None:
     raw = getattr(sys.stdout, "buffer", None)
     if raw is None:  # a caller's own text stream, which has no bytes under it
         return _write(data.decode("utf-8"))
+    _flush()
     try:
-        sys.stdout.flush()
         raw.write(data)
         raw.flush()
     except OSError as error:
