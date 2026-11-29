@@ -2700,7 +2700,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: ut-ants-review-2026-11-25.
 
-- 🚧 [FLED-0107] **The pre-commit hook is the skeleton's current one.**
+- ✅ [FLED-0107] **The pre-commit hook is the skeleton's current one.**
   .githooks/pre-commit is an older copy of
   ~/.claude/skeleton/files/.githooks/pre-commit, which checks links
   against the index, skips fenced code and follows renames. Two gaps
@@ -2721,6 +2721,13 @@ re-checked against the source before its fix.
   gaps (measured: a failing git diff, show or grep passes it too), so
   every index read goes through g(), which fails the hook at the end.
   Out for review.
+  7d140d8 (2026-11-29): reviews of c202528 folded (Vestige, UT Ants,
+  DOOM Ants, ExperiRays). No reader stops git short, so SIGPIPE no
+  longer blocks a good commit; the user's git settings no longer change
+  what is read; a copy in a renamed file is diffed with its old name;
+  outside a work tree the hook fails. The link check stays index-based
+  beside scripts/check_docs.py, which reads the working tree at the
+  gate.
   **Layman:** Bring this project's document check up to date with the shared starter version.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
