@@ -7,7 +7,6 @@ standing in for the engine.
 """
 
 import contextlib
-import errno
 import io
 import json
 import os
@@ -22,6 +21,7 @@ import pytest
 
 import alternate
 from compare_runs import alike, run_text
+from dead_streams import DeadStream
 
 
 def command_line(words: list[str]) -> str:
@@ -639,35 +639,18 @@ def test_a_standard_error_with_no_descriptor_is_not_the_commands_fault(tmp_path,
         alternate.run_all({"old": "echo x > {run}"}, alternate.plan(str(tmp_path), ["old"], 1, 0))
 
 
-class HungUp(io.TextIOBase):
-    """A standard error whose terminal has gone: writes fail with EIO, and
-    its descriptor is a file the test owns, for the commands to inherit."""
-
-    def __init__(self, descriptor: int):
-        self.descriptor = descriptor
-
-    def writable(self):
-        return True
-
-    def write(self, text):
-        raise OSError(errno.EIO, "Input/output error")
-
-    def fileno(self):
-        return self.descriptor
-
-
 def test_a_dead_standard_error_leaves_the_runs_going(tmp_path, monkeypatch):
     """FLED-0106: a progress line that cannot be written is dropped, and
     the runs go on."""
     with open(tmp_path / "stderr", "w") as kept:
-        monkeypatch.setattr(sys, "stderr", HungUp(kept.fileno()))
+        monkeypatch.setattr(sys, "stderr", DeadStream(kept.fileno()))
         planned = alternate.plan(str(tmp_path), ["old"], 2, 0)
         assert alternate.run_all({"old": "echo x > {run}"}, planned) is None
     assert all(os.path.exists(run.path) for run in planned)
 
 
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full on this system")
-def test_standard_error_on_a_full_disk(tmp_path):
+def test_standard_error_on_a_full_disk_during_alternate(tmp_path):
     """FLED-0106: with standard error on a full disk, every run still goes
     and the exit is the compare's, never Python's 1 or 120."""
     bench = Bench(tmp_path)

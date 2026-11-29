@@ -1,5 +1,6 @@
 """Commands, flags and the exit ladder (docs/design.md § Exit codes)."""
 
+import contextlib
 import errno
 import io
 import json
@@ -13,6 +14,7 @@ import pytest
 import cli
 import ledger
 import selftest
+from dead_streams import DeadStream
 
 ROOT = Path(__file__).parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -267,17 +269,6 @@ def test_failed_write_dev_full():
         assert b"the output could not be written" in done.stderr, args
 
 
-class DeadStream(io.TextIOBase):
-    """A standard error after a hangup: every write fails with EIO, and it
-    has no descriptor to point elsewhere, so each line fails on its own."""
-
-    def writable(self):
-        return True
-
-    def write(self, text):
-        raise OSError(errno.EIO, "Input/output error")
-
-
 def refused(*args):
     raise ledger.LedgerError("refused")
 
@@ -308,10 +299,29 @@ def test_a_dead_standard_error_keeps_the_exit_code(monkeypatch, argv, patch, cod
 
 
 def test_a_dead_standard_error_after_a_failed_write(monkeypatch):
-    """FLED-0106: the failed write's own message cannot fail either."""
+    """FLED-0106: the failed write's own message cannot fail either. With
+    no descriptor, neither stream can be pointed away, so the message
+    meets the dead standard error."""
     monkeypatch.setattr(sys, "stdout", DeadStream())
     monkeypatch.setattr(sys, "stderr", DeadStream())
     assert cli.main(["check", RUN]) == 3
+
+
+def test_a_failed_write_is_said_when_standard_output_cannot_be_pointed_away(capsys, monkeypatch):
+    """FLED-0106: standard output with no descriptor cannot be pointed at
+    the null device; the failed write is still said."""
+    monkeypatch.setattr(sys, "stdout", DeadStream())
+    assert cli.main(["check", RUN]) == 3
+    assert "frameledger: the output could not be written" in capsys.readouterr().err
+
+
+def test_a_closed_standard_error(monkeypatch):
+    """FLED-0106: print to a closed stream raises ValueError, not OSError.
+    No run of the analyser closes it, but a caller in-process can."""
+    closed = io.StringIO()
+    closed.close()
+    monkeypatch.setattr(sys, "stderr", closed)
+    assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
 
 
 def test_no_standard_error_is_not_standard_output(capsys, monkeypatch):
@@ -322,31 +332,125 @@ def test_no_standard_error_is_not_standard_output(capsys, monkeypatch):
     assert capsys.readouterr().out == ""
 
 
+def opening_the_null_device(monkeypatch, opened):
+    """os.open, with each descriptor it gives for the null device run
+    through `opened`, which returns the descriptor to hand back."""
+    real = os.open
+
+    def open_(path, flags, *args):
+        if path != os.devnull:
+            return real(path, flags, *args)
+        return opened(real(path, flags, *args))
+
+    monkeypatch.setattr(os, "open", open_)
+
+
+def test_no_null_device_keeps_the_exit_code(tmp_path, monkeypatch):
+    """FLED-0106: out of descriptors, the null device cannot be opened;
+    the exit is still frameledger's own."""
+    def out_of_descriptors(null):
+        os.close(null)
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    with open(tmp_path / "stderr", "w") as kept:
+        monkeypatch.setattr(sys, "stderr", DeadStream(kept.fileno()))
+        opening_the_null_device(monkeypatch, out_of_descriptors)
+        assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
+
+
+def test_a_descriptor_that_cannot_be_replaced_keeps_the_exit_code(tmp_path, monkeypatch):
+    """FLED-0106: pointing standard error at the null device can fail too;
+    the exit is still frameledger's own. Only that descriptor is refused:
+    pytest's capture calls os.dup2 as well."""
+    real = os.dup2
+
+    with open(tmp_path / "stderr", "w") as kept:
+        number = kept.fileno()
+
+        def refused(null, descriptor, *args):
+            if descriptor == number:
+                raise OSError(errno.EBADF, "Bad file descriptor")
+            return real(null, descriptor, *args)
+
+        monkeypatch.setattr(sys, "stderr", DeadStream(number))
+        monkeypatch.setattr(os, "dup2", refused)
+        assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
+
+
+def test_no_descriptor_is_left_open(tmp_path, monkeypatch):
+    """FLED-0106: each null device opened to point a stream away is
+    closed again: standard error's on each failed line, and none for a
+    standard output with no descriptor."""
+    given = []
+
+    def recorded(descriptor):
+        given.append(descriptor)
+        return descriptor
+
+    with open(tmp_path / "stderr", "w") as kept:
+        monkeypatch.setattr(sys, "stdout", DeadStream())
+        monkeypatch.setattr(sys, "stderr", DeadStream(kept.fileno()))
+        opening_the_null_device(monkeypatch, recorded)
+        assert cli.main(["check", RUN]) == 3
+        left = []
+        for descriptor in given:
+            try:
+                os.fstat(descriptor)
+                left.append(descriptor)
+            except OSError:
+                pass
+    assert given and not left
+
+
+def test_a_descriptor_the_null_device_took_is_kept(tmp_path, monkeypatch):
+    """FLED-0106: with standard error's descriptor closed, opening the
+    null device takes its number, so it is the null device already, and
+    closing it would close standard error again (UT Ants)."""
+    with open(tmp_path / "stderr", "w") as kept:
+        descriptor = os.dup(kept.fileno())
+
+    def same_number(null):  # what the system does when the descriptor was closed
+        os.dup2(null, descriptor)
+        os.close(null)
+        return descriptor
+
+    monkeypatch.setattr(sys, "stderr", DeadStream(descriptor))
+    opening_the_null_device(monkeypatch, same_number)
+    try:
+        assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
+        os.fstat(descriptor)  # still open
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
+
+
 @pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full on this system")
-@pytest.mark.parametrize(("args", "stdout", "code"), [
-    (["floor", "--fps", "0", "x.csv"], subprocess.DEVNULL, 3),
-    (["bisect", "--bogus"], subprocess.DEVNULL, 128),
-    (["check", RUN], "closed", 3),  # the failed write's message, too
-    (BISECT, "closed", 128),
+@pytest.mark.parametrize(("args", "stdout_closed", "code"), [
+    (["floor", "--fps", "0", "x.csv"], False, 3),
+    (["bisect", "--bogus"], False, 128),
+    (["check", RUN], True, 3),
+    (BISECT, True, 128),
 ], ids=["setup error", "bisect setup error", "failed write", "bisect failed write"])
-def test_standard_error_on_a_full_disk(args, stdout, code):
+def test_standard_error_on_a_full_disk(args, stdout_closed, code):
     """FLED-0106: with standard error on a full disk, the text left in its
     buffer would fail again at exit, with Python's 120. The exit is
-    frameledger's own."""
-    reader, writer = os.pipe()
-    os.close(reader)
+    frameledger's own. Two cases also close standard output, so the line
+    that meets the full disk is the failed write's message."""
+    reader, writer = os.pipe() if stdout_closed else (None, subprocess.DEVNULL)
+    if stdout_closed:
+        os.close(reader)
     try:
         with open("/dev/full", "w") as full:
             done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
-                                  stdout=writer if stdout == "closed" else stdout, stderr=full,
-                                  stdin=subprocess.DEVNULL, check=False)
+                                  stdout=writer, stderr=full, stdin=subprocess.DEVNULL, check=False)
     finally:
-        os.close(writer)
+        if stdout_closed:
+            os.close(writer)
     assert done.returncode == code
 
 
 @pytest.mark.parametrize(("args", "code"), [(["check", "--bogus"], 3), (["bisect", "--bogus"], 128)])
-def test_standard_error_a_closed_pipe(args, code):
+def test_standard_error_on_a_closed_pipe(args, code):
     """FLED-0118: `2>&1 | head` under git bisect run, the reader gone
     before the error is written. Python's 120 would read as bad."""
     reader, writer = os.pipe()

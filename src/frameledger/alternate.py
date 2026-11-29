@@ -129,7 +129,10 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
 def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str | None]:
     """(exit code, why the run failed), the reason None when it did not.
     The engine's output goes to standard error, so --json output is never
-    mixed with it. The command gets its own process group, so a stop
+    mixed with it. Once standard error cannot be written, standard_error
+    points it at the null device and the engine's output follows; nothing
+    judged reads it. A command already running keeps the dead one, and if
+    it dies of that, its run fails as any run does. The command gets its own process group, so a stop
     reaches every process it started, a wrapper's engine included; the
     terminal's Ctrl-C then reaches only this process, which passes it
     on."""

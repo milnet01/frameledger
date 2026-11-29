@@ -1,10 +1,11 @@
 """Lines on standard error that cannot change the exit code.
 
-After a hangup, or onto a full disk, a write to standard error fails. The
-error would leave the handler printing it and end the analyser with
-Python's 1, and the text left in the buffer would fail again at exit with
-120. So a standard error that cannot be written is pointed at the null
-device, and nothing more is said (FLED-0106).
+After a hangup, onto a full disk, or into a pipe whose reader has gone, a
+write to standard error fails. The OSError would escape whichever of
+cli.main's handlers was printing, so the analyser would end with Python's
+1, and text still buffered would fail again at exit with 120. So a
+standard error that cannot be written is pointed at the null device, and
+nothing more is said (FLED-0106).
 """
 
 from __future__ import annotations
@@ -15,27 +16,33 @@ import sys
 
 def say(line: str) -> None:
     """Print `line` on standard error, or nothing when it cannot be
-    written. With no standard error at all (None, as under pythonw),
-    print would write to standard output instead, so it is skipped."""
+    written. With no standard error (None, as under pythonw), nothing is
+    printed: print(file=None) writes to sys.stdout."""
     if sys.stderr is None:
         return
     try:
         print(line, file=sys.stderr, flush=True)
-    except OSError:
-        _to_null()
+    except (OSError, ValueError):  # ValueError: a closed stream, which only a caller in-process can hand us
+        to_null(sys.stderr)
 
 
-def _to_null() -> None:
-    """Point standard error's descriptor at the null device, so the text
-    still buffered is flushed there at exit, and so are a command's
-    outputs that alternate passes the same descriptor. A stream with no
-    descriptor is left as it is."""
+def to_null(stream) -> None:
+    """Point `stream`'s descriptor at the null device, so text still
+    buffered is written there at exit (the signal module's note on
+    SIGPIPE). alternate hands standard error's descriptor to each command
+    it starts, so the commands started after this write there too. A
+    stream with no descriptor, or a null device that cannot be opened,
+    is left as it is."""
     try:
-        descriptor = sys.stderr.fileno()
+        descriptor = stream.fileno()
+        null = os.open(os.devnull, os.O_WRONLY)
     except (OSError, ValueError):
         return
-    null = os.open(os.devnull, os.O_WRONLY)
+    if null == descriptor:  # the descriptor was closed and the open took its number: it is the null device now
+        return
     try:
         os.dup2(null, descriptor)
+    except OSError:
+        pass
     finally:
         os.close(null)

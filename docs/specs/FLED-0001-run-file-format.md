@@ -3471,9 +3471,18 @@ breaks.
   *Test:* `tests/test_cli.py::test_failed_write_closed_pipe`,
   `tests/test_cli.py::test_failed_write_dev_full`,
   `tests/test_cli.py::test_a_dead_standard_error_keeps_the_exit_code`,
+  `tests/test_cli.py::test_a_dead_standard_error_after_a_failed_write`,
+  `tests/test_cli.py::test_a_failed_write_is_said_when_standard_output_cannot_be_pointed_away`,
+  `tests/test_cli.py::test_a_closed_standard_error`,
+  `tests/test_cli.py::test_no_standard_error_is_not_standard_output`,
+  `tests/test_cli.py::test_no_null_device_keeps_the_exit_code`,
+  `tests/test_cli.py::test_a_descriptor_that_cannot_be_replaced_keeps_the_exit_code`,
+  `tests/test_cli.py::test_no_descriptor_is_left_open`,
+  `tests/test_cli.py::test_a_descriptor_the_null_device_took_is_kept`,
   `tests/test_cli.py::test_standard_error_on_a_full_disk`,
-  `tests/test_cli.py::test_standard_error_a_closed_pipe` and
-  `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going`.
+  `tests/test_cli.py::test_standard_error_on_a_closed_pipe`,
+  `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going` and
+  `tests/test_alternate.py::test_standard_error_on_a_full_disk_during_alternate`.
   *Breaks when:* Python's exit 120 on a failed flush, or 1 from a
   failed line on standard error, reaches `git bisect run`, which reads
   it as bad.
@@ -5084,7 +5093,7 @@ it on each release they pin.
 | INV-49 | `tests/test_bisect.py::test_runs_must_match` |
 | INV-50 | `tests/test_bisect.py::test_reference_floor` |
 | INV-51 | `tests/test_bisect.py::test_tested_straddle` |
-| INV-52 | `tests/test_cli.py::test_failed_write_closed_pipe`, `tests/test_cli.py::test_failed_write_dev_full`, `tests/test_cli.py::test_a_dead_standard_error_keeps_the_exit_code`, `tests/test_cli.py::test_standard_error_on_a_full_disk`, `tests/test_cli.py::test_standard_error_a_closed_pipe`, `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going` |
+| INV-52 | `tests/test_cli.py::test_failed_write_closed_pipe`, `tests/test_cli.py::test_failed_write_dev_full`, `tests/test_cli.py::test_a_dead_standard_error_keeps_the_exit_code`, `tests/test_cli.py::test_a_dead_standard_error_after_a_failed_write`, `tests/test_cli.py::test_a_failed_write_is_said_when_standard_output_cannot_be_pointed_away`, `tests/test_cli.py::test_a_closed_standard_error`, `tests/test_cli.py::test_no_standard_error_is_not_standard_output`, `tests/test_cli.py::test_no_null_device_keeps_the_exit_code`, `tests/test_cli.py::test_a_descriptor_that_cannot_be_replaced_keeps_the_exit_code`, `tests/test_cli.py::test_no_descriptor_is_left_open`, `tests/test_cli.py::test_a_descriptor_the_null_device_took_is_kept`, `tests/test_cli.py::test_standard_error_on_a_full_disk`, `tests/test_cli.py::test_standard_error_on_a_closed_pipe`, `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going`, `tests/test_alternate.py::test_standard_error_on_a_full_disk_during_alternate` |
 | INV-53 | `tests/test_bisect.py::test_file_lists` |
 | INV-54 | `tests/test_budget.py::test_value_is_reports` |
 | INV-55 | `tests/test_budget.py::test_every_breach_named` |

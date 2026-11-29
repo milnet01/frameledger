@@ -2817,7 +2817,7 @@ re-checked against the source before its fix.
   Closed with FLED-0106 in 7a9c8c0 (2026-11-29), the same root cause:
   with standard error a closed pipe, check --bogus and bisect --bogus
   now exit 3 and 128 (measured 120 and 120 before);
-  tests/test_cli.py::test_standard_error_a_closed_pipe. Out for review
+  tests/test_cli.py::test_standard_error_on_a_closed_pipe (renamed in the review fold). Out for review
   with FLED-0106.
   **Layman:** A bisect run whose error output is cut off must stop the bisect, not mark the commit bad.
   Kind: fix.

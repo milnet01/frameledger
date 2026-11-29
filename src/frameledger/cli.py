@@ -627,13 +627,8 @@ def _write_bytes(data: bytes) -> None:
 
 def _failed_write(error: OSError, code: int) -> int:
     """After a failed write, point standard output at the null device, so the
-    flush at exit has nothing to fail on (the signal module's note on SIGPIPE)."""
-    try:
-        null = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(null, sys.stdout.fileno())
-        os.close(null)
-    except (OSError, ValueError):
-        pass
+    flush at exit has nothing to fail on, then say so on standard error."""
+    standard_error.to_null(sys.stdout)
     standard_error.say(f"frameledger: the output could not be written ({error.strerror or error})")
     return code
 
