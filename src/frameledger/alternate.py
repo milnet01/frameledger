@@ -92,7 +92,7 @@ def check_setup(commands: dict[str, str], out: str, planned: list[Run]) -> None:
 def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
     """Run each command in turn. None when every run finished; otherwise
     § 4.15's `stopped`, after ending the failed command's processes and
-    deleting its file.
+    deleting its file, or naming it when it cannot be deleted.
 
     While the commands run, a stop signal is only recorded, never
     raised, so a stop cannot land between two steps; each wait checks
@@ -112,8 +112,7 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
                       flush=True)
                 exit_code, reason = _run_one(command, run.path, stops)
             if reason:
-                if os.path.isfile(run.path):  # a directory there is not this run's to remove
-                    os.remove(run.path)
+                reason += _deleted(run.path)
                 return {"run": run.name, "command": command, "reason": reason, "exit_code": exit_code,
                         "finished": [done.name for done in planned[:index - 1]]}
         return None
@@ -129,8 +128,11 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     reaches every process it started, a wrapper's engine included; the
     terminal's Ctrl-C then reaches only this process, which passes it
     on."""
-    process = subprocess.Popen(command, shell=True, stdout=sys.stderr.fileno(), start_new_session=POSIX,
-                               creationflags=0 if POSIX else subprocess.CREATE_NEW_PROCESS_GROUP)
+    try:
+        process = subprocess.Popen(command, shell=True, stdout=sys.stderr.fileno(), start_new_session=POSIX,
+                                   creationflags=0 if POSIX else subprocess.CREATE_NEW_PROCESS_GROUP)
+    except OSError as error:  # the system would not start the shell, as when it is out of processes
+        return None, f"the command could not be started ({error.strerror or error})"
     code = _wait(process, stops)
     if code is None:
         return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
@@ -156,6 +158,19 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     if not os.path.exists(path):
         return None, f"the command wrote no file at {path}"
     return code, None
+
+
+def _deleted(path: str) -> str:
+    """Delete a failed run's file. "" once it is gone, or a clause saying
+    it is still there, as on Windows while a process left behind holds it:
+    DIR then holds a file no finished run names (§ 4.15)."""
+    if not os.path.isfile(path):  # none was written; a directory there is not this run's to remove
+        return ""
+    try:
+        os.remove(path)
+    except OSError as error:
+        return f"; its file {path} could not be deleted ({error.strerror or error}) and is still there"
+    return ""
 
 
 def _wait(process: subprocess.Popen, stops: list[int]) -> int | None:

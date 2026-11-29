@@ -574,3 +574,41 @@ def test_an_ignored_hangup_stays_ignored(tmp_path):
     finally:
         signal.signal(signal.SIGHUP, previous)
     assert [p.name for p in tmp_path.iterdir()] == ["old-1.csv"]
+
+
+def test_a_command_that_cannot_start_fails_its_run(tmp_path, monkeypatch):
+    """INV-80: a command the system will not start, as when it is out of
+    processes, fails its run like any other: its reason carries the
+    system's own cause, and the runs before it stay (UT Ants)."""
+    real_popen = subprocess.Popen
+
+    def refuse_new_2(command, **kwargs):
+        if "new-2.csv" in command:
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+        return real_popen(command, **kwargs)
+
+    monkeypatch.setattr(alternate.subprocess, "Popen", refuse_new_2)
+    planned = alternate.plan(str(tmp_path), ["old", "new"], 2, 0)
+    stopped = alternate.run_all({"old": "echo x > {run}", "new": "echo x > {run}"}, planned)
+    assert stopped == {"run": "new-2", "command": f"echo x > {tmp_path / 'new-2.csv'}",
+                       "reason": "the command could not be started (Resource temporarily unavailable)",
+                       "exit_code": None, "finished": ["old-1", "new-1"]}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["new-1.csv", "old-1.csv"]
+
+
+def test_a_file_that_cannot_be_deleted_is_named(tmp_path, monkeypatch):
+    """INV-80: when a failed run's file cannot be deleted, as on Windows
+    while a left-behind engine holds it, the reason says the file is still
+    there, since the folder then holds a run `finished` does not name."""
+    def refuse(path):
+        raise PermissionError(13, "Permission denied", path)
+
+    monkeypatch.setattr(alternate.os, "remove", refuse)
+    planned = alternate.plan(str(tmp_path), ["old"], 1, 0)
+    stopped = alternate.run_all({"old": "echo x > {run} && exit 4"}, planned)
+    path = tmp_path / "old-1.csv"
+    assert stopped is not None and stopped["reason"] == (
+        f"the command exited with code 4; its file {path} could not be deleted (Permission denied) "
+        "and is still there")
+    assert stopped["exit_code"] == 4 and stopped["finished"] == []
+    assert path.is_file()

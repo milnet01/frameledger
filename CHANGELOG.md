@@ -20,6 +20,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `alternate` reports a command the system will not start, as when it is
+  out of processes, as a failed run: "new-2 failed: the command could not
+  be started (…)", with the runs before it kept, where it printed the
+  system's error alone (FLED-0103). A failed run's file that cannot be
+  deleted is named in the reason as still there.
 - `survey --help` says survey ranks runs by their 99th-percentile
   frame time, not by their slowest frames, and so do the README and the
   guide (FLED-0098).

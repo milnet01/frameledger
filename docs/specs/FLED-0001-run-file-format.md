@@ -1879,9 +1879,10 @@ runs a set and 35% at three, both at 2% noise.
   first command starts.
 
 **A run that fails stops the rest**, exit 3, verdict `error`, and
-nothing is compared. A run fails when its command exits with a code
-other than 0, is killed by a signal, or exits 0 and leaves no file at
-its path. Setup has already made sure no file was there before. On
+nothing is compared. A run fails when its command cannot be started
+(the system will not start its shell, as when it is out of processes),
+exits with a code other than 0, is killed by a signal, or exits 0 and
+leaves no file at its path. Setup has already made sure no file was there before. On
 Linux and macOS a run also fails when its command exits 0 but a
 process it started is still running 2 seconds later, since that
 process would overlap the next run (UT Ants). The 2 seconds let a
@@ -1926,8 +1927,11 @@ last run's included. A signal already ignored stays ignored: under
   one, so a stop cannot land between two steps (DOOM Ants).
 - **Then its file, if it left one, is deleted**; a directory there is
   left alone. So the run files left in `DIR` are exactly the runs in
-  `stopped.finished`, and a reader can compare them by hand. To run
-  again, give a new `DIR`, or remove its run files.
+  `stopped.finished`, and a reader can compare them by hand. A file
+  that cannot be deleted, as on Windows while a process left behind
+  still holds it, stays beside them, and the reason ends "; its file
+  … could not be deleted (CAUSE) and is still there", CAUSE being the
+  system's. To run again, give a new `DIR`, or remove its run files.
 
 The text then opens with § 4.10's overrides sentence, when
 `--override` is given; next a sentence naming the run and the reason,
@@ -1936,9 +1940,10 @@ command was killed by signal 11 (SIGSEGV).", "new-2 failed: the
 command exited with code 139, as the shell reports a command killed by
 signal 11 (SIGSEGV).", "new-2 failed: the command left processes
 running.", "new-2 failed: alternate
-was stopped by SIGTERM while it ran." or "new-2 failed: the command
-wrote no file at /…/new-2.csv."; then its filled command, "Its command
-was: …".
+was stopped by SIGTERM while it ran.", "new-2 failed: the command could
+not be started (Resource temporarily unavailable)." or "new-2 failed:
+the command wrote no file at /…/new-2.csv."; then its filled command,
+"Its command was: …".
 
 **Once every run has finished**, the files are compared as
 `compare --old DIR/old-1.csv … --new DIR/new-1.csv …` compares them,
@@ -1967,7 +1972,8 @@ exit 3.
 `out` is `DIR` as an absolute path. `warmup` is `--warmup`. `stopped`
 is null when every run finished. When a run failed, `command` is its
 filled command; `exit_code` is its command's code, or null when it
-wrote no file, was killed by a signal or was stopped, and null, though
+could not be started, wrote no file, was killed by a signal or was
+stopped, and null, though
 the command exited 0, when it left processes running; `finished` names
 the runs before it, warm-ups included, in the order they ran. The result then holds only
 `commands`, `out`, `warmup` and `stopped`.
@@ -3739,7 +3745,12 @@ breaks.
   during a run stops nothing. A process group that refuses a signal is waited for
   as one still ending: macOS refuses one to a group whose processes
   have ended and are not yet collected (FLED-0038). One that refuses
-  through both waits is reported as a group that did not end.
+  through both waits is reported as a group that did not end. With
+  new-2's command refused by the system as it starts: the reason is
+  "the command could not be started (CAUSE)", `exit_code` is null,
+  and `stopped.finished` is old-1, new-1. With a failed run's file
+  refused deletion: the reason ends by naming the file as still
+  there, and the file remains.
   *Test:* `tests/test_alternate.py::test_failed_run_stops`,
   `tests/test_alternate.py::test_stopped_text_is_its_sentences`,
   `tests/test_alternate.py::test_killed_command_names_its_signal`,
@@ -3750,7 +3761,9 @@ breaks.
   `tests/test_alternate.py::test_an_ignored_hangup_stays_ignored`,
   `tests/test_alternate.py::test_interrupted_run_stops`,
   `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`,
-  `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, and
+  `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`,
+  `tests/test_alternate.py::test_a_command_that_cannot_start_fails_its_run`,
+  `tests/test_alternate.py::test_a_file_that_cannot_be_deleted_is_named`, and
   `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group`,
   which asks macOS itself and runs only there. Nothing here
   tests a process that survives SIGKILL.
