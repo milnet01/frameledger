@@ -2672,7 +2672,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: ut-ants-review-2026-11-25.
 
-- 📋 [FLED-0106] **A dead standard error after a hangup never turns exit 3 into Python's 1.**
+- 🚧 [FLED-0106] **A dead standard error after a hangup never turns exit 3 into Python's 1.**
   UT Ants, reviewing FLED-0091 (2026-11-25), low priority. Verified by
   read:
   - cli.py: _complain, _print_fault and bisect's "frameledger:
@@ -2685,6 +2685,12 @@ re-checked against the source before its fix.
     It comes before that run's command starts, so nothing is left
     running, but no stopped result is given and the exit is 1. Guard
     it: a dead stderr means no progress lines.
+  7a9c8c0 (2026-11-29): standard_error.say prints a line on standard
+  error and, when it cannot be written, points the descriptor at the
+  null device, so later lines and the exit flush cannot fail. Every
+  stderr line goes through it, alternate's progress line too. INV-52
+  amended. Out for review with Vestige, UT Ants, DOOM Ants and
+  ExperiRays.
   **Layman:** If the terminal is gone, frameledger still ends with its own error code instead of a generic crash code.
   Kind: fix.
   Source: ut-ants-review-2026-11-25.
@@ -2798,7 +2804,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: review-2026-11-29 FLED-0103, all four reviewers.
 
-- 📋 [FLED-0118] **A closed standard error exits 120, and 120 under bisect reads as bad.**
+- 🚧 [FLED-0118] **A closed standard error exits 120, and 120 under bisect reads as bad.**
   Found by DOOM Ants and Vestige reviewing FLED-0104; older than it.
   With standard error a pipe whose reader is gone, `check --bogus` and
   `bisect --bogus` both exit 120 (checked 2026-11-29): _complain,
@@ -2808,6 +2814,11 @@ re-checked against the source before its fix.
   different stream, and the fix (what to do when the error report itself
   cannot be written) is a decision of its own. FLED-0103's fold left the
   alternate progress print's case alone for the same reason.
+  Closed with FLED-0106 in 7a9c8c0 (2026-11-29), the same root cause:
+  with standard error a closed pipe, check --bogus and bisect --bogus
+  now exit 3 and 128 (measured 120 and 120 before);
+  tests/test_cli.py::test_standard_error_a_closed_pipe. Out for review
+  with FLED-0106.
   **Layman:** A bisect run whose error output is cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0104 review (DOOM Ants, Vestige), 2026-11-29.
