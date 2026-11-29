@@ -2628,7 +2628,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: review-2026-11-24 lane 03, queued by FLED-0089.
 
-- 📋 [FLED-0104] **--help into a closed pipe exits 120, and 120 under bisect reads as bad.**
+- 🚧 [FLED-0104] **--help into a closed pipe exits 120, and 120 under bisect reads as bad.**
   Found next door during FLED-0089, present at eb40de0 too. argparse's
   --help buffers its text; the flush at exit fails on a closed pipe, so
   Python exits 120, outside main's handlers. `frameledger check --help`
@@ -2637,6 +2637,10 @@ re-checked against the source before its fix.
   line, and INV-52 says a failed write never reads as a verdict; git
   bisect run reads 120 as bad. Fix: flush standard output inside the
   SystemExit handlers, through _write, so a failure reaches _failed_write.
+  Fixed in a commit "FLED-0104: --help into a closed pipe fails the
+  write, not exit 120" (2026-11-29): both SystemExit handlers flush
+  standard output, and a failure is a failed write, exit 3 or 128 under
+  bisect. Out for review with the engines and ExperiRays.
   **Layman:** Asking a bisect run for help with its output cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0089 sweep, 2026-11-24.
