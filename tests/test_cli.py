@@ -242,8 +242,10 @@ BISECT = ["bisect", "--tested", RUN, "--measure", "frame/wall", "--kind", "view"
 def test_failed_write_closed_pipe():
     """INV-52: a write that fails never reads as a verdict: Python's own
     exit on a failed flush is 120, which git bisect run reads as bad. A
-    fault would give the same codes, so the message is checked too."""
-    for args, code in ((BISECT, 128), (["check", RUN], 3)):
+    fault would give the same codes, so the message is checked too.
+    --help prints through argparse, not _write (FLED-0104)."""
+    for args, code in ((BISECT, 128), (["check", RUN], 3), (["bisect", "--help"], 128),
+                       (["check", "--help"], 3), (["--help"], 3)):
         done = closed_pipe(args)
         assert done.returncode == code, args
         assert b"the output could not be written" in done.stderr, args

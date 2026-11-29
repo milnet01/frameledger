@@ -480,6 +480,10 @@ def main(argv: list[str] | None = None) -> int:
         _complain(error)
         return ERROR
     except SystemExit as stop:  # --help prints and stops
+        try:
+            _flush()
+        except _WriteFailed as failed:
+            return _failed_write(failed.error, ERROR)
         return stop.code if isinstance(stop.code, int) else ERROR
     except _WriteFailed as failed:  # standard output closed early, or the disk is full
         return _failed_write(failed.error, ERROR)
@@ -540,6 +544,10 @@ def _bisect_main(argv: list[str]) -> int:
     except ledger.LedgerError as error:
         _complain(error)
     except SystemExit as stop:  # --help prints and stops; anything else says so
+        try:
+            _flush()
+        except _WriteFailed as failed:
+            return _failed_write(failed.error, STOP)
         if stop.code:
             print(f"frameledger: stopped ({stop.code})", file=sys.stderr)
     except _WriteFailed as failed:
@@ -584,6 +592,17 @@ def _write(text: str) -> None:
         return
     try:
         sys.stdout.write(text)
+    except OSError as error:
+        raise _WriteFailed(error) from error
+    _flush()
+
+
+def _flush() -> None:
+    """Flush standard output now, so a write that fails raises here and not
+    at exit. Also for what argparse printed itself: --help's text."""
+    if sys.stdout is None:
+        return
+    try:
         sys.stdout.flush()
     except OSError as error:
         raise _WriteFailed(error) from error

@@ -20,6 +20,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `--help` with its output cut off, as with a pipe whose reader has
+  gone, says the output could not be written and exits 3, or 128 under
+  `bisect`, where it exited 120, which `git bisect run` reads as a bad
+  commit (FLED-0104).
 - `alternate` reports a command the system will not start, as when it is
   out of processes, as a failed run: "new-2 failed: the command could not
   be started (…)", with the runs before it kept, where it printed the
