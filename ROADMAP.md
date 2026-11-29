@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=116 -->
+<!-- ants-roadmap-id-high-water: FLED=117 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2598,7 +2598,7 @@ re-checked against the source before its fix.
   Kind: optimize.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0103] **An alternate command that cannot start, or a run file that cannot be removed, ends as a failed run.**
+- ✅ [FLED-0103] **An alternate command that cannot start, or a run file that cannot be removed, ends as a failed run.**
   Split from FLED-0089 (review-code lane 03, cli.py:449). FLED-0089 made
   any OSError name its own cause, exit 3. Still open: alternate.py:127's
   Popen (fork failing; CreateProcess failing) and alternate.py:111's
@@ -2619,6 +2619,11 @@ re-checked against the source before its fix.
   ExperiRays. A command that cannot start ends "the command could not
   be started (CAUSE)", exit_code null, no verdict; a failed run's file
   that cannot be deleted is named in the reason as still there.
+  Reviews folded 2026-11-29 (all four said adopt): the cause names
+  the file the system names; standard error's descriptor taken before
+  the start; a taskkill that cannot run ends cmd.exe alone and says so;
+  127 and 126 (9009 on Windows) read as the shell's. A `stopped` key for
+  an undeleted file is filed as considered.
   **Layman:** When frameledger cannot start an engine run, or cannot clean up after a failed one, it says which run and keeps the usual failed-run report.
   Kind: fix.
   Source: review-2026-11-24 lane 03, queued by FLED-0089.
@@ -2762,6 +2767,18 @@ re-checked against the source before its fix.
   **Layman:** A compare of many long runs needs less memory, if the engines say their runs are long enough to need it.
   Kind: perf.
   Source: review-2026-11-24.
+
+- 💭 [FLED-0117] **alternate's `stopped` result could name a failed run's file that could not be deleted.**
+  From FLED-0103's review (2026-11-29). When a failed run's file
+  cannot be deleted, § 4.15 says so only in `stopped.reason`; DIR then
+  holds a file `stopped.finished` does not name. All four reviewers
+  (Vestige, UT Ants, DOOM Ants, ExperiRays) said the sentence is enough
+  now: no consumer parses `stopped` for leftover files, and a reader
+  trusting `finished` is safe. A key is a FLED-0041 schema change; add
+  it when a consumer needs to clean up DIR from a script.
+  **Layman:** If a tool ever needs to tidy up after a failed comparison run, the machine-readable result could list a file frameledger could not delete.
+  Kind: enhancement.
+  Source: review-2026-11-29 FLED-0103, all four reviewers.
 
 ## 1.0.0 — fully working
 
