@@ -38,6 +38,7 @@ import run_report
 import scenes
 import schemas
 import selftest
+import standard_error
 import stats
 import strict
 import survey
@@ -549,7 +550,7 @@ def _bisect_main(argv: list[str]) -> int:
         _complain(error)
     except SystemExit as stop:  # --help prints and stops; anything else says so
         if stop.code:
-            print(f"frameledger: stopped ({stop.code})", file=sys.stderr)
+            standard_error.say(f"frameledger: stopped ({stop.code})")
     except _WriteFailed as failed:
         return _failed_write(failed.error, STOP)
     except OSError as error:
@@ -566,16 +567,16 @@ def _complain(error: ledger.LedgerError) -> None:
     """A setup error on standard error, cut and cleaned as plain text is
     (§ 4.8): it can quote a baseline file's line, not only the command
     line (Vestige, UT Ants)."""
-    print(f"frameledger: {render.visible(quoting.clip(str(error), STDERR_MOST))}", file=sys.stderr)
+    standard_error.say(f"frameledger: {render.visible(quoting.clip(str(error), STDERR_MOST))}")
     if isinstance(error, _UsageError):  # argparse's text, prog fixed as "frameledger": nothing to clean
-        print(error.usage, file=sys.stderr)
+        standard_error.say(error.usage)
 
 
 def _print_fault() -> None:
     """The traceback of the exception being handled, cleaned line by line
     as all standard error is (§ 4.8): its message can quote a run file."""
     for line in traceback.format_exc().splitlines():
-        print(render.visible(line), file=sys.stderr)
+        standard_error.say(render.visible(line))
 
 
 def _os_error(error: OSError) -> ledger.LedgerError:
@@ -631,9 +632,9 @@ def _failed_write(error: OSError, code: int) -> int:
         null = os.open(os.devnull, os.O_WRONLY)
         os.dup2(null, sys.stdout.fileno())
         os.close(null)
-        print(f"frameledger: the output could not be written ({error.strerror or error})", file=sys.stderr)
     except (OSError, ValueError):
         pass
+    standard_error.say(f"frameledger: the output could not be written ({error.strerror or error})")
     return code
 
 

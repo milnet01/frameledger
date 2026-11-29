@@ -3464,11 +3464,19 @@ breaks.
 
 - **INV-52** — A failed write never reads as a verdict. A bisect whose
   standard output is a pipe closed before it writes, or `/dev/full`,
-  exits 128; `check` in the same case exits 3.
-  *Test:* `tests/test_cli.py::test_failed_write_closed_pipe` and
-  `tests/test_cli.py::test_failed_write_dev_full`.
-  *Breaks when:* Python's exit 120 on a failed flush reaches `git
-  bisect run`, which reads it as bad.
+  exits 128; `check` in the same case exits 3. Standard error that
+  cannot be written, after a hangup, on `/dev/full` or into a pipe whose
+  reader is gone, changes no exit code: what it would say is dropped,
+  and `alternate`'s runs go on.
+  *Test:* `tests/test_cli.py::test_failed_write_closed_pipe`,
+  `tests/test_cli.py::test_failed_write_dev_full`,
+  `tests/test_cli.py::test_a_dead_standard_error_keeps_the_exit_code`,
+  `tests/test_cli.py::test_standard_error_on_a_full_disk`,
+  `tests/test_cli.py::test_standard_error_a_closed_pipe` and
+  `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going`.
+  *Breaks when:* Python's exit 120 on a failed flush, or 1 from a
+  failed line on standard error, reaches `git bisect run`, which reads
+  it as bad.
 
 - **INV-53** — Every file list follows its own flag. `--tested t1.csv
   --good g1 g2 g3 --bad b1 b2 b3 t2.csv` judges `t2.csv` as `bad-4`,
@@ -5076,7 +5084,7 @@ it on each release they pin.
 | INV-49 | `tests/test_bisect.py::test_runs_must_match` |
 | INV-50 | `tests/test_bisect.py::test_reference_floor` |
 | INV-51 | `tests/test_bisect.py::test_tested_straddle` |
-| INV-52 | `tests/test_cli.py::test_failed_write_closed_pipe`, `tests/test_cli.py::test_failed_write_dev_full` |
+| INV-52 | `tests/test_cli.py::test_failed_write_closed_pipe`, `tests/test_cli.py::test_failed_write_dev_full`, `tests/test_cli.py::test_a_dead_standard_error_keeps_the_exit_code`, `tests/test_cli.py::test_standard_error_on_a_full_disk`, `tests/test_cli.py::test_standard_error_a_closed_pipe`, `tests/test_alternate.py::test_a_dead_standard_error_leaves_the_runs_going` |
 | INV-53 | `tests/test_bisect.py::test_file_lists` |
 | INV-54 | `tests/test_budget.py::test_value_is_reports` |
 | INV-55 | `tests/test_budget.py::test_every_breach_named` |

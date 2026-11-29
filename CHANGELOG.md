@@ -20,6 +20,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- An error message that cannot be written, because the terminal has
+  closed, standard error is on a full disk or a pipe whose reader has
+  gone, as with `2>&1 | head`, no longer changes the exit
+  code to Python's 1 or 120: frameledger still exits 3, or 128 under
+  `bisect`, and `alternate` keeps running without its progress lines
+  (FLED-0106, FLED-0118).
 - `--help` with its output cut off, as with a pipe whose reader has
   gone, says the output could not be written and exits 3, or 128 under
   `bisect`, where it exited 120, which `git bisect run` reads as a bad

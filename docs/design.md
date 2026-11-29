@@ -71,6 +71,9 @@ Four parts. The format spec is the only thing the other three share.
   - `presentmon.py` — turns a PresentMon capture into a run file (S25).
   - `atomic.py` — writes a file whole or not at all: an import's run
     file, and the report page.
+  - `standard_error.py` — prints a line on standard error, or nothing
+    when it cannot be written, so a closed terminal or a full disk never
+    changes the exit code (FLED-0106).
   - `generated.py` — reads a run as its application rendered it: frames
     marked `event/generated` left out, unless `--all-frames` keeps them
     (FLED-0001 § 4.20).
@@ -197,6 +200,8 @@ tool, not by any one part.
 - **`generated.py` imports only `ledger.py`.** `compare.py`,
   `survey.py`, `scenes.py`, `variants.py` and `cli.py` import it, so
   every command reads a run the same way.
+- **`standard_error.py` imports no other analyser file.** `cli.py` and
+  `alternate.py` print on standard error only through it.
 - **Only `__main__.py` and the tests import `cli.py`.** The reports
   return results; they never print and never exit.
 - **Only the Python standard library** (N3), and only what Python 3.10

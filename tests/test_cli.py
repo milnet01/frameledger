@@ -1,5 +1,7 @@
 """Commands, flags and the exit ladder (docs/design.md § Exit codes)."""
 
+import errno
+import io
 import json
 import os
 import subprocess
@@ -263,3 +265,95 @@ def test_failed_write_dev_full():
                                   stdout=full, stderr=subprocess.PIPE, check=False)
         assert done.returncode == code, args
         assert b"the output could not be written" in done.stderr, args
+
+
+class DeadStream(io.TextIOBase):
+    """A standard error after a hangup: every write fails with EIO, and it
+    has no descriptor to point elsewhere, so each line fails on its own."""
+
+    def writable(self):
+        return True
+
+    def write(self, text):
+        raise OSError(errno.EIO, "Input/output error")
+
+
+def refused(*args):
+    raise ledger.LedgerError("refused")
+
+
+def bisect_stops(*args):
+    raise SystemExit(2)
+
+
+def faulty(*args):
+    raise RuntimeError("a bug")
+
+
+@pytest.mark.parametrize(("argv", "patch", "code"), [
+    (["floor", "--fps", "0", "x.csv"], None, 3),  # a setup error and its usage, two lines
+    (BISECT, ("_bisect", refused), 128),
+    (BISECT, ("_bisect", bisect_stops), 128),  # "frameledger: stopped (2)"
+    (["check", "x.csv"], ("_dispatch", faulty), 3),  # a fault's traceback
+    (BISECT, ("_bisect", faulty), 128),
+], ids=["setup error", "bisect setup error", "bisect stopped", "fault", "bisect fault"])
+@pytest.mark.fault
+def test_a_dead_standard_error_keeps_the_exit_code(monkeypatch, argv, patch, code):
+    """FLED-0106: a line on standard error that cannot be written is
+    dropped, and the exit stays frameledger's own, never Python's 1."""
+    if patch:
+        monkeypatch.setattr(cli, *patch)
+    monkeypatch.setattr(sys, "stderr", DeadStream())
+    assert cli.main(argv) == code
+
+
+def test_a_dead_standard_error_after_a_failed_write(monkeypatch):
+    """FLED-0106: the failed write's own message cannot fail either."""
+    monkeypatch.setattr(sys, "stdout", DeadStream())
+    monkeypatch.setattr(sys, "stderr", DeadStream())
+    assert cli.main(["check", RUN]) == 3
+
+
+def test_no_standard_error_is_not_standard_output(capsys, monkeypatch):
+    """With no standard error (None, as under pythonw), print would write
+    a setup error to standard output; it is dropped instead (FLED-0106)."""
+    monkeypatch.setattr(sys, "stderr", None)
+    assert cli.main(["floor", "--fps", "0", "x.csv"]) == 3
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no /dev/full on this system")
+@pytest.mark.parametrize(("args", "stdout", "code"), [
+    (["floor", "--fps", "0", "x.csv"], subprocess.DEVNULL, 3),
+    (["bisect", "--bogus"], subprocess.DEVNULL, 128),
+    (["check", RUN], "closed", 3),  # the failed write's message, too
+    (BISECT, "closed", 128),
+], ids=["setup error", "bisect setup error", "failed write", "bisect failed write"])
+def test_standard_error_on_a_full_disk(args, stdout, code):
+    """FLED-0106: with standard error on a full disk, the text left in its
+    buffer would fail again at exit, with Python's 120. The exit is
+    frameledger's own."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        with open("/dev/full", "w") as full:
+            done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+                                  stdout=writer if stdout == "closed" else stdout, stderr=full,
+                                  stdin=subprocess.DEVNULL, check=False)
+    finally:
+        os.close(writer)
+    assert done.returncode == code
+
+
+@pytest.mark.parametrize(("args", "code"), [(["check", "--bogus"], 3), (["bisect", "--bogus"], 128)])
+def test_standard_error_a_closed_pipe(args, code):
+    """FLED-0118: `2>&1 | head` under git bisect run, the reader gone
+    before the error is written. Python's 120 would read as bad."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        done = subprocess.run([sys.executable, "-I", str(ROOT / "src" / "frameledger"), *args],
+                              stdout=subprocess.DEVNULL, stderr=writer, stdin=subprocess.DEVNULL, check=False)
+    finally:
+        os.close(writer)
+    assert done.returncode == code

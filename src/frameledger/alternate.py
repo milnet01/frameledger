@@ -18,6 +18,7 @@ import time
 from typing import NamedTuple
 
 import ledger
+import standard_error
 
 PLACEHOLDER = "{run}"
 # The sides with a flag of their own; a variant's is --variant NAME. A side
@@ -113,8 +114,7 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
             if stops:  # it came between two runs
                 exit_code, reason = None, _stopped_reason(stops[0])
             else:
-                print(f"alternate: running {run.name} ({index} of {len(planned)})", file=sys.stderr,
-                      flush=True)
+                standard_error.say(f"alternate: running {run.name} ({index} of {len(planned)})")
                 exit_code, reason = _run_one(command, run.path, stops)
             if reason:
                 reason += _delete_failed_file(run.path)
