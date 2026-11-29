@@ -129,7 +129,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   JSON `warnings` with one entry each, burying any rarer warning. Each
   is now one entry: the first one's, its message ending "(N more like
   it)", with a new `count` key; no `count` means 1. `compare`, and the
-  scenes and variants built on it, also keep a warning's `rule` now.
+  scenes and variants built on it, also keep a warning's `rule` now. A
+  summary gives a forgiven static number and forgiven rows a sentence
+  each, where the rows' count was added to the static line's sentence.
 - The analyser is faster and holds a run in less memory (FLED-0099).
   `compare --by-scene` reads each run file once, not twice, so it takes
   about half the time. Every command holds a run in less memory, and

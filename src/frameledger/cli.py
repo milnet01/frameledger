@@ -1218,13 +1218,14 @@ def _load(paths: list[str] | None, all_frames: bool) -> list[bisecting.Loaded]:
 
 
 def _notice_sentences(path: str, notices: list[ledger.Notice]) -> list[str]:
-    """One sentence per kind of warning, naming its first line, so a run
-    with a thousand negative values does not open with a thousand lines."""
-    by_code: dict[str, list[ledger.Notice]] = {}
+    """One sentence per kind of warning, a code and its rule, naming its
+    first line, so a run with a thousand negative values does not open
+    with a thousand lines."""
+    by_kind: dict[tuple[str, str | None], list[ledger.Notice]] = {}
     for notice in notices:
-        by_code.setdefault(notice.code, []).append(notice)
+        by_kind.setdefault((notice.code, notice.rule), []).append(notice)
     sentences = []
-    for group in by_code.values():
+    for group in by_kind.values():
         first = group[0]
         where = path if first.line is None else f"{path}, line {first.line}"
         sentences.append(f"{where}: {first.message}{ledger.more_like_it(sum(n.count for n in group))}.")

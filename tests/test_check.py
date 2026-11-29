@@ -555,6 +555,62 @@ def test_a_compared_runs_warnings_keep_their_count_and_rule(capsys, tmp_path):
     assert shown >= {("negative_value", 2, None), ("forgiven_breach", None, "row_quoting")}
 
 
+def frames_after(*frames):
+    """An edit adding a frame/cpu_span and frame/wall row for each frame."""
+    return lambda ls: ls.__setitem__(slice(-1, -1), [f"r1,view:1,{frame},frame,{name},0,{value}"
+                                                    for frame in frames
+                                                    for name, value in (("cpu_span", "8.000"), ("wall", "16.000"))])
+
+
+def each(*edits):
+    def edit(lines):
+        for one in edits:
+            one(lines)
+    return edit
+
+
+PER_ROW = {  # each code § 4.8 lists, given twice in one file
+    ("negative_value", None): per_row_faults,
+    ("unknown_frame_name", None): lambda ls: ls.__setitem__(slice(3, 3), [
+        "r1,view:1,0,frame,swap,0,1.000", "r1,view:1,1,frame,swap,0,1.000"]),
+    ("forgiven_breach", "row_quoting"): lambda ls: ls.__setitem__(slice(2, 2), [
+        'r1,vi"ew:1,0,event,cut,0,1.000', 'r1,vi"ew:1,1,event,cut,0,1.000']),
+    ("frame_missing", None): frames_after(3, 5),
+    ("wall_missing", None): each(lambda ls: ls.remove("r1,view:1,0,frame,wall,0,16.000"), frames_after(2)),
+    ("cpu_span_missing", None): each(lambda ls: ls.remove("r1,view:1,0,frame,cpu_span,0,8.000"),
+                                     lambda ls: ls.remove("r1,view:1,1,frame,cpu_span,0,9.000"),
+                                     dict(WARNINGS)["rows_dropped"]),
+}
+
+
+@pytest.mark.parametrize(("kind", "edit"), PER_ROW.items(), ids=[code for code, _ in PER_ROW])
+def test_each_warning_given_per_row_is_counted(capsys, tmp_path, kind, edit):
+    """FLED-0105, § 4.8: each code a file may give on many rows or frames
+    is one entry, counted, and one sentence; a second file's are its own."""
+    first = edited(tmp_path, edit)
+    second = first.with_name("second.csv")
+    second.write_bytes(first.read_bytes())
+    out = run_check(capsys, first, second)[1]
+    entries = [(w["message"].split(", line")[0], w.get("count"), w.get("rule")) for w in out["warnings"]
+               if (w["code"], w.get("rule")) == kind]
+    assert entries == [(str(first), 2, kind[1]), (str(second), 2, kind[1])]
+    assert sum(s.endswith("(1 more like it).") for s in out["summary"]) == 2
+
+
+def test_each_rule_has_its_own_sentence(capsys, tmp_path):
+    """FLED-0105: a forgiven static number and two forgiven rows are two
+    kinds of warning, so in check's and report's summaries the static
+    line's sentence counts only itself."""
+    rows, static = PER_ROW[("forgiven_breach", "row_quoting")], FORGIVEN["a static number past a double"]
+    path = edited(tmp_path, each(rows, static))  # rows first: the static line moves them
+    code, out = run_check(capsys, path)
+    assert code == 0
+    assert cli.main(["report", "--json", str(path)]) == 0
+    for summary in (out["summary"], json.loads(capsys.readouterr().out)["summary"]):
+        forgiven = [s for s in summary if "forgives it" in s]
+        assert [s.endswith("(1 more like it).") for s in forgiven] == [False, True]
+
+
 @pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
 def test_header_may_be_padded(capsys, tmp_path, ending):
     """INV-97 (Vestige): spaces after a `# frameledger` line's closing

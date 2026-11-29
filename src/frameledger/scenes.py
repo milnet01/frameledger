@@ -74,7 +74,7 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     override_list = [{"field": f, "reason": r} for f, r in overrides.items()]
     # Both forms are kept: text groups the warnings by scene (`_summary`),
     # and JSON's "warnings" is one flat list.
-    scene_notices = [[ledger.Notice.from_entry(w, f"{_named(e)}: {w['message']}") for w in e.pop("warnings")]
+    scene_notices = [[ledger.Notice.from_entry(w, f"{_named(e)}: ") for w in e.pop("warnings")]
                      for e in scenes]
     said = [f"{_named(e)}: {sentence}" for e in scenes for sentence in e.pop("generated")]
     unused_notices = compare.unused_override_notices([f for f in overrides if f in unused])

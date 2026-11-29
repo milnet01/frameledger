@@ -336,3 +336,21 @@ def test_judged_count(capsys, tmp_path):
     table = text.split("Scenes, the largest slowdown first:\n")[1].splitlines()
     assert len(table) == 7  # the column names, then a to f
     assert all(len(line) <= 100 for line in table)
+
+
+def test_a_scenes_warnings_keep_their_count_and_rule(capsys, tmp_path):
+    """FLED-0105: compare --by-scene lists each run's warnings under the
+    scene's name, and keeps a counted warning's `count` and a
+    forgiven_breach's `rule` (FLED-0001 § 4.8)."""
+    files = Files(tmp_path)
+
+    def run(minute: int) -> str:
+        text = run_text("a", f"r{minute}", f"2026-11-04T12:{minute:02d}:00Z",
+                        {"view:1": {**alike(10.0), ("frame", "swap"): 1.0}})
+        quoted = "".join(f'r{minute},vi"ew:1,{frame},event,cut,0,1.000\n' for frame in (0, 1))
+        return files.write(text.replace("# frameledger-close", quoted + "# frameledger-close"))
+
+    _, out = by_scene(capsys, [run(m) for m in (0, 2, 4)], [run(m) for m in (1, 3, 5)])
+    counted = [(w["code"], w.get("count"), w.get("rule")) for w in out["warnings"]
+               if w["message"].startswith("a: old-1: ") and w["code"] != "cut_in_stretch"]
+    assert counted == [("unknown_frame_name", FRAMES, None), ("forgiven_breach", 2, "row_quoting")]

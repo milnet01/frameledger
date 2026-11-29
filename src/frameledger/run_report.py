@@ -241,14 +241,16 @@ def top_pass(rows: dict) -> str | None:
 
 
 def warning_sentences(notices: list[ledger.Notice]) -> list[str]:
-    """One sentence per kind of warning, as `check` gives, without the path
-    or line; dropped rows and an unfinished run first. A kind in EACH_SAID
-    gets one per warning."""
-    by_code: dict[str, list[ledger.Notice]] = {}
+    """One sentence per kind of warning, a code and its rule, as `check`
+    gives, without the path or line; dropped rows and an unfinished run
+    first. The sentence is the kind's first warning's, and its count is
+    every warning of the kind, so across compare's runs it may name one
+    run and count them all. A code in EACH_SAID gets one per warning."""
+    by_kind: dict[tuple[str, str | None], list[ledger.Notice]] = {}
     for notice in sorted(notices, key=lambda n: n.code not in FIRST_WARNINGS):
-        by_code.setdefault(notice.code, []).append(notice)
+        by_kind.setdefault((notice.code, notice.rule), []).append(notice)
     sentences = []
-    for code, group in by_code.items():
+    for (code, _), group in by_kind.items():
         if code in EACH_SAID:
             sentences += [f"Warning: {notice.message}." for notice in group]
             continue

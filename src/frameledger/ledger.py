@@ -87,17 +87,20 @@ class Notice:
         return entry if self.rule is None else {**entry, "rule": self.rule}
 
     @classmethod
-    def from_entry(cls, entry: dict, message: str) -> Notice:
-        """The Notice an entry() came from, with `message` in place of its
-        own: a command that lists another's warnings under a name of its
-        own keeps their rule and count."""
-        return cls(entry["code"], message.removesuffix(more_like_it(entry.get("count", 1))), rule=entry.get("rule"),
-                   count=entry.get("count", 1))
+    def from_entry(cls, entry: dict, prefix: str = "") -> Notice:
+        """The Notice an entry() came from, its message opening with
+        `prefix`, so a command that lists another's warnings under a name
+        of its own keeps their rule and count. The entry's message ends
+        in entry()'s "(N more like it)", which is taken off, as entry()
+        adds it back. Its line is not kept: an entry has none."""
+        count = entry.get("count", 1)
+        return cls(entry["code"], prefix + entry["message"].removesuffix(more_like_it(count)),
+                   rule=entry.get("rule"), count=count)
 
 
 def more_like_it(count: int) -> str:
     """What a warning standing for `count` rows or frames adds to its
-    message, or to its sentence: " (N more like it)", or nothing for one."""
+    message, or to its sentence: " (2 more like it)" for 3, nothing for 1."""
     return f" ({count - 1} more like it)" if count > 1 else ""
 
 
@@ -251,7 +254,9 @@ class _Reader:
         self.expect = "header"  # then "static", "columns", "rows"
         self.run_id: str | None = None
         self.close_line = 0
-        self.repeated: dict[tuple[str, str | None], int] = {}  # row_notice's (code, rule): its index in notices
+        # row_notice's (code, rule): where its first notice is in run.notices,
+        # which holds while notices are only appended, as they are while reading.
+        self.first_index: dict[tuple[str, str | None], int] = {}
 
     def breach(self, line: int, rule: str, message: str) -> None:
         self.run.breaches.append(Breach(line, rule, message))
@@ -261,11 +266,11 @@ class _Reader:
 
     def row_notice(self, code: str, message: str, line: int, rule: str | None = None) -> None:
         """A warning a file may give on each of many rows or frames: the
-        first is kept and the rest only counted, so one repeated fault
-        cannot bury a rarer one (FLED-0105)."""
-        index = self.repeated.get((code, rule))
+        file's first is kept and the rest only counted, their lines
+        dropped, so one repeated fault cannot bury a rarer one (FLED-0105)."""
+        index = self.first_index.get((code, rule))
         if index is None:
-            self.repeated[(code, rule)] = len(self.run.notices)
+            self.first_index[(code, rule)] = len(self.run.notices)
             self.notice(code, message, line, rule)
         else:
             self.run.notices[index] = replace(self.run.notices[index], count=self.run.notices[index].count + 1)

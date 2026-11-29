@@ -660,10 +660,13 @@ A warning a file may give on each of many rows or frames —
 `negative_value`, `unknown_frame_name`, `forgiven_breach` for
 `row_quoting`, `frame_missing`, `cpu_span_missing` and `wall_missing` —
 is listed once per file, code and rule: the first one's, its message
-ending "(N more like it)", with `count`, how many there are. `count` is
-left out when it is 1, and absent means 1 (FLED-0105, agreed with the
-three engines 2026-11-29). So one repeated fault cannot bury a rarer
-warning.
+ending "(N more like it)", with `count`, how many there are. The first
+is the earliest line's, or for a warning given per frame, the lowest
+frame's. `count` is left out when it is 1, and absent means 1
+(FLED-0105, agreed with the three engines 2026-11-29). So one repeated
+fault cannot bury a rarer warning. A summary gives one sentence per
+code and rule, counting every warning of them, but one per run for
+`outlier_run` and `noisy_run` (§ 4.10).
 
 1% low is 1000 divided by the 99th-percentile `frame/wall`;
 percentiles are nearest-rank.

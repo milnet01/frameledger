@@ -186,8 +186,7 @@ def _own_notices(judged: _Judged, base_warnings: list[dict]) -> list[ledger.Noti
     variant's name. A run's warning already opens with the run's name,
     `no_bloom-1`, and is left as it is (DOOM Ants)."""
     name = judged.entry["name"]
-    return [ledger.Notice.from_entry(w, w["message"] if w["message"].startswith(f"{name}-")
-                                     else f"{name}: {w['message']}")
+    return [ledger.Notice.from_entry(w, "" if w["message"].startswith(f"{name}-") else f"{name}: ")
             for w in judged.warnings if w not in base_warnings]
 
 

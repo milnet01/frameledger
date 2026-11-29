@@ -15,7 +15,7 @@ import cli
 import ledger
 import run_report
 from test_alternate import Bench, analyser, without_added
-from test_compare_scenes import Files
+from test_compare_scenes import FRAMES, Files, run_text
 
 LACKS_NAMED = "none of its runs has a named measure"
 
@@ -534,3 +534,22 @@ def test_base_outlier_is_named_once(capsys, tmp_path):
     found = [w["message"] for w in out["warnings"] if w["code"] == "outlier_run"]
     assert len(found) == 1 and found[0].startswith("base-3 stands apart from the other base runs: ")
     assert sum("stands apart" in s for s in out["summary"]) == 1
+
+
+def test_a_variants_warnings_keep_their_count_and_rule(capsys, tmp_path):
+    """FLED-0105: a variant's own warnings, named by its runs, keep a
+    counted warning's `count` and a forgiven_breach's `rule` (FLED-0001
+    § 4.8)."""
+    files = Files(tmp_path)
+    base = side(files, SAME)
+    swapped = []
+    for number, x in enumerate(SAME):
+        run_id = f"swapped{number}"
+        text = run_text("atrium", run_id, f"2026-11-04T13:0{number}:00Z",
+                        {"view:1": {**rows(x), ("frame", "swap"): 1.0}})
+        quoted = "".join(f'{run_id},vi"ew:1,{frame},event,cut,0,1.000\n' for frame in (0, 1))
+        swapped.append(files.write(text.replace("# frameledger-close", quoted + "# frameledger-close")))
+    _, out = against_base(capsys, base, {"a": swapped})
+    counted = [(w["code"], w.get("count"), w.get("rule")) for w in out["warnings"]
+               if w["message"].startswith("a-1: ") and w["code"] != "cut_in_stretch"]
+    assert counted == [("unknown_frame_name", FRAMES, None), ("forgiven_breach", 2, "row_quoting")]

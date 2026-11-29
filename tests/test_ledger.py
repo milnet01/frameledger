@@ -82,5 +82,5 @@ def test_a_notice_listed_under_another_name_keeps_its_rule_and_count(notice):
     under a name of their own, through Notice.from_entry; the entry each
     then writes is the first's, renamed, its "(N more like it)" said once."""
     entry = notice.entry()
-    renamed = ledger.Notice.from_entry(entry, f"scene: {entry['message']}").entry()
+    renamed = ledger.Notice.from_entry(entry, "scene: ").entry()
     assert renamed == {**entry, "message": f"scene: {entry['message']}"}
