@@ -17,7 +17,7 @@ import json
 import math
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
@@ -75,12 +75,30 @@ class Notice:
     message: str
     line: int | None = None
     rule: str | None = None  # forgiven_breach's rule (FLED-0040 § 4.3); None on every other warning
+    count: int = 1  # how many rows or frames gave it, where one notice stands for them all (FLED-0105)
 
     def entry(self, message: str | None = None) -> dict:
         """The warning as a result lists it (§ 4.8), `message` in place of
-        its own where given; `rule` only where there is one."""
+        its own where given; `rule` only where there is one, and `count`
+        only above 1, its message then ending "(N more like it)"."""
         entry = {"code": self.code, "message": self.message if message is None else message}
+        if self.count > 1:
+            entry.update(message=entry["message"] + more_like_it(self.count), count=self.count)
         return entry if self.rule is None else {**entry, "rule": self.rule}
+
+    @classmethod
+    def from_entry(cls, entry: dict, message: str) -> Notice:
+        """The Notice an entry() came from, with `message` in place of its
+        own: a command that lists another's warnings under a name of its
+        own keeps their rule and count."""
+        return cls(entry["code"], message.removesuffix(more_like_it(entry.get("count", 1))), rule=entry.get("rule"),
+                   count=entry.get("count", 1))
+
+
+def more_like_it(count: int) -> str:
+    """What a warning standing for `count` rows or frames adds to its
+    message, or to its sentence: " (N more like it)", or nothing for one."""
+    return f" ({count - 1} more like it)" if count > 1 else ""
 
 
 class Stop(NamedTuple):
@@ -233,12 +251,24 @@ class _Reader:
         self.expect = "header"  # then "static", "columns", "rows"
         self.run_id: str | None = None
         self.close_line = 0
+        self.repeated: dict[tuple[str, str | None], int] = {}  # row_notice's (code, rule): its index in notices
 
     def breach(self, line: int, rule: str, message: str) -> None:
         self.run.breaches.append(Breach(line, rule, message))
 
     def notice(self, code: str, message: str, line: int | None = None, rule: str | None = None) -> None:
         self.run.notices.append(Notice(code, message, line, rule))
+
+    def row_notice(self, code: str, message: str, line: int, rule: str | None = None) -> None:
+        """A warning a file may give on each of many rows or frames: the
+        first is kept and the rest only counted, so one repeated fault
+        cannot bury a rarer one (FLED-0105)."""
+        index = self.repeated.get((code, rule))
+        if index is None:
+            self.repeated[(code, rule)] = len(self.run.notices)
+            self.notice(code, message, line, rule)
+        else:
+            self.run.notices[index] = replace(self.run.notices[index], count=self.run.notices[index].count + 1)
 
     def line(self, number: int, text: str) -> None:
         if self.close_line:
@@ -361,9 +391,9 @@ class _Reader:
         self._read_row(number, text)
         if len(self.run.breaches) == before and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
             # read as releases before FLED-0090 read it
-            self.notice("forgiven_breach", f"the row '{quoting.clip(text, quoting.LONG_QUOTE)}' has a quote "
-                        "that RFC 4180 does not allow, outside a quoted field or after its closing quote; "
-                        "schema 1 forgives it", number, "row_quoting")
+            self.row_notice("forgiven_breach", f"the row '{quoting.clip(text, quoting.LONG_QUOTE)}' has a quote "
+                            "that RFC 4180 does not allow, outside a quoted field or after its closing quote; "
+                            "schema 1 forgives it", number, "row_quoting")
 
     def _read_row(self, number: int, text: str) -> None:
         try:
@@ -390,15 +420,15 @@ class _Reader:
             return
         rows[key] = row
         if category == "frame" and name not in FRAME_NAMES:
-            self.notice("unknown_frame_name", f"'frame/{name}' is not a frame measure this format "
-                        "defines", number)
+            self.row_notice("unknown_frame_name", f"'frame/{name}' is not a frame measure this format "
+                            "defines", number)
         if category == "frame" and name == "wall" and row.thousandths <= 0:
             self.breach(number, "wall", "frame/wall must be above zero; the timeline cannot be built from it")
         elif (category, name) == ("event", "generated") and row.thousandths != 1000:
             self.breach(number, "generated", f"event/generated must be 1.000, not {value}")
         elif category in SIGNED_CATEGORIES and row.thousandths < 0:
-            self.notice("negative_value", f"{category}/{name} is negative ({value}) on frame {row.frame}, "
-                        "which points to a clock fault", number)
+            self.row_notice("negative_value", f"{category}/{name} is negative ({value}) on frame {row.frame}, "
+                            "which points to a clock fault", number)
 
     def finish(self, line_count: int) -> None:
         if line_count == 0:
@@ -416,18 +446,18 @@ class _Reader:
             if previous is not None and frame != previous + 1:
                 missing = f"frame {previous + 1}" if frame == previous + 2 else \
                     f"frames {previous + 1} to {frame - 1}"
-                self.notice("frame_missing", f"no row names {missing}, so the timeline has a hole "
-                            "there", first_line)
+                self.row_notice("frame_missing", f"no row names {missing}, so the timeline has a hole "
+                                "there", first_line)
             previous = frame
             if ("frame", "cpu_span") not in rows and dropped:
-                self.notice("cpu_span_missing", f"frame {frame} has no frame/cpu_span row, "
-                            "probably among the dropped rows", first_line)
+                self.row_notice("cpu_span_missing", f"frame {frame} has no frame/cpu_span row, "
+                                "probably among the dropped rows", first_line)
             elif ("frame", "cpu_span") not in rows:
                 self.breach(first_line, "cpu_span", f"frame {frame} has no frame/cpu_span row")
             # A wall runs to the next frame's start, so the last frame has none (§ 4.4).
             if ("frame", "wall") not in rows and frame != last:
-                self.notice("wall_missing", f"frame {frame} has no frame/wall row, so the timeline "
-                            "stops there", first_line)
+                self.row_notice("wall_missing", f"frame {frame} has no frame/wall row, so the timeline "
+                                "stops there", first_line)
         if not self.close_line:
             self.notice("unfinished", "the file has no close line: the run did not finish, so the "
                         "engine crashed or was killed")

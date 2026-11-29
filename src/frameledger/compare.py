@@ -10,6 +10,7 @@ tested-1), never by path, in every sentence and warning.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import statistics
 from collections import Counter
@@ -434,7 +435,7 @@ def run_notices(runs: list[Named]) -> list[ledger.Notice]:
     found = []
     for r in runs:
         for notice in r.run.notices + trust.warnings(r.run, run_report.walled_frames(r.run)):
-            found.append(ledger.Notice(notice.code, f"{r.name}: {notice.message}"))
+            found.append(dataclasses.replace(notice, message=f"{r.name}: {notice.message}", line=None))
     return found
 
 

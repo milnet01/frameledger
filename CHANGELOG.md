@@ -121,6 +121,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- A warning a run file gives on many rows or frames is listed once per
+  file, with a count (FLED-0105, decided by Vestige, UT Ants and DOOM
+  Ants). A negative value, an unknown frame name, a forgiven bad quote,
+  a missing frame, a missing frame/cpu_span or a missing frame/wall on
+  thousands of rows filled `check`'s warning list and every command's
+  JSON `warnings` with one entry each, burying any rarer warning. Each
+  is now one entry: the first one's, its message ending "(N more like
+  it)", with a new `count` key; no `count` means 1. `compare`, and the
+  scenes and variants built on it, also keep a warning's `rule` now.
 - The analyser is faster and holds a run in less memory (FLED-0099).
   `compare --by-scene` reads each run file once, not twice, so it takes
   about half the time. Every command holds a run in less memory, and

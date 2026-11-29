@@ -506,6 +506,55 @@ def test_warnings_do_not_fail(capsys, tmp_path, code_name, edit):
     assert len(out["summary"]) == 2  # the warning's sentence, then the verdict
 
 
+def per_row_faults(lines):
+    """Both frames' gpu/shadows negative, and frame 1 an unknown frame name."""
+    lines[lines.index("r1,view:1,0,gpu,shadows,0,4.000")] = "r1,view:1,0,gpu,shadows,0,-4.000"
+    lines[lines.index("r1,view:1,1,gpu,shadows,0,5.000")] = "r1,view:1,1,gpu,shadows,0,-5.000"
+    lines.insert(lines.index("r1,view:1,1,gpu,shadows,0,-5.000"), "r1,view:1,1,frame,swap,0,1.000")
+
+
+def test_a_warning_given_per_row_is_given_once_per_file(capsys, tmp_path):
+    """FLED-0105 (UT Ants; the three engines): a warning a file may give
+    on many rows is one entry per file, code and rule: the first row's,
+    with `count`, so one repeated fault cannot bury a rarer one. A count
+    of 1 is left out."""
+    path = edited(tmp_path, per_row_faults)
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (0, [])
+    first = line_of(path, "r1,view:1,0,gpu,shadows,0,-4.000")
+    assert out["warnings"] == [
+        {"code": "negative_value", "count": 2, "message": f"{path}, line {first}: gpu/shadows is negative "
+         "(-4.000) on frame 0, which points to a clock fault (1 more like it)"},
+        {"code": "unknown_frame_name", "message": f"{path}, line {line_of(path, 'r1,view:1,1,frame,swap,0,1.000')}: "
+         "'frame/swap' is not a frame measure this format defines"}]
+    assert out["summary"][0] == f"{out['warnings'][0]['message']}."
+
+    assert cli.main(["check", str(path)]) == 0
+    listed = capsys.readouterr().out.split("Warnings:\n")[1].splitlines()
+    assert [line.endswith("(1 more like it) (negative_value)") for line in listed] == [True, False]
+
+    assert cli.main(["report", "--json", str(path)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert [(w["code"], w.get("count"), w["message"].endswith("(1 more like it)"))
+            for w in report["warnings"] if w["code"] != "too_few_frames"] == [
+        ("negative_value", 2, True), ("unknown_frame_name", None, False)]
+    assert "Warning: gpu/shadows is negative (-4.000) on frame 0, which points to a clock fault " \
+           "(1 more like it)." in report["summary"]
+
+
+def test_a_compared_runs_warnings_keep_their_count_and_rule(capsys, tmp_path):
+    """FLED-0105: a run's warning, named by its run in compare, keeps its
+    `count`, and a forgiven_breach its `rule` (FLED-0001 § 4.8)."""
+    def edit(lines):
+        per_row_faults(lines)
+        lines.insert(2, 'r1,vi"ew:1,0,event,cut,0,1.000')
+    path = str(edited(tmp_path, edit))
+    assert cli.main(["compare", "--old", path, path, path, "--new", path, path, path, "--json"]) in (0, 2)
+    warnings = json.loads(capsys.readouterr().out)["warnings"]
+    shown = {(w["code"], w.get("count"), w.get("rule")) for w in warnings if w["message"].startswith("old-1: ")}
+    assert shown >= {("negative_value", 2, None), ("forgiven_breach", None, "row_quoting")}
+
+
 @pytest.mark.parametrize("ending", ["\n", "\r\n"], ids=["LF", "CRLF"])
 def test_header_may_be_padded(capsys, tmp_path, ending):
     """INV-97 (Vestige): spaces after a `# frameledger` line's closing

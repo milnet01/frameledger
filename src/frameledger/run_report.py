@@ -252,8 +252,7 @@ def warning_sentences(notices: list[ledger.Notice]) -> list[str]:
         if code in EACH_SAID:
             sentences += [f"Warning: {notice.message}." for notice in group]
             continue
-        more = f" ({len(group) - 1} more like it)" if len(group) > 1 else ""
-        sentences.append(f"Warning: {group[0].message}{more}.")
+        sentences.append(f"Warning: {group[0].message}{ledger.more_like_it(sum(n.count for n in group))}.")
     return sentences
 
 

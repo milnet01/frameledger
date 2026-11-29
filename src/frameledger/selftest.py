@@ -138,7 +138,7 @@ def _checks() -> list[tuple[str, Callable[[], bool]]]:
     return [
         ("a conforming sample has no breaches", lambda: _good().breaches == []),
         ("a negative GPU value is kept and warned on",
-         lambda: [n.code for n in _good().notices] == ["negative_value"] * 4
+         lambda: [(n.code, n.count) for n in _good().notices] == [("negative_value", 4)]
          and _good().frames[0][("gpu", "shadows")].thousandths == -4),
         ("CRLF line endings read the same as LF",
          lambda: ledger.read_bytes(_GOOD.replace(b"\n", b"\r\n"), "sample") == _good()),

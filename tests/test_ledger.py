@@ -71,3 +71,16 @@ def test_newer_schema_raises():
         ledger.read(FIXTURES / "schema-99.csv")
     assert caught.value.line == 1
     assert "schema 99" in str(caught.value) and "schema 1" in str(caught.value)
+
+
+@pytest.mark.parametrize("notice", [
+    ledger.Notice("forgiven_breach", "the row 'x' has a quote", 3, "row_quoting", count=3),
+    ledger.Notice("negative_value", "gpu/x is negative", 5),
+], ids=["counted, with a rule", "one"])
+def test_a_notice_listed_under_another_name_keeps_its_rule_and_count(notice):
+    """FLED-0105: scenes and variants list another command's warnings
+    under a name of their own, through Notice.from_entry; the entry each
+    then writes is the first's, renamed, its "(N more like it)" said once."""
+    entry = notice.entry()
+    renamed = ledger.Notice.from_entry(entry, f"scene: {entry['message']}").entry()
+    assert renamed == {**entry, "message": f"scene: {entry['message']}"}

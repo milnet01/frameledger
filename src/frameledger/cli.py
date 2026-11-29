@@ -1227,8 +1227,7 @@ def _notice_sentences(path: str, notices: list[ledger.Notice]) -> list[str]:
     for group in by_code.values():
         first = group[0]
         where = path if first.line is None else f"{path}, line {first.line}"
-        more = f" ({len(group) - 1} more like it)" if len(group) > 1 else ""
-        sentences.append(f"{where}: {first.message}{more}.")
+        sentences.append(f"{where}: {first.message}{ledger.more_like_it(sum(n.count for n in group))}.")
     return sentences
 
 

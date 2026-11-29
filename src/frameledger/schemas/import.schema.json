@@ -146,6 +146,10 @@
         "rule": {
           "type": "string",
           "description": "Only on forgiven_breach: the format rule the file breaks, static_number or row_quoting. An open set, as code is."
+        },
+        "count": {
+          "type": "integer",
+          "description": "How many rows or frames gave this warning, where one entry stands for them all: the first one's message, ending \"(N more like it)\". 2 or more; absent means 1."
         }
       },
       "required": [
