@@ -2598,7 +2598,7 @@ re-checked against the source before its fix.
   Kind: optimize.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0103] **An alternate command that cannot start, or a run file that cannot be removed, ends as a failed run.**
+- 🚧 [FLED-0103] **An alternate command that cannot start, or a run file that cannot be removed, ends as a failed run.**
   Split from FLED-0089 (review-code lane 03, cli.py:449). FLED-0089 made
   any OSError name its own cause, exit 3. Still open: alternate.py:127's
   Popen (fork failing; CreateProcess failing) and alternate.py:111's
@@ -2614,6 +2614,11 @@ re-checked against the source before its fix.
   conditions: the stopped report carries the OS cause (such as "B: No
   such file or directory"), and an alternate where one side never
   started gives no pass or fail verdict.
+  2026-11-29: fixed in the FLED-0103 commit, spec § 4.15 and INV-80
+  amended; out for review to Vestige, UT Ants, DOOM Ants and
+  ExperiRays. A command that cannot start ends "the command could not
+  be started (CAUSE)", exit_code null, no verdict; a failed run's file
+  that cannot be deleted is named in the reason as still there.
   **Layman:** When frameledger cannot start an engine run, or cannot clean up after a failed one, it says which run and keeps the usual failed-run report.
   Kind: fix.
   Source: review-2026-11-24 lane 03, queued by FLED-0089.
