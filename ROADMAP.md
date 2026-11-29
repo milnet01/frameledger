@@ -2700,7 +2700,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: ut-ants-review-2026-11-25.
 
-- 📋 [FLED-0107] **The pre-commit hook is the skeleton's current one.**
+- 🚧 [FLED-0107] **The pre-commit hook is the skeleton's current one.**
   .githooks/pre-commit is an older copy of
   ~/.claude/skeleton/files/.githooks/pre-commit, which checks links
   against the index, skips fenced code and follows renames. Two gaps
@@ -2716,6 +2716,11 @@ re-checked against the source before its fix.
   lines and pipes into a nested while. Not fixed in FLED-0097: these are
   the lines this item replaces with the skeleton's hook, so a tidy now
   would be thrown away. Check the new hook does not repeat it.
+  c202528 (2026-11-29): the skeleton's hook adopted. It closes the
+  rename gap and the repeated sed; it does not close the git-failure
+  gaps (measured: a failing git diff, show or grep passes it too), so
+  every index read goes through g(), which fails the hook at the end.
+  Out for review.
   **Layman:** Bring this project's document check up to date with the shared starter version.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
