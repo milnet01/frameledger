@@ -1882,8 +1882,8 @@ runs a set and 35% at three, both at 2% noise.
 nothing is compared. A run fails when its command cannot be started
 (the system will not start its shell, as when it is out of processes),
 exits with a code other than 0, is killed by a signal, or exits 0 and
-leaves no file at its path. Setup has already made sure no file was there before. On
-Linux and macOS a run also fails when its command exits 0 but a
+leaves no file at its path. Setup has already made sure no file was
+there before. On Linux and macOS a run also fails when its command exits 0 but a
 process it started is still running 2 seconds later, since that
 process would overlap the next run (UT Ants). The 2 seconds let a
 headless display finish tearing down (DOOM Ants).
@@ -1904,7 +1904,10 @@ last run's included. A signal already ignored stays ignored: under
   Ctrl-C and Ctrl-Break stop it, as SIGINT does. It passes a stop on
   as a Ctrl-Break to the command's group; the kill below is
   `taskkill /T /F`, which ends `cmd.exe` and every process it started
-  (Vestige). Both reach a process only while `cmd.exe` still runs, so
+  (Vestige). When `taskkill` cannot be run, as when it is not on the
+  path or the system is out of processes, only `cmd.exe` is ended, and
+  the reason ends "; taskkill could not be run (CAUSE), so only cmd.exe
+  was ended, and what it started may still be running". Both reach a process only while `cmd.exe` still runs, so
   on Windows a process left behind by a command that has exited is
   neither checked for nor ended. A windowed engine never receives a
   Ctrl-Break, and none can be sent when `alternate` has no console (a
@@ -1927,8 +1930,8 @@ last run's included. A signal already ignored stays ignored: under
   one, so a stop cannot land between two steps (DOOM Ants).
 - **Then its file, if it left one, is deleted**; a directory there is
   left alone. So the run files left in `DIR` are exactly the runs in
-  `stopped.finished`, and a reader can compare them by hand. A file
-  that cannot be deleted, as on Windows while a process left behind
+  `stopped.finished`, unless one cannot be deleted, and a reader can
+  compare them by hand. A file that cannot be deleted, as on Windows while a process left behind
   still holds it, stays beside them, and the reason ends "; its file
   … could not be deleted (CAUSE) and is still there", CAUSE being the
   system's. To run again, give a new `DIR`, or remove its run files.
@@ -1938,12 +1941,20 @@ The text then opens with § 4.10's overrides sentence, when
 "new-2 failed: the command exited with code 4.", "new-2 failed: the
 command was killed by signal 11 (SIGSEGV).", "new-2 failed: the
 command exited with code 139, as the shell reports a command killed by
-signal 11 (SIGSEGV).", "new-2 failed: the command left processes
-running.", "new-2 failed: alternate
+signal 11 (SIGSEGV).", "new-2 failed: the command exited with code
+127, as the shell reports a command it could not find.", "new-2
+failed: the command left processes running.", "new-2 failed: alternate
 was stopped by SIGTERM while it ran.", "new-2 failed: the command could
 not be started (Resource temporarily unavailable)." or "new-2 failed:
 the command wrote no file at /…/new-2.csv."; then its filled command,
-"Its command was: …".
+"Its command was: …". The cause in "could not be started" ends with
+the file the system names, such as a missing `/bin/sh`. The shell's own
+words for a command it could not run go to standard error with the
+engine's output, never into the reason, so the reason reads the codes
+a shell gives for one beside the code: 127, "it could not find", and
+126, "it found but could not run", on Linux and macOS; 9009, "it could
+not find", on Windows. An engine may exit with one of these itself,
+which is why the reading is "as the shell reports".
 
 **Once every run has finished**, the files are compared as
 `compare --old DIR/old-1.csv … --new DIR/new-1.csv …` compares them,
@@ -3748,9 +3759,13 @@ breaks.
   through both waits is reported as a group that did not end. With
   new-2's command refused by the system as it starts: the reason is
   "the command could not be started (CAUSE)", `exit_code` is null,
-  and `stopped.finished` is old-1, new-1. With a failed run's file
-  refused deletion: the reason ends by naming the file as still
-  there, and the file remains.
+  and `stopped.finished` is old-1, new-1; with no shell, the cause
+  ends with the shell's path. With `alternate`'s own standard error
+  having no file descriptor, the error is `alternate`'s, never a run
+  that could not be started. With a failed run's file refused
+  deletion: the reason ends by naming the file as still there, and
+  the file remains. Exit codes 127 and 126 on Linux and macOS, and 9009
+  on Windows, are read as the shell's, and only there.
   *Test:* `tests/test_alternate.py::test_failed_run_stops`,
   `tests/test_alternate.py::test_stopped_text_is_its_sentences`,
   `tests/test_alternate.py::test_killed_command_names_its_signal`,
@@ -3763,7 +3778,9 @@ breaks.
   `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`,
   `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`,
   `tests/test_alternate.py::test_a_command_that_cannot_start_fails_its_run`,
-  `tests/test_alternate.py::test_a_file_that_cannot_be_deleted_is_named`, and
+  `tests/test_alternate.py::test_a_file_that_cannot_be_deleted_is_named`,
+  `tests/test_alternate.py::test_a_standard_error_with_no_descriptor_is_not_the_commands_fault`,
+  `tests/test_alternate.py::test_a_shells_could_not_run_code_is_read`, and
   `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group`,
   which asks macOS itself and runs only there. Nothing here
   tests a process that survives SIGKILL.
@@ -4039,9 +4056,12 @@ breaks.
   `cmd.exe` sends Ctrl-Break for a SIGINT or SIGTERM stop and taskkill
   only for the kill; with no console, a stop sends nothing and raises
   nothing. With SIGKILL absent, as on Windows, the kill is none of the
-  stop signals (UT Ants).
+  stop signals (UT Ants). With `taskkill` not found, or refused by the
+  system, the kill ends `cmd.exe` alone and the reason says what it
+  started may still be running.
   *Test:* `tests/test_alternate.py::test_windows_stop_ends_the_tree`,
   run on Windows only; `tests/test_alternate.py::test_windows_stop_is_never_a_kill`,
+  `tests/test_alternate.py::test_windows_kill_without_taskkill_ends_cmd`,
   `tests/test_alternate.py::test_windows_kill_is_no_stop_signal`.
   *Breaks when:* the stop is not passed on, so the engine that ends
   on Ctrl-Break lasts until the kill; or the kill ends `cmd.exe`

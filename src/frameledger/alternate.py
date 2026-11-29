@@ -8,6 +8,7 @@ no run file: cli.py compares the files once every run has finished.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import signal
@@ -41,6 +42,10 @@ KILL = getattr(signal, "SIGKILL", None)
 GRACE_S = 10  # how long a stopped command has to end before it is killed
 POLL_S = 0.05  # how often a wait checks for a stop
 SETTLE_S = 2  # how long a finished command's leftover processes have to end
+# The codes a shell gives for a command it could not run. An engine may
+# exit with one itself, so a reason gives the shell's reading beside it.
+SHELL_CODES = {126: "it found but could not run", 127: "it could not find"} if POSIX else {
+    9009: "it could not find"}
 
 
 class Run(NamedTuple):
@@ -112,7 +117,7 @@ def run_all(commands: dict[str, str], planned: list[Run]) -> dict | None:
                       flush=True)
                 exit_code, reason = _run_one(command, run.path, stops)
             if reason:
-                reason += _deleted(run.path)
+                reason += _delete_failed_file(run.path)
                 return {"run": run.name, "command": command, "reason": reason, "exit_code": exit_code,
                         "finished": [done.name for done in planned[:index - 1]]}
         return None
@@ -128,11 +133,12 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     reaches every process it started, a wrapper's engine included; the
     terminal's Ctrl-C then reaches only this process, which passes it
     on."""
+    out = sys.stderr.fileno()  # outside the try: a standard error with no descriptor is alternate's fault
     try:
-        process = subprocess.Popen(command, shell=True, stdout=sys.stderr.fileno(), start_new_session=POSIX,
+        process = subprocess.Popen(command, shell=True, stdout=out, start_new_session=POSIX,
                                    creationflags=0 if POSIX else subprocess.CREATE_NEW_PROCESS_GROUP)
     except OSError as error:  # the system would not start the shell, as when it is out of processes
-        return None, f"the command could not be started ({error.strerror or error})"
+        return None, f"the command could not be started ({_cause(error)})"
     code = _wait(process, stops)
     if code is None:
         return None, _stopped_reason(stops[0]) + _end_group(process, stops[0], stops)
@@ -160,10 +166,11 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     return code, None
 
 
-def _deleted(path: str) -> str:
-    """Delete a failed run's file. "" once it is gone, or a clause saying
-    it is still there, as on Windows while a process left behind holds it:
-    DIR then holds a file no finished run names (§ 4.15)."""
+def _delete_failed_file(path: str) -> str:
+    """Delete a failed run's file. Returns "" once it is gone or when none
+    was written, or a clause saying it is still there, as on Windows while
+    a process left behind holds it: DIR then holds a file no finished run
+    names (§ 4.15)."""
     if not os.path.isfile(path):  # none was written; a directory there is not this run's to remove
         return ""
     try:
@@ -171,6 +178,13 @@ def _deleted(path: str) -> str:
     except OSError as error:
         return f"; its file {path} could not be deleted ({error.strerror or error}) and is still there"
     return ""
+
+
+def _cause(error: OSError) -> str:
+    """The system's words for `error`, and the file it names, if any: a
+    missing /bin/sh or COMSPEC is then named."""
+    cause = error.strerror or str(error)
+    return f"{cause}: {os.fsdecode(error.filename)}" if error.filename is not None else cause
 
 
 def _wait(process: subprocess.Popen, stops: list[int]) -> int | None:
@@ -187,13 +201,14 @@ def _end_group(process: subprocess.Popen, signum: int, stops: list[int]) -> str:
     to end, then kill them, and give that GRACE_S too. A further stop
     kills them at once. Returns "" once none is left, or a clause naming
     the group that would not die, as a process stuck in a GPU driver can
-    (UT Ants)."""
+    (UT Ants), or the kill that could only end the shell."""
     seen = len(stops)
     _signal_group(process, signum)
     if not _waited(process, lambda: len(stops) > seen):
-        _signal_group(process, KILL)
+        partial = _signal_group(process, KILL)
         if not _waited(process, lambda: False):
-            return f"; process group {process.pid} did not end after being killed"
+            return f"; process group {process.pid} did not end after being killed" + partial
+        return partial
     return ""
 
 
@@ -208,34 +223,46 @@ def _waited(process: subprocess.Popen, give_up, seconds: float = GRACE_S) -> boo
     return True
 
 
-def _signal_group(process: subprocess.Popen, signum: int | None) -> None:
+def _signal_group(process: subprocess.Popen, signum: int | None) -> str:
+    """Send `signum` to the command's processes. "" but for a Windows kill
+    that could end only cmd.exe: then a clause saying so."""
     if not POSIX:
-        _signal_windows_tree(process, signum)
-        return
+        return _signal_windows_tree(process, signum)
     try:
         os.killpg(process.pid, signum)
     except (ProcessLookupError, PermissionError):  # none left, or none this process may signal: see _group_alive
         pass
+    return ""
 
 
-def _signal_windows_tree(process: subprocess.Popen, signum: int | None) -> None:
+def _signal_windows_tree(process: subprocess.Popen, signum: int | None) -> str:
     """Windows has no signals to send a group (Vestige's review). A stop
     becomes CTRL_BREAK_EVENT, which reaches every process in the command's
     console process group; a kill becomes taskkill /T /F, which ends
     cmd.exe and every process it started that is still running. Both need
     cmd.exe alive: a process whose parent has exited is in no tree. If
     cmd.exe exits between poll() and taskkill, taskkill finds nothing:
-    Popen's open handle keeps the id from being reused (DOOM Ants)."""
+    Popen's open handle keeps the id from being reused (DOOM Ants).
+    taskkill is a process of its own, which the system may refuse to
+    start, or not find; then only cmd.exe is ended, and the clause
+    returned says so (Vestige)."""
     if process.poll() is not None:
-        return
+        return ""
     if signum is KILL:
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        return
+        try:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except OSError as error:
+            with contextlib.suppress(OSError):  # cmd.exe may have ended meanwhile
+                process.kill()
+            return (f"; taskkill could not be run ({_cause(error)}), so only cmd.exe was ended, "
+                    "and what it started may still be running")
+        return ""
     try:
         process.send_signal(signal.CTRL_BREAK_EVENT)
     except OSError:
         pass  # no console (a service, a scheduled task): the kill after GRACE_S ends it (UT Ants)
+    return ""
 
 
 def _group_alive(process: subprocess.Popen) -> bool:
@@ -264,6 +291,8 @@ def _exit_reason(code: int) -> str:
     reason = f"the command exited with code {code}"
     if POSIX and 128 < code < 128 + signal.NSIG:  # how /bin/sh reports a killed command
         reason += f", as the shell reports a command killed by signal {code - 128} ({_signal_name(code - 128)})"
+    elif SHELL_CODES.get(code):  # the shell's own words went to standard error, not into the reason
+        reason += f", as the shell reports a command {SHELL_CODES[code]}"
     return reason
 
 

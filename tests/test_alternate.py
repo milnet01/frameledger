@@ -7,6 +7,7 @@ standing in for the engine.
 """
 
 import contextlib
+import io
 import json
 import os
 import shlex
@@ -428,7 +429,10 @@ class FakeWindowsCommand:
     pid = 4242
 
     def __init__(self, console: bool = True):
-        self.console, self.sent = console, []
+        self.console, self.sent, self.killed = console, [], False
+
+    def kill(self):
+        self.killed = True
 
     def poll(self):
         return None
@@ -457,6 +461,30 @@ def test_windows_stop_is_never_a_kill(monkeypatch, stop, console):
     assert killed == [] and command.sent == (["ctrl-break"] if console else [])
     alternate._signal_windows_tree(command, alternate.KILL)
     assert killed == [["taskkill", "/PID", "4242", "/T", "/F"]]
+
+
+@pytest.mark.parametrize("refusal", [FileNotFoundError(2, "The system cannot find the file specified"),
+                                     OSError(1455, "The paging file is too small")], ids=["no taskkill", "refused"])
+def test_windows_kill_without_taskkill_ends_cmd(monkeypatch, refusal):
+    """INV-95: when taskkill cannot be run, as when it is not on PATH or
+    the system is out of processes, the kill ends cmd.exe alone and says
+    what it started may still be running, rather than escaping (Vestige,
+    UT Ants, DOOM Ants, ExperiRays). Runs anywhere, as the test above."""
+    def refuse(args, **_):
+        raise refusal
+
+    monkeypatch.setattr(alternate.subprocess, "run", refuse)
+    expected = (f"; taskkill could not be run ({refusal.strerror}), so only cmd.exe was ended, "
+                "and what it started may still be running")
+    command = FakeWindowsCommand()
+    assert alternate._signal_windows_tree(command, alternate.KILL) == expected
+    assert command.killed
+    # The clause reaches the reason: the stop's grace runs out, the kill ends cmd.exe.
+    monkeypatch.setattr(alternate, "POSIX", False)
+    waits = iter([False, True])
+    monkeypatch.setattr(alternate, "_waited", lambda *_: next(waits))
+    monkeypatch.setattr(alternate.signal, "CTRL_BREAK_EVENT", "ctrl-break", raising=False)
+    assert alternate._end_group(FakeWindowsCommand(), signal.SIGTERM, []) == expected
 
 
 def test_windows_kill_is_no_stop_signal(monkeypatch):
@@ -576,24 +604,63 @@ def test_an_ignored_hangup_stays_ignored(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["old-1.csv"]
 
 
-def test_a_command_that_cannot_start_fails_its_run(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("refusal", "cause"), [
+    (BlockingIOError(11, "Resource temporarily unavailable"), "Resource temporarily unavailable"),
+    (FileNotFoundError(2, "No such file or directory", "/bin/sh"), "No such file or directory: /bin/sh"),
+], ids=["out of processes", "no shell"])
+def test_a_command_that_cannot_start_fails_its_run(tmp_path, monkeypatch, refusal, cause):
     """INV-80: a command the system will not start, as when it is out of
     processes, fails its run like any other: its reason carries the
-    system's own cause, and the runs before it stay (UT Ants)."""
+    system's own cause, and the file it names, and the runs before it
+    stay (UT Ants)."""
     real_popen = subprocess.Popen
 
     def refuse_new_2(command, **kwargs):
         if "new-2.csv" in command:
-            raise BlockingIOError(11, "Resource temporarily unavailable")
+            raise refusal
         return real_popen(command, **kwargs)
 
     monkeypatch.setattr(alternate.subprocess, "Popen", refuse_new_2)
     planned = alternate.plan(str(tmp_path), ["old", "new"], 2, 0)
     stopped = alternate.run_all({"old": "echo x > {run}", "new": "echo x > {run}"}, planned)
     assert stopped == {"run": "new-2", "command": f"echo x > {tmp_path / 'new-2.csv'}",
-                       "reason": "the command could not be started (Resource temporarily unavailable)",
+                       "reason": f"the command could not be started ({cause})",
                        "exit_code": None, "finished": ["old-1", "new-1"]}
     assert sorted(p.name for p in tmp_path.iterdir()) == ["new-1.csv", "old-1.csv"]
+
+
+def test_a_standard_error_with_no_descriptor_is_not_the_commands_fault(tmp_path, monkeypatch):
+    """INV-80: alternate's own standard error having no file descriptor,
+    as under an IDE or pythonw, is alternate's error, never a run that
+    could not be started (DOOM Ants, UT Ants, Vestige, ExperiRays)."""
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    with pytest.raises(io.UnsupportedOperation):
+        alternate.run_all({"old": "echo x > {run}"}, alternate.plan(str(tmp_path), ["old"], 1, 0))
+
+
+@pytest.mark.parametrize(("posix", "code", "reading"), [
+    (True, 127, "it could not find"),
+    (True, 126, "it found but could not run"),
+    (False, 9009, "it could not find"),
+    (True, 9009, None),
+    (False, 127, None),
+], ids=["sh 127", "sh 126", "cmd 9009", "sh 9009", "cmd 127"])
+def test_a_shells_could_not_run_code_is_read(monkeypatch, code, posix, reading):
+    """INV-80: the codes a shell gives for a command it could not find or
+    run are read beside the code, since the shell's own words go to
+    standard error and never into the reason (UT Ants)."""
+    import importlib
+
+    monkeypatch.setattr(os, "name", "posix" if posix else "nt")
+    try:
+        shell = importlib.reload(alternate)
+        expected = f"the command exited with code {code}"
+        if reading:
+            expected += f", as the shell reports a command {reading}"
+        assert shell._exit_reason(code) == expected
+    finally:
+        monkeypatch.undo()
+        importlib.reload(alternate)
 
 
 def test_a_file_that_cannot_be_deleted_is_named(tmp_path, monkeypatch):

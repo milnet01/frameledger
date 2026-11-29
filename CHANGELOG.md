@@ -24,7 +24,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   out of processes, as a failed run: "new-2 failed: the command could not
   be started (…)", with the runs before it kept, where it printed the
   system's error alone (FLED-0103). A failed run's file that cannot be
-  deleted is named in the reason as still there.
+  deleted is named in the reason as still there. On Windows, when
+  `taskkill` cannot be run, `cmd.exe` is still ended and the reason says
+  what it started may still be running. Exit codes 127 and 126 (9009 on
+  Windows) are read as the shell's: a command it could not find, or
+  found but could not run, as with a typo in the engine's path.
 - `survey --help` says survey ranks runs by their 99th-percentile
   frame time, not by their slowest frames, and so do the README and the
   guide (FLED-0098).
