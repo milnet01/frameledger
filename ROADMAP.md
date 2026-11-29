@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=118 -->
+<!-- ants-roadmap-id-high-water: FLED=119 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2822,6 +2822,20 @@ re-checked against the source before its fix.
   **Layman:** A bisect run whose error output is cut off must stop the bisect, not mark the commit bad.
   Kind: fix.
   Source: FLED-0104 review (DOOM Ants, Vestige), 2026-11-29.
+
+- 📋 [FLED-0119] **The gpu_load warning fires above 10 % at the start, not 20 %.**
+  Vestige 3D_E-1022 (2026-11-29): two runs failed the floor with
+  gpu_busy_pct.start 12 % and 99 %; seven clean runs on the same binary
+  read 0-3 %. trust.py's gpu_load warns only above GPU_BUSY_LIMIT = 20,
+  so the 12 % run had no warning (the 99 % one did, as floor's first
+  line). Vestige: lower the warning to 10; a warning costs nothing.
+  Leave compare's --max-gpu-busy at 20: it reads gpu_busy_pct.peak and
+  marks a run under load, and one idle-desktop sample read 21 %.
+  Ask UT Ants and DOOM Ants before building; the spec's figure for the
+  warning changes with it.
+  **Layman:** frameledger warns sooner when another program was already using the graphics card as a run began.
+  Kind: enhancement.
+  Source: vestige-request-2026-11-29.
 
 ## 1.0.0 — fully working
 
