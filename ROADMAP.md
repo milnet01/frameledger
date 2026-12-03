@@ -2841,7 +2841,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: FLED-0104 review (DOOM Ants, Vestige), 2026-11-29.
 
-- 🚧 [FLED-0119] **The gpu_load warning fires above 10 % at the start, not 20 %.**
+- ✅ [FLED-0119] **The gpu_load warning fires above 10 % at the start, not 20 %.**
   Vestige 3D_E-1022 (2026-11-29): two runs failed the floor with
   gpu_busy_pct.start 12 % and 99 %; seven clean runs on the same binary
   read 0-3 %. trust.py's gpu_load warns only above GPU_BUSY_LIMIT = 20,
@@ -2854,6 +2854,8 @@ re-checked against the source before its fix.
   Built in 3859269 (2026-12-03): gpu_load warns above 10 at the start;
   compare's --max-gpu-busy stays 20, pinned at 20. Out for review to
   Vestige, UT Ants, DOOM Ants and ExperiRays.
+  Shipped 2026-12-03: 3859269, reviews folded in f6880fc (all four
+  adopt).
   **Layman:** frameledger warns sooner when another program was already using the graphics card as a run began.
   Kind: enhancement.
   Source: vestige-request-2026-11-29.
