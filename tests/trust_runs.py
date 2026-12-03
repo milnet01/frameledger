@@ -1,7 +1,6 @@
 """Runs for the trust warnings: the passing fixture, `with_header` to
 change its header, `run` to give it to a command, and `trust` to keep
-the trust warnings of the result. Used by test_trust and
-test_machine_state.
+the trust warnings of the result.
 """
 
 import json

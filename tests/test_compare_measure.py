@@ -12,6 +12,7 @@ import cli
 from compare_runs import compare, run_text
 from measure_runs import EXTRA, LONG_KIND, fixture, rows, two_kind_run
 
+
 def test_measure_keeps_named(capsys, tmp_path):
     """INV-85: only the named measures are judged and decide the verdict.
     Without the flag gpu/a fails it; naming gpu/b alone passes, which only

@@ -1,6 +1,5 @@
 """Runs for compare's named-measure tests: long kind and pass names, a
-fixture of rows, and a run with two kinds. Used by test_compare_measure
-and test_markdown.
+fixture of rows, and a run with two kinds.
 """
 
 import json

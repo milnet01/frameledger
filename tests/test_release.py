@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from release_build import ROOT, SCRIPT, build
 
+
 def load_script(name):
     """A scripts/ module; scripts/ is not on the import path, which is the analyser's."""
     spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")

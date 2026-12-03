@@ -1,6 +1,6 @@
-"""The release build the release and kit tests share: the repository root,
-the build script's path, and `build`, which runs it for a version and a
-changelog. Used by test_release and test_kit.
+"""The release build the release and kit tests share: the repository
+root, the build script's path, and `build`, which runs it for a version
+and a changelog.
 """
 
 import subprocess

@@ -14,6 +14,7 @@ import scenes
 from compare_runs import alike
 from scene_files import FRAMES, Files, by_scene, run_text, scene
 
+
 def interleave(*lists: list) -> list:
     return [item for group in zip(*lists, strict=True) for item in group]
 

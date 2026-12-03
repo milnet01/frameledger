@@ -1,6 +1,5 @@
 """Run files for the bisect tests: a header, rows, a run's text, and
-`run`, which builds one around a gpu measure. Used by test_bisect and
-test_markdown.
+`run`, which builds one around a gpu measure.
 """
 
 import json

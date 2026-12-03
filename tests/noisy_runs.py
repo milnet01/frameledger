@@ -1,5 +1,5 @@
-"""Runs for the noisy-run tests: a calm run's rows and the text of a run.
-Used by test_noisy_run and test_no_segment_wording.
+"""Runs for the noisy-run tests: a calm run's rows and the text of a
+run.
 """
 
 import json

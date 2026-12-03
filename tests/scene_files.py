@@ -1,7 +1,6 @@
-"""Runs laid out in files and scenes for compare's scene tests: `run_text`
-builds a run, `Files` writes sets of them, `by_scene` compares them by scene. Used
-by test_compare_scenes, test_baseline, test_compare_variants and
-test_plain_text.
+"""Runs laid out in files and scenes for compare's scene tests:
+`run_text` builds a run, `Files` writes sets of them, `by_scene`
+compares them by scene.
 """
 
 import json

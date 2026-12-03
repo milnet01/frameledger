@@ -1,6 +1,5 @@
 """The bench for alternating variants, `flags` to name them on a command
-line, and `variant` to pick one variant's result. Used by
-test_compare_variants and test_generated_frames.
+line, and `variant` to pick one variant's result.
 """
 
 from alternate_bench import Bench

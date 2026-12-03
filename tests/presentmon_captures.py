@@ -1,6 +1,5 @@
 """PresentMon captures: their columns, a capture's text, and the run an
-import makes from one. Used by test_presentmon and
-test_generated_frames.
+import makes from one.
 """
 
 import json

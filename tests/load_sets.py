@@ -1,5 +1,4 @@
-"""Sets of runs carrying a machine load, for compare's load tests. Used by
-test_compare_load and test_machine_state.
+"""Sets of runs carrying a machine load, for compare's load tests.
 """
 
 from compare_runs import alike, run_text

@@ -13,6 +13,7 @@ import floor_check
 import ledger
 from budget_runs import COLUMNS, budget, budget_text, entry, frame, run_text
 
+
 def test_value_is_reports(capsys, tmp_path):
     """INV-54: at the default warm-up, a budget's value is report's figure,
     compared exactly. Three frames with no gpu_span carry a 50 ms ssao row;

@@ -1,6 +1,6 @@
-"""Runs and budgets for the budget command: a frame's rows, a run's text,
-a budget file's text, `budget` to run the command, and `entry` to find
-one of its results. Used by test_budget and test_no_segment_wording.
+"""Runs and budgets for the budget command: a frame's rows, a run's
+text, a budget file's text, `budget` to run the command, and `entry` to
+find one of its results.
 """
 
 import json

@@ -10,6 +10,7 @@ import json
 from floor_runs import WARMUP, run_text
 from trust_runs import FIXTURES, PASSING, run, trust, with_header
 
+
 def with_rows(text, *rows):
     """text with rows added before its close line."""
     body, close = text.rstrip("\n").rsplit("\n", 1)

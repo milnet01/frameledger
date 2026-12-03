@@ -1,7 +1,5 @@
-"""The alternate command's bench: a fake engine command, the analyser run
-over it, and the command line it is given. Used by test_alternate,
-test_baseline, test_compare_variants, test_generated_frames and
-schema_samples.
+"""The alternate command's bench: a fake engine command, the analyser
+run over it, and the command line it is given.
 """
 
 import os

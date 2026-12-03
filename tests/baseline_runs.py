@@ -1,6 +1,6 @@
 """Baseline files and the runs they are held against: `write_runs` and
-`write_baseline` put them in a directory, `started` sets each run's start time.
-Used by test_baseline and test_plain_text.
+`write_baseline` put them in a directory, `started` sets each run's
+start time.
 """
 
 import re

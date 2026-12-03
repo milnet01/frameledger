@@ -1,5 +1,5 @@
 """A pipe whose reader has gone, for tests of a failed write to standard
-output. Used by test_cli and test_html.
+output.
 """
 
 import os
