@@ -840,7 +840,7 @@ can pass 100 columns.
 | `sanitizer_build` | `sanitizers` names one or more |
 | `software_renderer` | `renderer` or `device` holds, in any case, `llvmpipe`, `lavapipe`, `softpipe`, `swrast`, `swiftshader`, `software rasterizer`, `gdi generic` or `microsoft basic render driver` |
 | `cpu_load` | `load.start` is above 0.5 |
-| `gpu_load` | `gpu_busy_pct.start` is above 20 |
+| `gpu_load` | `gpu_busy_pct.start` is above 10 |
 | `on_battery` | `power` is `battery` |
 | `throttled` | `throttled` is true |
 | `settling_short` | `settled_frames` is below `settling_frames` |
@@ -929,7 +929,8 @@ the overrides sentence, when there is one.
 machine during the run, so its times cannot be trusted. `--max-load`
 is a share from 0 to 1, as `load.peak` is; `--max-gpu-busy` is a
 percent, as `gpu_busy_pct.peak` is. The defaults: a quarter of the
-CPU, and § 4.9's `gpu_load` limit for the GPU. A shared machine may
+CPU, and 20 percent of the GPU, above § 4.9's `gpu_load` limit,
+since an idle desktop's peak has read 21 (Vestige). A shared machine may
 need higher limits: DOOM Ants passes `--max-load 0.6`. A `start` never
 makes a run under load; it stays § 4.9's warning.
 
@@ -3094,8 +3095,8 @@ breaks.
   field gives that field's § 4.9 warning under `report` and `floor`,
   with the same verdict and exit code, and its message names the value:
   `build_type` `"Debug"`, `renderer` `"LLVMpipe (LLVM 19)"`, `device`
-  `"GDI Generic"`, `load.start` 0.51, `gpu_busy_pct.start` 21.
-  `load.start` 0.5 and `gpu_busy_pct.start` 20 give none.
+  `"GDI Generic"`, `load.start` 0.51, `gpu_busy_pct.start` 11.
+  `load.start` 0.5 and `gpu_busy_pct.start` 10 give none.
   *Test:* `tests/test_trust.py::test_header_warnings`, runs built from
   `passing-run.csv`'s rows with the header changed by the test.
   *Breaks when:* a match is case-sensitive, a threshold is `≥` rather
@@ -3838,9 +3839,9 @@ breaks.
   first sentence names new-2 and `load.peak`, and new-2's
   `under_load` is `["load.peak"]`. `load.peak` 0.25: exit 1. 0.30
   with `--max-load 0.5`: exit 1. `gpu_busy_pct.peak` 21: exit 2,
-  `under_load` `["gpu_busy_pct.peak"]`. `load.start` 0.9 and no peak:
-  exit 1. Peaks of 1 and 100 with `--max-load 1 --max-gpu-busy 100`:
-  exit 1. `--max-load` -1, 1.01 or 25, or `--max-gpu-busy` 100.5,
+  `under_load` `["gpu_busy_pct.peak"]`; 20: exit 1. `load.start` 0.9
+  and no peak: exit 1. Peaks of 1 and 100 with `--max-load 1
+  --max-gpu-busy 100`: exit 1. `--max-load` -1, 1.01 or 25, or `--max-gpu-busy` 100.5,
   gives exit 3.
   *Test:* `tests/test_compare_load.py::test_under_load_inconclusive`, and
   `tests/test_compare_load.py::test_load_limit_bounds` for the bound.

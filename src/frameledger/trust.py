@@ -17,7 +17,7 @@ import quoting
 SOFTWARE_RENDERERS = ("llvmpipe", "lavapipe", "softpipe", "swrast", "swiftshader",
                       "software rasterizer", "gdi generic", "microsoft basic render driver")
 CPU_LOAD_LIMIT = 0.5  # `load` is a share of the machine, 1 being every logical CPU busy
-GPU_BUSY_LIMIT = 20   # percent
+GPU_BUSY_LIMIT = 10   # percent; compare's --max-gpu-busy, read on the peak, stays 20
 # Below 100 frames the nearest-rank 99th percentile is the slowest frame,
 # so the 1% low is one frame's time.
 FEWEST_FRAMES = 100

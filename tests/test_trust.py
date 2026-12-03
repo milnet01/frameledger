@@ -55,7 +55,7 @@ def test_header_warnings(capsys, tmp_path):
         ({"renderer": "LLVMpipe (LLVM 19)"}, "software_renderer", "LLVMpipe (LLVM 19)"),
         ({"device": "GDI Generic"}, "software_renderer", "GDI Generic"),
         ({"load": {"start": 0.51, "end": 0.9}}, "cpu_load", "0.51"),
-        ({"gpu_busy_pct": {"start": 21, "end": 99}}, "gpu_load", "21"),
+        ({"gpu_busy_pct": {"start": 11, "end": 99}}, "gpu_load", "11"),
     ]
     for command in ("report", "floor"):
         plain = run(capsys, tmp_path, command, PASSING)
@@ -73,7 +73,7 @@ def test_header_warnings(capsys, tmp_path):
                                                                 device="llvmpipe")))
         assert [w["code"] for w in both] == ["software_renderer"]
         assert "renderer" in both[0]["message"]
-        for changes in ({"load": {"start": 0.5, "end": 0.9}}, {"gpu_busy_pct": {"start": 20, "end": 99}}):
+        for changes in ({"load": {"start": 0.5, "end": 0.9}}, {"gpu_busy_pct": {"start": 10, "end": 99}}):
             assert trust(run(capsys, tmp_path, command, with_header(PASSING, **changes))) == []
 
 

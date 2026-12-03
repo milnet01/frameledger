@@ -127,6 +127,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- The `gpu_load` warning fires when the GPU was more than 10% busy as
+  a run began, where it was 20% (FLED-0119, decided by Vestige, UT Ants
+  and DOOM Ants). Runs that failed `floor` started with the GPU 12%
+  busy and gave no warning; clean runs started at 0-3%. `compare`'s
+  `--max-gpu-busy`, which reads a run's busiest moment, stays 20.
 - A warning a run file gives on many rows or frames is listed once per
   file, with a count (FLED-0105, decided by Vestige, UT Ants and DOOM
   Ants). A negative value, an unknown frame name, a forgiven bad quote,
