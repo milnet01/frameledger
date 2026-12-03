@@ -2798,7 +2798,7 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: engine-answers-2026-11-25.
 
-- 🚧 [FLED-0115] **The variants table names its verdict column for what it holds.**
+- ✅ [FLED-0115] **The variants table names its verdict column for what it holds.**
   compare --variants' text table heads the rank measure's own verdict
   (§ 4.16) "measure" (render._variants_body). FLED-0097 kept the header
   and added a comment, since a rename changes output and
@@ -2807,6 +2807,12 @@ re-checked against the source before its fix.
   already changes output (all three engines, 2026-11-25).
   Built in 21c9ed2 (2026-12-03): option A — "measure" kept, the title
   says it is the rank measure's verdict. Out for review.
+  Shipped 2026-12-03 (21c9ed2, fold dec6e64). Not renamed: "rank
+  verdict" made the header 102 columns, past § 4.16's 100, so the
+  engines chose to keep "measure" and have the table's title say it is
+  the rank measure's verdict. This also answers FLED-0097's review note
+  on render.py's variants "measure" column; the scenes table's "measure"
+  holds a name, as § 4.16 now says.
   **Layman:** A column in one results table is labelled "measure" but shows a pass/fail verdict; relabel it when the output next changes anyway.
   Kind: ux.
   Source: review-2026-11-25-FLED-0097.
