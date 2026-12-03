@@ -94,6 +94,9 @@ def test_huge_min_pct_is_exit_3(capsys, tmp_path):
     for huge in ("1e400", "9" * 5000, "1000000000"):
         code, result = compare(capsys, tmp_path, old([10.0] * 3), new([10.04] * 3), "--min-pct", huge)
         assert (code, result) == (3, None), huge[:10]
+        # An overlong value is cut in the message, so its start and the reason are checked apart.
+        assert f"argument --min-pct: '{huge[:20]}" in compare.stderr, huge[:10]
+        assert "' must be below 1000000000" in compare.stderr, huge[:10]
     code, result = compare(capsys, tmp_path, old([10.0] * 3), new([10.04] * 3),
                            "--min-pct", "999999999.999")
     assert code == 0 and verdicts(result)[("gpu", "opaque", "median")] == "unchanged"
@@ -136,8 +139,10 @@ def test_refusal_and_override(capsys, tmp_path):
         code, result = compare(capsys, tmp_path, *sets)
         assert code == 3 and [r["field"] for r in result["result"]["refused"]] == [field]
 
-    for bad in ("pipelined=x", "resolution="):
+    for bad, words in (("pipelined=x", "'pipelined' is not a compare-blocking field"),
+                       ("resolution=", "--override resolution needs a reason")):
         assert compare(capsys, tmp_path, old(same), new(same), "--override", bad)[0] == 3
+        assert words in compare.stderr, bad
 
 
 def test_incomplete_run(capsys, tmp_path):
@@ -176,6 +181,7 @@ def test_runs_and_unmatched(capsys, tmp_path):
     """INV-36: a set of two runs exits 3; a measure some runs lack is
     listed in unmatched and judged nowhere."""
     assert compare(capsys, tmp_path, old([10.0, 10.01]), new([10.0, 10.01, 10.02]))[0] == 3
+    assert "--old has 2 runs; each set needs at least 3" in compare.stderr
 
     extra = new([10.0, 10.01, {**alike(10.02), ("gpu", "bloom"): 1.0}])
     code, result = compare(capsys, tmp_path, old([10.0, 10.01, 10.02]), extra)
@@ -361,6 +367,7 @@ def test_overrides_stay_first(capsys, tmp_path):
 
     twice = (*override, "--override", "resolution=again")
     assert compare(capsys, tmp_path, old(same), new(same), *twice)[0] == 3
+    assert "--override resolution is given twice" in compare.stderr
 
 
 # Vestige's review.

@@ -198,7 +198,7 @@ def test_flag_setup_errors(capsys, tmp_path):
     assert "--baseline and --variant" in said and "--base " not in said
     assert cli.main(["bisect", "--baseline", baseline, "--tested", *fresh, "--measure", "frame/wall",
                      "--unsegmented", "--bad-above", "10"]) == 128
-    capsys.readouterr()
+    assert "unrecognized arguments: --baseline" in capsys.readouterr().err
 
 
 def compared(capsys, tmp_path, kept_texts: list[str], fresh_texts: list[str]) -> tuple[dict, dict]:

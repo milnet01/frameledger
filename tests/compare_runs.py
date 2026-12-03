@@ -50,7 +50,8 @@ def run_text(rows, frames=120, close=True, dropped=0, static=None, spots=0, **he
 def compare(capsys, tmp_path, old, new, *flags):
     """Run `compare --json` on two sets, each a list of run texts; old-i
     started before new-i, interleaved, unless a text sets started_utc.
-    Returns (exit code, parsed result or None)."""
+    Returns (exit code, parsed result or None); standard error is left in
+    compare.stderr."""
     args = []
     for label, texts in (("old", old), ("new", new)):
         args.append(f"--{label}")
@@ -59,7 +60,9 @@ def compare(capsys, tmp_path, old, new, *flags):
             path.write_text(text, encoding="utf-8")
             args.append(str(path))
     code = cli.main(["compare", *args, *flags, "--json"])
-    out = capsys.readouterr().out
+    captured = capsys.readouterr()
+    compare.stderr = captured.err  # a refusal that prints no JSON says why here
+    out = captured.out
     return code, json.loads(out) if out else None
 
 

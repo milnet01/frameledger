@@ -384,6 +384,9 @@ def test_text_and_errors(capsys, tmp_path):
     assert all(len(line) <= 100 for line in text.splitlines())
 
     assert cli.main(["budget", str(run_path), "--budgets", str(tmp_path / "none.csv")]) == 3
+    assert "none.csv: No such file or directory" in capsys.readouterr().out
     assert cli.main(["budget", str(run_path), "--budgets", str(budget_path), "--warmup-s", "-1"]) == 3
+    assert "argument --warmup-s: '-1' must be 0 or more" in capsys.readouterr().err
     budget_path.write_text(budget_text(), encoding="utf-8")
     assert cli.main(["budget", str(run_path), "--budgets", str(budget_path)]) == 3
+    assert "the file holds no budget, so there is nothing to judge" in capsys.readouterr().out

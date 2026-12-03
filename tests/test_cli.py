@@ -28,8 +28,9 @@ def test_version(capsys):
 def test_bad_argument_is_exit_3(capsys):
     """argparse's own exit 2 would read as "inconclusive, re-run"."""
     assert cli.main(["check", "--no-such-flag", "x.csv"]) == 3
+    assert "unrecognized arguments: --no-such-flag" in capsys.readouterr().err
     assert cli.main([]) == 3
-    assert "no-such-flag" in capsys.readouterr().err
+    assert "name a command (" in capsys.readouterr().err
 
 
 def test_no_command_names_every_command(capsys):
@@ -50,7 +51,9 @@ def test_a_bad_argument_prints_its_usage(capsys):
     assert lines[1].startswith("usage: frameledger floor ")
     assert "\\n" not in "".join(lines)
     assert cli.main(["floor", "--fps", "\x1b[31m", "x.csv"]) == 3
-    assert "\x1b" not in capsys.readouterr().err  # the value typed is still cleaned (§ 4.8)
+    err = capsys.readouterr().err
+    assert "argument --fps: '" in err and "[31m' is not a number" in err
+    assert "\x1b" not in err  # the value typed is still cleaned (§ 4.8)
 
 
 @pytest.mark.parametrize("command", ["kit", "bisect"])

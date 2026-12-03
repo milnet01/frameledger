@@ -331,13 +331,24 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
 
 def test_bad_options_are_exit_3(capsys):
     path = str(FIXTURES / "passing-run.csv")
-    for flags in (["--fps", "0"], ["--fps", "sixty"], ["--fps", "60", "--budget-ms", "16.6667"],
-                  ["--fps", "60", "--warmup-s", "-1"], ["--fps", "60", "--allow-frames", "-1"],
-                  ["--fps", "60", "--allow-frames", "\u0663"], ["--fps", "60", "--allow-frames", "\u00b2"],
-                  ["--fps", "60", "--no-windows", "--no-frames"], [], ["--fps", "1e-30"], ["--fps", "1e7"],
-                  ["--fps", "60", "--budget-ms", "1e30"], ["--fps", "1e-999999"],
-                  ["--fps", "60", "--warmup-s", "1e999999"], ["--fps", "1e7", "--budget-ms", "16"]):
+    frame_time = "ms, outside 0.001 to 1000000000 ms; to judge frames alone, pass --budget-ms"
+    for flags, words in ((["--fps", "0"], "'0' must be above zero"),
+                         (["--fps", "sixty"], "'sixty' is not a number"),
+                         (["--fps", "60", "--budget-ms", "16.6667"], "'16.6667' has more than three decimal places"),
+                         (["--fps", "60", "--warmup-s", "-1"], "'-1' must be 0 or more"),
+                         (["--fps", "60", "--allow-frames", "-1"], "'-1' must be a whole number"),
+                         (["--fps", "60", "--allow-frames", "\u0663"], "'\u0663' must be a whole number"),
+                         (["--fps", "60", "--allow-frames", "\u00b2"], "'\u00b2' must be a whole number"),
+                         (["--fps", "60", "--no-windows", "--no-frames"], "--no-windows and --no-frames together"),
+                         ([], "the following arguments are required: --fps"),
+                         (["--fps", "1e-30"], frame_time),
+                         (["--fps", "1e7"], frame_time),
+                         (["--fps", "60", "--budget-ms", "1e30"], "'1e30' must be below 1000000000"),
+                         (["--fps", "1e-999999"], "--fps is out of range"),
+                         (["--fps", "60", "--warmup-s", "1e999999"], "'1e999999' must be below 1000000000"),
+                         (["--fps", "1e7", "--budget-ms", "16"], frame_time)):
         assert cli.main(["floor", path, *flags]) == 3, flags
+        assert words in capsys.readouterr().err, flags
     # The window check needs 1000/N ms in range; the frame check alone does not.
     assert cli.main(["floor", path, "--fps", "1e7", "--budget-ms", "16", "--no-windows"]) == 0
     # Vestige's second review: even an --fps beyond decimal range.

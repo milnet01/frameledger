@@ -302,7 +302,11 @@ def test_every_command_refuses_no_application_frame(capsys, tmp_path):
     assert out["result"]["runs"][0]["verdict"] == "unjudged"
     bisect = ["bisect", "--measure", "frame/cpu_span", "--unsegmented"]
     assert command(capsys, *bisect, "--tested", str(path), "--bad-above", "1")[0] == 125
-    assert command(capsys, *bisect, "--tested", good[0], "--good", str(path), *good[1:], "--bad", *good)[0] == 128
+    code, out = command(capsys, *bisect, "--tested", good[0], "--good", str(path), *good[1:], "--bad", *good)
+    # The other runs' notes also say "--all-frames counts them"; the refusal is the line before the stop.
+    assert code == 128
+    assert "good-1 is a broken reference file" in out["summary"][-2]
+    assert "no application frame to judge" in out["summary"][-2]
 
 
 def test_all_frames_by_scene_and_by_variant(capsys, tmp_path):

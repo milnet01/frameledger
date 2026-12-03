@@ -79,6 +79,7 @@ def test_mem_floor(capsys, tmp_path):
     assert result["result"]["min_mb"] == 5.0
 
     assert compare(capsys, tmp_path, *sets([10.0] * 3, [11.0] * 3), "--min-mb", "-1")[0] == 3
+    assert "argument --min-mb: '-1' must be 0 or more" in compare.stderr
 
 
 def test_mem_sentences(capsys, tmp_path):

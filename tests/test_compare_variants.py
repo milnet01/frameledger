@@ -109,21 +109,25 @@ def test_a_kept_costs_cannot_gain_entries(tmp_path):
 FILES = ["f1", "f2", "f3"]  # never read: a setup error stops first
 
 
-@pytest.mark.parametrize("args", [
-    ["--base", *FILES, "--variant", "a", *FILES, "--old", *FILES],
-    ["--base", *FILES, "--variant", "a", *FILES, "--new", *FILES],
-    ["--base", *FILES, "--variant", "a", *FILES, "--by-scene"],
-    ["--base", *FILES],
-    ["--variant", "a", *FILES],
-    ["--old", *FILES, "--new", *FILES, "--variant", "a", *FILES],
-    *(["--base", *FILES, "--variant", name, *FILES] for name in ("base", "old", "new", "New", "a-b", "9a",
-                                                                 "a" * 33, "")),
-    ["--base", *FILES, "--variant", "a", *FILES, "--variant", "a", *FILES],
-    ["--base", *FILES, "--variant", "a", "f1", "f2"],
-    ["--base", *FILES, "--variant", "a"],
-    ["--base", "f1", "f2", "--variant", "a", *FILES],
-], ids=lambda args: " ".join(args)[:60])
-def test_setup_errors(capsys, monkeypatch, args):
+SETUP_ERRORS = [
+    (["--base", *FILES, "--variant", "a", *FILES, "--old", *FILES], "--old cannot be given with them"),
+    (["--base", *FILES, "--variant", "a", *FILES, "--new", *FILES], "--new cannot be given with them"),
+    (["--base", *FILES, "--variant", "a", *FILES, "--by-scene"], "--by-scene cannot be given with them"),
+    (["--base", *FILES], "--base needs at least one --variant NAME"),
+    (["--variant", "a", *FILES], "--variant needs --base, or --baseline"),
+    (["--old", *FILES, "--new", *FILES, "--variant", "a", *FILES], "--variant needs --base, or --baseline"),
+    *([["--base", *FILES, "--variant", name, *FILES], f"--variant {name} is taken"] for name in ("base", "old", "new")),
+    *([["--base", *FILES, "--variant", name, *FILES], f"--variant '{name}' is not a variant name"]
+      for name in ("New", "a-b", "9a", "a" * 33, "")),
+    (["--base", *FILES, "--variant", "a", *FILES, "--variant", "a", *FILES], "--variant a is given twice"),
+    (["--base", *FILES, "--variant", "a", "f1", "f2"], "--variant a has 2 runs; each needs at least 3"),
+    (["--base", *FILES, "--variant", "a"], "--variant a has 0 runs; each needs at least 3"),
+    (["--base", "f1", "f2", "--variant", "a", *FILES], "--base has 2 runs; each needs at least 3"),
+]
+
+
+@pytest.mark.parametrize("args, words", SETUP_ERRORS, ids=[" ".join(args)[:60] for args, _ in SETUP_ERRORS])
+def test_setup_errors(capsys, monkeypatch, args, words):
     """INV-90: each setup error is exit 3, before any file is read."""
     def read_nothing(path):
         raise AssertionError(f"{path} was read")
@@ -131,6 +135,7 @@ def test_setup_errors(capsys, monkeypatch, args):
     assert cli.main(["compare", *args, "--json"]) == 3
     captured = capsys.readouterr()
     assert captured.out == "" and captured.err.startswith("frameledger: ")
+    assert words in captured.err
 
 
 def test_variant_needs_a_name(capsys):
@@ -490,16 +495,21 @@ def test_alternate_variants_setup_errors(tmp_path):
     """INV-94: a setup error runs no command."""
     bench = VariantBench(tmp_path)
     no_placeholder = [*bench.args(sides=("base", "a")), "--variant", "b", "true"]
-    for args in ([*bench.args(), "--old", bench.command("old")], [*bench.args(), "--new", bench.command("new")],
-                 no_placeholder, bench.args(sides=("base",)), bench.args(sides=("a",)),
-                 [*bench.args(sides=("base", "a")), "--variant", "a", bench.command("a")],
-                 [*bench.args(sides=("base", "a")), "--variant", "old", bench.command("a")],
-                 [*bench.args(sides=("base", "a")), "--variant", "A", bench.command("a")]):
+    for args, words in (([*bench.args(), "--old", bench.command("old")], "--old cannot be given with them"),
+                        ([*bench.args(), "--new", bench.command("new")], "--new cannot be given with them"),
+                        (no_placeholder, "--variant b must hold {run}"),
+                        (bench.args(sides=("base",)), "--base needs at least one --variant NAME"),
+                        (bench.args(sides=("a",)), "--variant needs --base, or --baseline"),
+                        ([*bench.args(sides=("base", "a")), "--variant", "a", bench.command("a")],
+                         "--variant a is given twice"),
+                        ([*bench.args(sides=("base", "a")), "--variant", "old", bench.command("a")],
+                         "--variant old is taken"),
+                        ([*bench.args(sides=("base", "a")), "--variant", "A", bench.command("a")],
+                         "--variant 'A' is not a variant name")):
         done = analyser(args)
         assert done.returncode == 3 and done.stdout == ""
         assert bench.order() == [] and bench.files() == []
-        if args is no_placeholder:
-            assert "--variant b must hold {run}" in done.stderr
+        assert words in done.stderr, args
 
 
 @pytest.mark.parametrize("empty, code", [("b-2", 2), ("base-2", 3)])

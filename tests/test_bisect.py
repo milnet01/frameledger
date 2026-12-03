@@ -63,7 +63,7 @@ def run(opaque, frames=120, segment="view:1", **header):
 
 def bisect(capsys, tmp_path, tested=(), *flags, good=(), bad=()):
     """Run `bisect --json` on run texts written to files. Returns (exit
-    code, parsed result or None)."""
+    code, parsed result or None); standard error is left in bisect.stderr."""
     args = []
     for label, texts in (("tested", tested), ("good", good), ("bad", bad)):
         paths = []
@@ -75,6 +75,7 @@ def bisect(capsys, tmp_path, tested=(), *flags, good=(), bad=()):
             args += [f"--{label}", *paths]
     code = cli.main(["bisect", *args, *flags, "--json"])
     captured = capsys.readouterr()
+    bisect.stderr = captured.err  # a stop that prints no JSON says why here
     assert "Traceback" not in captured.err  # a stop is a sentence, never a crash (DOOM Ants)
     return code, json.loads(captured.out) if captured.out else None
 
@@ -147,6 +148,9 @@ def test_huge_min_pct_stops(capsys, tmp_path):
     for huge in ("1e400", "9" * 5000, "1000000000"):
         assert references(capsys, tmp_path, [10.0] * 3, [20.0] * 3, "--min-pct", huge,
                           tested=[10.0])[0] == 128, huge[:10]
+        # An overlong value is cut in the message, so its start and the reason are checked apart.
+        assert f"argument --min-pct: '{huge[:20]}" in bisect.stderr, huge[:10]
+        assert "' must be below 1000000000" in bisect.stderr, huge[:10]
 
 
 @pytest.mark.parametrize("bad, code", [
@@ -156,11 +160,15 @@ def test_huge_min_pct_stops(capsys, tmp_path):
     ([10.501, 11.0, 11.5], 0),
 ])
 def test_references_separate(capsys, tmp_path, bad, code):
-    assert references(capsys, tmp_path, [10.0] * 3, bad, "--dry-run", "10.000")[0] == code
+    got, result = references(capsys, tmp_path, [10.0] * 3, bad, "--dry-run", "10.000")
+    assert got == code
+    if code == 128:
+        assert "The references do not separate" in result["summary"][0]
 
 
 def test_good_range_counts(capsys, tmp_path):
-    assert references(capsys, tmp_path, [9.5, 10.0, 10.5], [11.0] * 3, "--dry-run", "10.000")[0] == 128
+    code, result = references(capsys, tmp_path, [9.5, 10.0, 10.5], [11.0] * 3, "--dry-run", "10.000")
+    assert code == 128 and "The references do not separate" in result["summary"][0]
     assert references(capsys, tmp_path, [9.501, 10.0, 10.5], [11.0] * 3, "--dry-run", "10.000")[0] == 0
 
 
@@ -208,34 +216,46 @@ def stop_args(tmp_path, *flags):
     return ["bisect", "--tested", str(path), *flags]
 
 
-@pytest.mark.parametrize("flags", [
-    ["--help"], ["-h"], ["--version"],
-    [*OPAQUE, "--bad-above", "abc"],
-    [*OPAQUE, "--bad-above", "1.0001"],
-    [*OPAQUE],
-    [*OPAQUE, "--bad-above", "10", "--good", "x.csv"],
-    [*OPAQUE, "--bad-above", "10", "--min-ms", "1"],
-    [*OPAQUE, "--bad-above", "10", "--min-mb", "1"],
-    [*OPAQUE, "--bad-above", "10", "--min-pct", "1"],
-    ["--measure", "mem/heap", "--kind", "view", "--statistic", "p99", "--bad-above", "10"],
-    ["--measure", "event/cut", "--kind", "view", "--bad-above", "10"],
-    ["--measure", "frame/fence_wait", "--kind", "view", "--bad-above", "10"],
-    ["--measure", "gpu/opaque", "--bad-above", "10"],
-    ["--measure", "gpu/opaque", "--kind", "view", "--unsegmented", "--bad-above", "10"],
-    [*OPAQUE, "--dry-run", "1.0001", "--bad-above", "10"],
-    [*OPAQUE, "--bad-above", "1000000000"],
-    ["--measure", "frame/wall", "--kind", "view", "--depth", "1", "--bad-above", "10"],
-    [*OPAQUE, "--depth", "\u0663", "--bad-above", "10"],
-    ["--measure", "gpu/opaque", "--kind", "view:1", "--bad-above", "10"],
-    ["--measure", "gpu/opaque", "--segment", "view:", "--bad-above", "10"],
-    [*OPAQUE, "--bad-above", "10", "extra.csv"],
+@pytest.mark.parametrize("flags, words", [
+    (["--help"], "usage:"), (["-h"], "usage:"),
+    # bisect takes no --version; the line is otherwise sound, so this is the one thing wrong with it.
+    ([*OPAQUE, "--bad-above", "10", "--version"], "unrecognized arguments: --version"),
+    ([*OPAQUE, "--bad-above", "abc"], "argument --bad-above: 'abc' is not a number"),
+    ([*OPAQUE, "--bad-above", "1.0001"], "argument --bad-above: '1.0001' has more than three decimal places"),
+    ([*OPAQUE], "give --bad-above X, or --good FILE... and --bad FILE...\n"),
+    ([*OPAQUE, "--bad-above", "10", "--good", "x.csv"], "--bad-above X, or --good FILE... and --bad FILE..., not both"),
+    ([*OPAQUE, "--bad-above", "10", "--min-ms", "1"], "--min-ms sets the references' floor, so it does nothing"),
+    ([*OPAQUE, "--bad-above", "10", "--min-mb", "1"], "--min-mb sets the references' floor, so it does nothing"),
+    ([*OPAQUE, "--bad-above", "10", "--min-pct", "1"], "--min-pct sets the references' floor, so it does nothing"),
+    (["--measure", "mem/heap", "--kind", "view", "--statistic", "p99", "--bad-above", "10"],
+     "--statistic p99 is not for a mem measure"),
+    (["--measure", "event/cut", "--kind", "view", "--bad-above", "10"],
+     "--measure event/cut must be frame/NAME, cpu/NAME, gpu/NAME or mem/NAME"),
+    (["--measure", "frame/fence_wait", "--kind", "view", "--bad-above", "10"],
+     "--measure frame/fence_wait is not judged"),
+    (["--measure", "gpu/opaque", "--bad-above", "10"],
+     "one of the arguments --kind --segment --unsegmented is required"),
+    (["--measure", "gpu/opaque", "--kind", "view", "--unsegmented", "--bad-above", "10"],
+     "argument --unsegmented: not allowed with argument --kind"),
+    ([*OPAQUE, "--dry-run", "1.0001", "--bad-above", "10"],
+     "argument --dry-run: '1.0001' has more than three decimal places"),
+    ([*OPAQUE, "--bad-above", "1000000000"], "'1000000000' must be below 1000000000 in size"),
+    (["--measure", "frame/wall", "--kind", "view", "--depth", "1", "--bad-above", "10"],
+     "--depth picks a pass's depth; a frame measure has none"),
+    ([*OPAQUE, "--depth", "\u0663", "--bad-above", "10"], "argument --depth: '\u0663' must be a whole number"),
+    (["--measure", "gpu/opaque", "--kind", "view:1", "--bad-above", "10"],
+     "--kind view:1 is a segment; --segment view:1 judges one segment"),
+    (["--measure", "gpu/opaque", "--segment", "view:", "--bad-above", "10"],
+     "--segment view: must be KIND:ID, such as view:2"),
+    ([*OPAQUE, "--bad-above", "10", "extra.csv"], "unrecognized arguments: extra.csv"),
 ])
-def test_stop_codes(capsys, tmp_path, flags):
+def test_stop_codes(capsys, tmp_path, flags, words):
     assert cli.main(stop_args(tmp_path, *flags)) == 128
     captured = capsys.readouterr()
     assert "Traceback" not in captured.err
     # Only --help prints on standard output: a stop's reason goes to standard error.
     assert captured.err or flags in (["--help"], ["-h"])
+    assert words in (captured.out if words == "usage:" else captured.err)
 
 
 @pytest.mark.parametrize("given", ["--good", "--bad"])
@@ -247,7 +267,9 @@ def test_good_and_bad_go_together(capsys, tmp_path, given):
 
 
 def test_stop_before_the_command(capsys, tmp_path, monkeypatch):
+    # A bare bisect stops on its missing arguments, whatever --version says.
     assert cli.main(["--version", "bisect"]) == 128
+    assert "the following arguments are required: --measure" in capsys.readouterr().err
     assert cli.main(["--selftest", *stop_args(tmp_path, *OPAQUE, "--bad-above", "10")]) == 128
     assert "not a bisect" in capsys.readouterr().err
     assert cli.main(["bisect", *OPAQUE, "--bad-above", "10"]) == 128
@@ -257,8 +279,9 @@ def test_stop_before_the_command(capsys, tmp_path, monkeypatch):
     assert cli.main(["check", "bisect"]) == 3
     # A command line that is otherwise sound still stops on --version.
     assert cli.main(["--version", *stop_args(tmp_path, *OPAQUE, "--bad-above", "10")]) == 128
+    assert "--version and --selftest are not a bisect" in capsys.readouterr().err
     assert cli.main(["--json", *stop_args(tmp_path, *OPAQUE, "--bad-above", "abc")]) == 128
-    capsys.readouterr()
+    assert "argument --bad-above: 'abc' is not a number" in capsys.readouterr().err
 
 
 @pytest.mark.fault
@@ -271,10 +294,11 @@ def test_stop_on_an_internal_error(capsys, tmp_path, monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr(bisecting, "bisect", broken)
     assert cli.main(stop_args(tmp_path, *OPAQUE, "--bad-above", "10")) == 128
+    assert "RuntimeError: a bug" in capsys.readouterr().err
     monkeypatch.undo()
     monkeypatch.setattr(render, "to_json", broken)
     assert cli.main(stop_args(tmp_path, *OPAQUE, "--bad-above", "10", "--json")) == 128
-    capsys.readouterr()
+    assert "RuntimeError: a bug" in capsys.readouterr().err
 
 
 def test_a_frame_measure_compare_does_not_judge_is_refused(capsys, tmp_path):
@@ -290,7 +314,8 @@ def test_a_frame_measure_compare_does_not_judge_is_refused(capsys, tmp_path):
 
 def test_reference_refusal(capsys, tmp_path):
     good, bad = [10.0] * 3, [12.0] * 3
-    assert references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")[0] == 128
+    code, result = references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")
+    assert code == 128 and "The good references are 2 runs; each set needs at least 3" in result["summary"][0]
     code, result = references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
                               "--dry-run", "11")
     assert code == 128  # in floor's and budget's words (floor_check.incomplete)
@@ -304,15 +329,17 @@ def test_reference_refusal(capsys, tmp_path):
     missing = cli.main(["bisect", "--dry-run", "11", *OPAQUE, "--good", *[str(tmp_path / "no.csv")] * 3,
                         "--bad", *[str(tmp_path / "no.csv")] * 3])
     assert missing == 128
-    capsys.readouterr()
+    assert "good-1 is a broken reference file: it cannot be read" in capsys.readouterr().out
     wide = [run(10.0), run(10.0), run(10.0, resolution=[2560, 1440])]
     code, result = references(capsys, tmp_path, wide, bad, "--dry-run", "11")
     assert code == 128
     assert result["result"]["refused"][0]["field"] == "resolution"
+    assert "The runs cannot be compared: resolution differs" in result["summary"][0]
     assert references(capsys, tmp_path, wide, bad, "--dry-run", "11",
                       "--override", "resolution=upscaler test")[0] == 0
     elsewhere = [run(11.5, scene="DM-Deck16")]
-    assert references(capsys, tmp_path, good, bad, tested=elsewhere)[0] == 128
+    code, result = references(capsys, tmp_path, good, bad, tested=elsewhere)
+    assert code == 128 and "The runs cannot be compared: scene differs" in result["summary"][0]
 
 
 # INV-43
@@ -327,7 +354,9 @@ def test_dry_run(capsys, tmp_path):
     assert code == 0 and result["verdict"] == "good"
     assert result["summary"][-1].startswith("Dry run:")
     assert code_of(capsys, tmp_path, [10.0], "--dry-run", "10", "--bad-above", "10") == 128
-    assert references(capsys, tmp_path, [12.0] * 3, [10.0] * 3, "--dry-run", "11")[0] == 128
+    assert "--dry-run judges a value instead of run files; give one or the other" in bisect.stderr
+    code, result = references(capsys, tmp_path, [12.0] * 3, [10.0] * 3, "--dry-run", "11")
+    assert code == 128 and "The references are the wrong way round" in result["summary"][0]
 
 
 # INV-44
@@ -348,8 +377,9 @@ def test_mem_measure(capsys, tmp_path):
     assert code == 1
     assert result["result"]["measure"]["unit"] == "MB"
     good = [mem_run(500.0)] * 3
-    assert references(capsys, tmp_path, good, [mem_run(500.999)] * 3, "--min-pct", "0",
-                      "--dry-run", "500", measure=MEM)[0] == 128
+    code, result = references(capsys, tmp_path, good, [mem_run(500.999)] * 3, "--min-pct", "0",
+                              "--dry-run", "500", measure=MEM)
+    assert code == 128 and "The references do not separate" in result["summary"][0]
     assert references(capsys, tmp_path, good, [mem_run(501.0)] * 3, "--min-pct", "0",
                       "--dry-run", "500", measure=MEM)[0] == 0
     ticked = [mem_run(500.0, gpu_tick_ns=5000000), *good[1:]]
@@ -358,7 +388,9 @@ def test_mem_measure(capsys, tmp_path):
     # A floor in the wrong unit stops, though these references separate without it.
     assert references(capsys, tmp_path, good, [mem_run(501.0)] * 3, "--min-pct", "0", "--min-ms", "5",
                       "--dry-run", "500", measure=MEM)[0] == 128
+    assert "--min-ms is in ms; a mem measure's floor is --min-mb" in bisect.stderr
     assert references(capsys, tmp_path, [10.0] * 3, [12.0] * 3, "--min-mb", "1", "--dry-run", "10")[0] == 128
+    assert "--min-mb is in MB, for a mem measure; this measure's floor is --min-ms" in bisect.stderr
 
 
 # INV-45
@@ -398,7 +430,9 @@ def test_references_straddle(capsys, tmp_path):
     code, result = references(capsys, tmp_path, [10.0, 10.0, 10.9], [11.0, 11.2, 11.3], "--dry-run", "10")
     assert code == 128
     assert "good-3" in result["summary"][0]
-    assert references(capsys, tmp_path, [10.0] * 3, [11.0, 12.0, 12.5], "--dry-run", "10")[0] == 128
+    code, result = references(capsys, tmp_path, [10.0] * 3, [11.0, 12.0, 12.5], "--dry-run", "10")
+    assert code == 128
+    assert "The references straddle their own midpoint of 11.000 ms: bad-1 at 11.000" in result["summary"][0]
     assert references(capsys, tmp_path, [10.0] * 3, [11.001, 12.0, 12.5], "--dry-run", "10")[0] == 0
 
 
@@ -438,7 +472,8 @@ def test_frames_chosen(capsys, tmp_path):
 
 def test_runs_must_match(capsys, tmp_path):
     tested = [run(11.0), run(11.0, resolution=[2560, 1440]), run(11.0)]
-    assert bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "10")[0] == 128
+    code, result = bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "10")
+    assert code == 128 and "The runs cannot be compared: resolution differs" in result["summary"][0]
     override = ["--override", "resolution=upscaler test"]
     code, result = bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "10", *override)
     assert code == 1
@@ -446,7 +481,8 @@ def test_runs_must_match(capsys, tmp_path):
     code, result = bisect(capsys, tmp_path, [run(11.0)], *OPAQUE, "--bad-above", "10", *override)
     assert [w["code"] for w in result["warnings"]] == ["override_unused"]
     wide = [run(11.5, resolution=[2560, 1440])]
-    assert references(capsys, tmp_path, [10.0] * 3, [12.0] * 3, tested=wide)[0] == 128
+    code, result = references(capsys, tmp_path, [10.0] * 3, [12.0] * 3, tested=wide)
+    assert code == 128 and "The runs cannot be compared: resolution differs" in result["summary"][0]
     assert references(capsys, tmp_path, [10.0] * 3, [12.0] * 3, *override, tested=wide)[0] == 1
     # The references use the override, so it is not unused though the tested run matches them all.
     mixed = [run(10.0), run(10.0), run(10.0, resolution=[2560, 1440])]
@@ -462,12 +498,16 @@ def test_runs_must_match(capsys, tmp_path):
 def test_reference_floor(capsys, tmp_path):
     good, bad = [10.0] * 3, [10.4] * 3
     assert references(capsys, tmp_path, good, bad, "--dry-run", "10")[0] == 0
-    assert references(capsys, tmp_path, good, bad, "--min-ms", "0.500", "--dry-run", "10")[0] == 128
+    floor = "The references do not separate: the bad runs' centre of 10.400 ms against the good runs' 10.000 ms"
+    code, result = references(capsys, tmp_path, good, bad, "--min-ms", "0.500", "--dry-run", "10")
+    assert code == 128 and floor in result["summary"][0] and "the floor of 0.500 ms" in result["summary"][0]
     ticked = [run(10.4), run(10.4), run(10.4, gpu_tick_ns=500000)]  # the tick in bad-3
-    assert references(capsys, tmp_path, good, ticked, "--dry-run", "10")[0] == 128
+    code, result = references(capsys, tmp_path, good, ticked, "--dry-run", "10")
+    assert code == 128 and floor in result["summary"][0] and "the floor of 0.500 ms" in result["summary"][0]
     # Two ticks: the largest, 0.500, is the floor; the smaller, 0.200, would pass.
     two = [run(10.0, gpu_tick_ns=200000), run(10.0), run(10.0)]
-    assert references(capsys, tmp_path, two, ticked, "--dry-run", "10")[0] == 128
+    code, result = references(capsys, tmp_path, two, ticked, "--dry-run", "10")
+    assert code == 128 and floor in result["summary"][0] and "the floor of 0.500 ms" in result["summary"][0]
     assert references(capsys, tmp_path, two, bad, "--dry-run", "10")[0] == 0
 
     def sim(value, **header):
@@ -500,7 +540,7 @@ def test_tested_straddle(capsys, tmp_path):
     code, result = bisect(capsys, tmp_path, [run(10.001)], *OPAQUE, "--bad-above", "10.000")
     assert result["warnings"] == []
     assert cli.main(["bisect", "--dry-run", "10", *OPAQUE, "--bad-above", "10", "--skip-straddle"]) == 128
-    capsys.readouterr()
+    assert "--skip-straddle needs tested runs, and a dry run has none" in capsys.readouterr().err
 
 
 def test_a_straddle_skip_says_its_warnings(capsys, tmp_path):
@@ -605,7 +645,8 @@ def test_one_depth_across_runs(capsys, tmp_path):
     code, result = references(capsys, tmp_path, shallow, deep, tested=[at(0, 5.0), at(1, 5.0)],
                               measure=blur)
     assert (code, result["result"]["skip_reason"]) == (125, "depth")
-    assert references(capsys, tmp_path, shallow, [at(1, 5.0)] * 3, "--dry-run", "3", measure=blur)[0] == 128
+    code, result = references(capsys, tmp_path, shallow, [at(1, 5.0)] * 3, "--dry-run", "3", measure=blur)
+    assert code == 128 and "gpu/blur is at more than one depth" in result["summary"][0]
     assert references(capsys, tmp_path, shallow, deep, tested=[at(0, 5.0)], measure=blur)[0] == 1
     # Threshold mode has no references: one depth is judged, whichever it is (UT Ants).
     assert bisect(capsys, tmp_path, [at(1, 5.0)], *blur, "--bad-above", "4.000")[0] == 1
@@ -631,7 +672,7 @@ def test_file_lists(capsys, tmp_path):
     assert code == 1
     assert [r["name"] for r in result["result"]["runs"]][-2:] == ["bad-4", "tested-1"]
     assert cli.main(["bisect", str(tested), *OPAQUE, "--bad-above", "10"]) == 128
-    capsys.readouterr()
+    assert f"unrecognized arguments: {tested}" in capsys.readouterr().err
     code, result = bisect(capsys, tmp_path, [""], *OPAQUE, "--bad-above", "10")
     assert str(tmp_path) not in " ".join(result["summary"])
 

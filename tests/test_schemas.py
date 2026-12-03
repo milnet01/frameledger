@@ -730,14 +730,20 @@ def test_the_samples_include_each_error_shape(outputs):
     assert {(command, "error") for command in with_error} <= verdicts
 
 
-@pytest.mark.parametrize("argv", [["floor"], ["floor", "run.csv"], ["nothing"], ["compare", "--old", "a.csv"],
-                                  ["check", "a.csv", "--json", "--markdown"], ["bisect", "--json"]])
-def test_a_bad_argument_prints_no_result(argv, capsys):
+@pytest.mark.parametrize("argv, words", [
+    (["floor"], "the following arguments are required: FILE, --fps"),
+    (["floor", "run.csv"], "the following arguments are required: --fps"),
+    (["nothing"], "argument COMMAND: invalid choice: 'nothing'"),
+    (["compare", "--old", "a.csv"], "--new is missing"),
+    (["check", "a.csv", "--json", "--markdown"], "give --json or --markdown, not both"),
+    (["bisect", "--json"], "the following arguments are required: --measure")])
+def test_a_bad_argument_prints_no_result(argv, words, capsys):
     """INV-8: a bad argument is exit 3, or 128 under bisect, and standard
     output holds nothing; a script tells it from a result by that."""
     assert cli.main([*argv, "--json"]) == (128 if argv[0] == "bisect" else 3)
     printed = capsys.readouterr()
     assert printed.out == "" and printed.err.startswith("frameledger: ")
+    assert words in printed.err
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
