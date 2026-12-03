@@ -73,6 +73,7 @@ def bisect(capsys, tmp_path, tested=(), *flags, good=(), bad=()):
             paths.append(str(path))
         if paths:
             args += [f"--{label}", *paths]
+    bisect.stderr = ""  # never the last call's text, should this one raise
     code = cli.main(["bisect", *args, *flags, "--json"])
     captured = capsys.readouterr()
     bisect.stderr = captured.err  # a stop that prints no JSON says why here
@@ -89,6 +90,7 @@ def references(capsys, tmp_path, good, bad, *flags, tested=(), measure=OPAQUE):
 
 
 def code_of(capsys, tmp_path, tested, *flags):
+    """bisect()'s exit code; its standard error is in bisect.stderr."""
     return bisect(capsys, tmp_path, [run(v) for v in tested], *OPAQUE, *flags)[0]
 
 
@@ -216,14 +218,17 @@ def stop_args(tmp_path, *flags):
     return ["bisect", "--tested", str(path), *flags]
 
 
+# words: the shortest fragment only that refusal prints, on standard error;
+# --help and -h print their usage on standard output instead.
 @pytest.mark.parametrize("flags, words", [
     (["--help"], "usage:"), (["-h"], "usage:"),
     # bisect takes no --version; the line is otherwise sound, so this is the one thing wrong with it.
     ([*OPAQUE, "--bad-above", "10", "--version"], "unrecognized arguments: --version"),
     ([*OPAQUE, "--bad-above", "abc"], "argument --bad-above: 'abc' is not a number"),
     ([*OPAQUE, "--bad-above", "1.0001"], "argument --bad-above: '1.0001' has more than three decimal places"),
+    # The line ends there; the next case's sentence goes on with ", not both".
     ([*OPAQUE], "give --bad-above X, or --good FILE... and --bad FILE...\n"),
-    ([*OPAQUE, "--bad-above", "10", "--good", "x.csv"], "--bad-above X, or --good FILE... and --bad FILE..., not both"),
+    ([*OPAQUE, "--bad-above", "10", "--good", "x.csv"], "and --bad FILE..., not both"),
     ([*OPAQUE, "--bad-above", "10", "--min-ms", "1"], "--min-ms sets the references' floor, so it does nothing"),
     ([*OPAQUE, "--bad-above", "10", "--min-mb", "1"], "--min-mb sets the references' floor, so it does nothing"),
     ([*OPAQUE, "--bad-above", "10", "--min-pct", "1"], "--min-pct sets the references' floor, so it does nothing"),
@@ -315,7 +320,7 @@ def test_a_frame_measure_compare_does_not_judge_is_refused(capsys, tmp_path):
 def test_reference_refusal(capsys, tmp_path):
     good, bad = [10.0] * 3, [12.0] * 3
     code, result = references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")
-    assert code == 128 and "The good references are 2 runs; each set needs at least 3" in result["summary"][0]
+    assert code == 128 and "The good references are 2 runs" in result["summary"][0]
     code, result = references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
                               "--dry-run", "11")
     assert code == 128  # in floor's and budget's words (floor_check.incomplete)

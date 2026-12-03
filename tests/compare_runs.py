@@ -59,6 +59,7 @@ def compare(capsys, tmp_path, old, new, *flags):
             path = tmp_path / f"{label}-{i}.csv"
             path.write_text(text, encoding="utf-8")
             args.append(str(path))
+    compare.stderr = ""  # never the last call's text, should this one raise
     code = cli.main(["compare", *args, *flags, "--json"])
     captured = capsys.readouterr()
     compare.stderr = captured.err  # a refusal that prints no JSON says why here

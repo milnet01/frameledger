@@ -189,10 +189,12 @@ def test_flag_setup_errors(capsys, tmp_path):
     kept = write_runs(tmp_path, "kept", old(SAME))
     fresh = write_runs(tmp_path, "new", new(SAME))
     baseline = write_baseline(tmp_path / "baseline.txt", kept)
-    for args in (["--baseline", baseline, "--old", *kept, "--new", *fresh],
-                 ["--baseline", baseline, "--base", *kept, "--variant", "a", *fresh],
-                 ["--baseline", baseline]):
-        assert "--baseline" in refused(capsys, "compare", *args)
+    for args, words in ((["--baseline", baseline, "--old", *kept, "--new", *fresh],
+                         "--baseline names the runs --old would: --old cannot be given with it"),
+                        (["--baseline", baseline, "--base", *kept, "--variant", "a", *fresh],
+                         "--baseline names the runs --base would: --base cannot be given with it"),
+                        (["--baseline", baseline], "--baseline needs --new, or --variant NAME, to judge against it")):
+        assert words in refused(capsys, "compare", *args)
     # --new beside --variant: the sentence names the flags given, never --base.
     said = refused(capsys, "compare", "--baseline", baseline, "--variant", "a", *fresh, "--new", *fresh)
     assert "--baseline and --variant" in said and "--base " not in said

@@ -331,22 +331,27 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
 
 def test_bad_options_are_exit_3(capsys):
     path = str(FIXTURES / "passing-run.csv")
-    frame_time = "ms, outside 0.001 to 1000000000 ms; to judge frames alone, pass --budget-ms"
-    for flags, words in ((["--fps", "0"], "'0' must be above zero"),
-                         (["--fps", "sixty"], "'sixty' is not a number"),
-                         (["--fps", "60", "--budget-ms", "16.6667"], "'16.6667' has more than three decimal places"),
-                         (["--fps", "60", "--warmup-s", "-1"], "'-1' must be 0 or more"),
-                         (["--fps", "60", "--allow-frames", "-1"], "'-1' must be a whole number"),
-                         (["--fps", "60", "--allow-frames", "\u0663"], "'\u0663' must be a whole number"),
-                         (["--fps", "60", "--allow-frames", "\u00b2"], "'\u00b2' must be a whole number"),
+    # Too short a frame and too long a one: each sentence names its own.
+    too_long = "--fps 1E-30 gives a frame time of 1.000e+33 ms, outside 0.001 to 1000000000 ms"
+    too_short = "--fps 1E+7 gives a frame time of 1.000e-4 ms, outside 0.001 to 1000000000 ms"
+    for flags, words in ((["--fps", "0"], "--fps: '0' must be above zero"),
+                         (["--fps", "sixty"], "--fps: 'sixty' is not a number"),
+                         (["--fps", "60", "--budget-ms", "16.6667"],
+                          "--budget-ms: '16.6667' has more than three decimal places"),
+                         (["--fps", "60", "--warmup-s", "-1"], "--warmup-s: '-1' must be 0 or more"),
+                         (["--fps", "60", "--allow-frames", "-1"], "--allow-frames: '-1' must be a whole number"),
+                         (["--fps", "60", "--allow-frames", "\u0663"],
+                          "--allow-frames: '\u0663' must be a whole number"),
+                         (["--fps", "60", "--allow-frames", "\u00b2"],
+                          "--allow-frames: '\u00b2' must be a whole number"),
                          (["--fps", "60", "--no-windows", "--no-frames"], "--no-windows and --no-frames together"),
                          ([], "the following arguments are required: --fps"),
-                         (["--fps", "1e-30"], frame_time),
-                         (["--fps", "1e7"], frame_time),
-                         (["--fps", "60", "--budget-ms", "1e30"], "'1e30' must be below 1000000000"),
+                         (["--fps", "1e-30"], too_long),
+                         (["--fps", "1e7"], too_short),
+                         (["--fps", "60", "--budget-ms", "1e30"], "--budget-ms: '1e30' must be below 1000000000"),
                          (["--fps", "1e-999999"], "--fps is out of range"),
-                         (["--fps", "60", "--warmup-s", "1e999999"], "'1e999999' must be below 1000000000"),
-                         (["--fps", "1e7", "--budget-ms", "16"], frame_time)):
+                         (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
+                         (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags
         assert words in capsys.readouterr().err, flags
     # The window check needs 1000/N ms in range; the frame check alone does not.
@@ -362,7 +367,8 @@ def test_huge_warmup_is_exit_3(capsys):
     path = str(FIXTURES / "passing-run.csv")
     for huge in ("1e400", "9" * 5000, "1000000000"):
         assert cli.main(["floor", path, "--fps", "60", "--warmup-s", huge]) == 3, huge[:10]
-        assert "--warmup-s" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "--warmup-s: '" in err and "' must be below 1000000000" in err, huge[:10]
     code, out = run_floor(capsys, FIXTURES / "passing-run.csv", "--warmup-s", "999999999.999")
     assert (code, out["verdict"]) == (2, "inconclusive")
 

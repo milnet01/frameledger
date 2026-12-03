@@ -365,7 +365,8 @@ def test_huge_warmup_is_exit_3(capsys, tmp_path):
     for huge in ("1e400", "9" * 5000, "1000000000"):
         assert cli.main(["budget", str(run_path), "--budgets", str(budget_path),
                          "--warmup-s", huge]) == 3, huge[:10]
-        assert "--warmup-s" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "--warmup-s: '" in err and "' must be below 1000000000" in err, huge[:10]
     code, out = budget(capsys, tmp_path, run_text([frame(x=1.0)] * 101), budget_text(GOOD),
                        "--warmup-s", "999999999.999")
     assert (code, out["result"]["warmup_s"]) == (2, 999999999.999)
