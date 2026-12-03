@@ -2776,7 +2776,7 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0114] **Builders that several test files share live in helper modules.**
+- 🚧 [FLED-0114] **Builders that several test files share live in helper modules.**
   Settled in FLED-0096 for test_compare.py's builders, now in
   tests/compare_runs.py. The rule: a builder two or more test files
   use lives in a helper module, never a test module. Still imported
@@ -2786,6 +2786,8 @@ re-checked against the source before its fix.
   test_trust's, test_presentmon's, test_noisy_run's, test_bisect's,
   test_compare_load's, test_compare_measure's, test_baseline's,
   test_release's and test_cli's builders.
+  Built in 0583091 (2026-12-03): 13 helper modules; no test module
+  imports another. Out for review.
   **Layman:** Test code used by many test files is kept in its own shared file, not borrowed from another test file.
   Kind: refactor.
   Source: engine-answers-2026-11-25.
