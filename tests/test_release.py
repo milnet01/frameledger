@@ -355,9 +355,9 @@ def test_a_module_in_a_subdirectory_stops_the_build(monkeypatch, nested):
 # check-release.sh, run at bump time on POSIX, in a small repository that
 # holds what it reads: this tree's scripts, analyser, header, launchers and
 # licence, and a CHANGELOG of one section.
-TO_TAG = ["scripts/check-release.sh", "scripts/build_release.py", "scripts/release_notes.py",
-          "scripts/local-ci.sh", "include/frameledger.h", "launcher/frameledger", "launcher/frameledger.cmd",
-          "LICENSE"]
+TO_TAG = ["scripts/check-release.sh", "scripts/release-build.sh", "scripts/build_release.py",
+          "scripts/release_notes.py", "scripts/local-ci.sh", "include/frameledger.h", "launcher/frameledger",
+          "launcher/frameledger.cmd", "LICENSE"]
 
 
 def git_env(**extra):
@@ -447,7 +447,7 @@ def test_check_release_builds_under_the_gates_python(tmp_path):
     and Python, never whatever python3 is on PATH."""
     done, calls = check_release(tag_ready(tmp_path, "9.9.9"), tmp_path)
     assert done.returncode == 0, done.stderr
-    assert len(calls) == 2
+    assert len(calls) == 4  # the build, the notes, the archive's --version and --selftest
     for call in calls:
         assert f"uv@{gate_pin('--uv-version')} " in call and f"--python {gate_pin('--python-version')} " in call
     assert "uncommitted" not in done.stdout

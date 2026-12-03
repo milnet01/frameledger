@@ -70,10 +70,8 @@ jobs:
 
       # Versions are pinned in the SCRIPT and read from it, so one commit
       # cannot use two. The gate runs every tool through the uv version it
-      # pins, so this only needs a uv to start from; installing that same
-      # version keeps it from fetching a second.
-      - name: Install uv
-        run: pipx install "uv==$(./scripts/local-ci.sh --uv-version)"
+      # pins, so this only needs a uv to start from.
+      - uses: ./.github/actions/install-uv
 
       # The writer's tests (tests/writer/test_compile.sh) build with GCC,
       # Clang and mingw-w64, and write a run under a comma-decimal locale.

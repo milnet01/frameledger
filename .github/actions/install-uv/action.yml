@@ -1,0 +1,12 @@
+# Starts uv for a job: the version scripts/local-ci.sh pins, so the gate
+# and the release build use it rather than fetching a second. pipx on
+# every system; ci.yml's Windows leg proves it there on each push.
+# Run it after the checkout, which it reads.
+name: Install uv
+description: Install the uv version scripts/local-ci.sh pins, with pipx.
+runs:
+  using: composite
+  steps:
+    - name: Install uv
+      shell: bash
+      run: pipx install "uv==$(./scripts/local-ci.sh --uv-version)"
