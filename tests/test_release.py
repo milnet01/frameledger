@@ -399,18 +399,19 @@ def tag_ready(tmp_path, version, edit=None):
     return tree
 
 
-def check_release(tree, tmp_path):
-    """Run check-release.sh with a uvx that logs its arguments and runs this
-    Python; return the run and the logged calls."""
+def check_release(tree, tmp_path, *command):
+    """Run check-release.sh, or COMMAND, with a uvx that logs its arguments
+    and runs this Python; return the run and the logged calls."""
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     uvx = bin_dir / "uvx"
     uvx.write_text('#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$UVX_LOG"\n'
                    'while [[ $1 != -- ]]; do shift; done\nshift\n[[ $1 == python ]] && shift\n'
                    'exec "$TEST_PYTHON" "$@"\n')
     uvx.chmod(0o755)
     log = tmp_path / "uvx.log"
-    done = subprocess.run(["bash", "scripts/check-release.sh"], cwd=tree, capture_output=True, text=True,
+    command = command or ("scripts/check-release.sh",)
+    done = subprocess.run(["bash", *command], cwd=tree, capture_output=True, text=True,
                           env=git_env(PATH=f"{bin_dir}:{os.environ['PATH']}", UVX_LOG=str(log),
                                       TEST_PYTHON=sys.executable))
     return done, log.read_text().splitlines() if log.exists() else []
@@ -482,3 +483,39 @@ def test_check_release_says_when_cli_py_has_no_version(tmp_path):
     assert done.returncode == 1
     assert "no VERSION line" in done.stderr
     assert calls == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="release-build.sh runs in bash, as release.yml runs it")
+def test_release_build_writes_the_notes_and_checks_the_version(tmp_path):
+    """release-build.sh writes the version's section to OUTDIR/notes.md and
+    prints the SHA256 alone; an analyser reporting another version than the
+    one named stops it, after a section that states the right hash."""
+    tree = tag_ready(tmp_path, "9.9.9")
+    done, _ = check_release(tree, tmp_path, "scripts/release-build.sh", str(tmp_path / "good"), "check")
+    assert done.returncode == 1 and "has no section" in done.stderr  # "check" names no version
+    done, _ = check_release(tree, tmp_path, "scripts/release-build.sh", str(tmp_path / "good"), "v9.9.9-rc.1")
+    assert done.returncode == 0, done.stderr
+    assert re.fullmatch(r"[0-9a-f]{64}\n", done.stdout)
+    assert f"SHA256 `{done.stdout.strip()}`" in (tmp_path / "good" / "notes.md").read_text(encoding="utf-8")
+    # The section names 9.9.8 with this tree's hash; the analyser reports 9.9.9.
+    changelog = tree / "CHANGELOG.md"
+    changelog.write_text(changelog.read_text(encoding="utf-8").replace("[9.9.9]", "[9.9.8]"), encoding="utf-8")
+    done, _ = check_release(tree, tmp_path, "scripts/release-build.sh", str(tmp_path / "wrong"), "check", "9.9.8")
+    assert done.returncode == 1
+    assert "check names 9.9.8, but the analyser reports 'frameledger 9.9.9'" in done.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="release-build.sh runs in bash, as release.yml runs it")
+@pytest.mark.parametrize("tag, version", [("v1.2.3", "1.2.3"), ("v1.2.3-rc.1", "1.2.3")])
+def test_release_build_names_a_tags_version(tag, version):
+    """A candidate's tag names the plain triple: the suffix is the tag's alone."""
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "release-build.sh"), "--version-of", tag],
+                          capture_output=True, text=True, check=True)
+    assert done.stdout == f"{version}\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="release-build.sh runs in bash, as release.yml runs it")
+@pytest.mark.parametrize("args", [[], ["--version-of"], ["out"]])
+def test_release_build_names_its_usage(args):
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "release-build.sh"), *args], capture_output=True, text=True)
+    assert done.returncode == 2 and "usage: release-build.sh OUTDIR NAME [VERSION]" in done.stderr

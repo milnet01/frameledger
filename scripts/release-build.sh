@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds the release archive into OUTDIR, checks that VERSION's CHANGELOG
 # section states its SHA256, writes that section to OUTDIR/notes.md, and
-# runs the archive: it must report VERSION and pass its self-test. Prints
-# the SHA256 last. release.yml's check and release-files jobs and
-# check-release.sh all build through it, so the three build alike.
+# runs the archive: it must report VERSION and pass its self-test. Its
+# standard output is the SHA256 alone; the rest goes to standard error.
+# release.yml's check and release-files jobs and check-release.sh all
+# build through it, so the three build and check alike.
 #
 #   release-build.sh OUTDIR NAME [VERSION]  NAME is the tag, or any name
 #                                           for an untagged tree; VERSION
@@ -20,10 +21,13 @@ version_of() {
     echo "${version%%-*}"
 }
 
+usage="usage: release-build.sh OUTDIR NAME [VERSION], or release-build.sh --version-of TAG"
 if [[ ${1-} == --version-of ]]; then
+    [[ $# == 2 ]] || { echo "$usage" >&2; exit 2; }
     version_of "$2"
     exit 0
 fi
+[[ $# == 2 || $# == 3 ]] || { echo "$usage" >&2; exit 2; }
 outdir=$1
 name=$2
 version=${3:-$(version_of "$name")}
@@ -39,6 +43,7 @@ sha=$(py python -I scripts/build_release.py "$outdir" "$name" | tail -n 1 | tr -
 echo "built $outdir/frameledger-$name.zip, SHA256 $sha" >&2
 py python -I scripts/release_notes.py "$version" --sha256 "$sha" > "$outdir/notes.md"
 reported=$(py python -I "$outdir/frameledger.pyz" --version | tr -d '\r')
+echo "$reported" >&2
 if [[ $reported != "frameledger $version" ]]; then
     echo "release-build: $name names $version, but the analyser reports '$reported'" >&2
     exit 1

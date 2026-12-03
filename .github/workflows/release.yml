@@ -92,10 +92,10 @@ jobs:
       - name: Name the version the tag names
         run: echo "VERSION=$(./scripts/release-build.sh --version-of "$TAG")" >> "$GITHUB_ENV"
 
-      # The release's own Python, the analyser's floor, as the gate pins it.
       - name: Build the archive, check its hash, run its self-test
         run: ./scripts/release-build.sh dist "$TAG"
 
+      # VERSION is the one the "Name the version" step set.
       # The wheel the pypi job uploads, installed as a user installs it and
       # run by name: it must report the tag's version and pass its self-test
       # (DOOM Ants). This file is the one the pypi job uploads.

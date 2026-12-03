@@ -1,6 +1,7 @@
-# Starts uv for a job: the version scripts/local-ci.sh pins, so the gate
-# and the release build use it rather than fetching a second. pipx on
-# every system; ci.yml's Windows leg proves it there on each push.
+# Starts uv for a job: the version scripts/local-ci.sh pins. The gate
+# and scripts/release-build.sh run uvx uv@PIN, which fetches that uv
+# once into uvx's cache if it is not the one here. pipx on every system;
+# ci.yml's Windows leg proves it there on each push.
 # Run it after the checkout, which it reads.
 name: Install uv
 description: Install the uv version scripts/local-ci.sh pins, with pipx.
