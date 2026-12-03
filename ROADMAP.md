@@ -2753,7 +2753,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.
 
-- 📋 [FLED-0113] **The workflows' repeated steps are written once.**
+- 🚧 [FLED-0113] **The workflows' repeated steps are written once.**
   Split from FLED-0096 (the workflows bullet), as it can be proven
   only by a push and a release-candidate tag, not by the local gate.
   Repeated: the checkout pin (ci.yml, and three times in release.yml),
@@ -2769,6 +2769,9 @@ re-checked against the source before its fix.
   proven on each push (DOOM Ants). Unify on pipx here; the tag proves
   only the release job's environment (Vestige, UT Ants). No reason for
   the pip path is recorded (FLED-0007, 1ef1cba).
+  Built in 37a0fec (2026-12-03): scripts/release-build.sh and
+  .github/actions/install-uv; proven locally on v0.9.0; release.yml's
+  first real run is the next release-candidate tag. Out for review.
   **Layman:** The release and test setup steps are kept in one place, so a change cannot miss a copy.
   Kind: refactor.
   Source: review-2026-11-24.
