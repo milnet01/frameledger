@@ -127,6 +127,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- `compare --variants`' table title says its "measure" column holds the
+  verdict of the measure the variants are ranked by, not that measure's
+  name (FLED-0115, decided by Vestige, UT Ants and DOOM Ants).
 - The `gpu_load` warning fires when the GPU was more than 10% busy as
   a run began, where it was 20% (FLED-0119, decided by Vestige, UT Ants
   and DOOM Ants). Runs that failed `floor` started with the GPU 12%

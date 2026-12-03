@@ -2126,8 +2126,10 @@ together." Every variant shares the base runs, so their verdicts are
 not independent: re-run the base before believing several slower
 variants at once (Vestige). Then a table of every variant: rank, variant,
 verdict, the rank measure's centre, its change in ms or MB and in
-percent, and its own verdict (`faster`, `noisy`, …), within 100
-columns. Each variant's `compare` holds its full measures; the text
+percent, and its own verdict (`faster`, `noisy`, …), headed
+"measure", within 100 columns. The title says what that column holds:
+"Variants, the largest saving first; "measure" is the rank measure's
+verdict:". Each variant's `compare` holds its full measures; the text
 gives no per-measure table.
 
 **Result.**

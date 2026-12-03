@@ -422,7 +422,7 @@ def test_text_table(capsys, tmp_path):
     variants = {"no_bloom": side(files, SAME), "z" * 32: side(files, SAME, device="Other GPU")}
     cli.main(["compare", *flags(side(files, SAME), variants)])
     text = capsys.readouterr().out.splitlines()
-    table = text[text.index("Variants, the largest saving first:"):]
+    table = text[text.index('Variants, the largest saving first; "measure" is the rank measure\'s verdict:'):]
     assert table[1].split() == ["rank", "variant", "verdict", "median", "ms", "change", "ms", "change", "%", "measure"]
     assert table[2].split() == ["1", "no_bloom", "pass", "16.000", "+0.000", "+0.00%", "unchanged"]
     assert table[3].split()[0] == "-" and table[3].split()[2:] == ["unjudged", "-", "-", "-", "-"]

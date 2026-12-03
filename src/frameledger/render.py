@@ -600,10 +600,9 @@ def _variants_body(compared: dict) -> list[Block]:
             f"{m['new_centre']:.3f}", f"{m['change']:+.3f}",
             "-" if m["change_pct"] is None else f"{m['change_pct']:+.2f}%", m["verdict"]]
         rows.append([str(v["rank"] or "-"), v["name"], v["verdict"], *figures])
-    return [Table("Variants, the largest saving first:",
+    return [Table('Variants, the largest saving first; "measure" is the rank measure\'s verdict:',
                   [Column("rank", 4, True), Column("variant", 32), Column("verdict", 12),  # 32: § 4.16's longest name
                    Column(f"median {unit}", 10, True), Column(f"change {unit}", 10, True),
-                   # "measure": the rank measure's own verdict (§ 4.16), not its name
                    Column("change %", 8, True), Column("measure")], rows)]
 
 
