@@ -14,8 +14,9 @@ import pytest
 import cli
 import ledger
 import run_report
-from test_alternate import Bench, analyser, without_added
-from test_compare_scenes import FRAMES, Files, run_text
+from alternate_bench import analyser, without_added
+from scene_files import FRAMES, Files, run_text
+from variant_bench import VariantBench, flags, variant
 
 LACKS_NAMED = "none of its runs has a named measure"
 
@@ -33,22 +34,11 @@ def side(files: Files, xs: list, **header) -> list[str]:
     return [files.run("atrium", {"view:1": rows(x)}, **header) for x in xs]
 
 
-def flags(base: list[str], variants: dict[str, list[str]]) -> list[str]:
-    args = ["--base", *base]
-    for name, paths in variants.items():
-        args += ["--variant", name, *paths]
-    return args
-
-
 def against_base(capsys, base: list[str], variants: dict[str, list[str]], *more: str) -> tuple[int, dict]:
     code = cli.main(["compare", *flags(base, variants), *more, "--json"])
     out = json.loads(capsys.readouterr().out)
     assert out["exit_code"] == code
     return code, out
-
-
-def variant(out: dict, name: str) -> dict:
-    return next(v for v in out["result"]["variants"] if v["name"] == name)
 
 
 SAME, SLOWER = [5.0, 5.01, 5.02], [6.0, 6.01, 6.02]
@@ -448,22 +438,6 @@ def test_markdown_table(capsys, tmp_path):
     cells = [[cell.strip() for cell in line.strip("|").split("|")] for line in text if line.startswith("|")]
     assert cells[0] == ["rank", "variant", "verdict", "median ms", "change ms", "change %", "measure"]
     assert cells[2] == ["1", "no_bloom", "pass", "16.000", "+0.000", "+0.00%", "unchanged"]
-
-
-class VariantBench(Bench):
-    """Bench with a base and variants a and b, all the same build."""
-
-    def __init__(self, tmp_path):
-        super().__init__(tmp_path)
-        for name in ("base", "a", "b"):
-            self.sources[name] = self.sources["old"]
-
-    def args(self, *flags: str, sides=("base", "a", "b")) -> list[str]:
-        args = ["alternate", "--out", str(self.out), "--runs", "3", *flags]
-        for name in sides:
-            args += ["--base" if name == "base" else "--variant", *([] if name == "base" else [name]),
-                     self.command(name)]
-        return args
 
 
 def test_alternate_variants(tmp_path):

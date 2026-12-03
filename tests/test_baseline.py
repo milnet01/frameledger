@@ -7,7 +7,6 @@ same compare with the files given after `--old` or `--base`.
 
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -16,27 +15,13 @@ import pytest
 import baseline as baseline_reader  # `baseline` below is always a baseline file's path
 import cli
 import compare
-from test_alternate import Bench, analyser, without_added
+from alternate_bench import Bench, analyser, without_added
 from compare_runs import new, old
-from test_compare_scenes import Files
+from scene_files import Files
+from baseline_runs import KEYWORD, LINE_1, started, write_baseline, write_runs
 
-KEYWORD = "# frameledger-baseline"
-LINE_1 = KEYWORD + ' {"schema":1}'
 SLOW, SAME = [11.0, 11.01, 11.02], [10.0, 10.01, 10.02]
 BASELINE_CODES = {"baseline_not_interleaved", "baseline_driver_differs", "baseline_os_differs"}
-
-
-def write_runs(folder: Path, label: str, texts: list[str]) -> list[str]:
-    folder.mkdir(parents=True, exist_ok=True)
-    paths = [folder / f"{label}-{i}.csv" for i, _ in enumerate(texts, 1)]
-    for path, text in zip(paths, texts, strict=True):
-        path.write_text(text, encoding="utf-8")
-    return [str(path) for path in paths]
-
-
-def write_baseline(path: Path, lines: list[str], line_1: str = LINE_1) -> str:
-    path.write_text("\n".join([line_1, *lines]) + "\n", encoding="utf-8")
-    return str(path)
 
 
 def run(capsys, *args: str) -> tuple[int, dict]:
@@ -217,12 +202,6 @@ def compared(capsys, tmp_path, kept_texts: list[str], fresh_texts: list[str]) ->
 
 def messages(out: dict) -> dict[str, str]:
     return {w["code"]: w["message"] for w in out["warnings"]}
-
-
-def started(texts: list[str], *starts: str) -> list[str]:
-    """Each run text with its started_utc replaced, in order."""
-    return [re.sub(r'"started_utc": "[^"]*"', f'"started_utc": "{start}"', text, count=1)
-            for text, start in zip(texts, starts, strict=True)]
 
 
 def test_baseline_warnings(capsys, tmp_path):

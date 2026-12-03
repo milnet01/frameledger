@@ -15,8 +15,8 @@ import cli
 import ledger
 import selftest
 from dead_streams import DeadStream
+from cli_pipes import ROOT, closed_pipe
 
-ROOT = Path(__file__).parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -230,18 +230,6 @@ def test_headless_tree():
     """The tree runs headless too: `python3 -I src/frameledger`."""
     done = headless(ROOT / "src" / "frameledger", ["--selftest"])
     assert done.returncode == 0, done.stderr
-
-
-def closed_pipe(args, python=()):
-    """Run the tree with standard output a pipe whose reader is gone, and
-    `python`'s options given to Python."""
-    reader, writer = os.pipe()
-    os.close(reader)
-    try:
-        return subprocess.run([sys.executable, *python, "-I", str(ROOT / "src" / "frameledger"), *args],
-                              stdout=writer, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, check=False)
-    finally:
-        os.close(writer)
 
 
 BISECT = ["bisect", "--tested", RUN, "--measure", "frame/wall", "--kind", "view", "--bad-above", "15.999"]

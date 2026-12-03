@@ -11,8 +11,8 @@ import pytest
 
 import cli
 from compare_runs import alike, compare, run_text
-from test_compare_load import sets
-from test_trust import PASSING, run, trust, with_header
+from load_sets import sets
+from trust_runs import PASSING, run, trust, with_header
 
 GOOD_FIELDS = {
     "cpu_governor": "powersave/balance_performance",

@@ -14,9 +14,9 @@ import cli
 import generated
 import ledger
 from floor_runs import HEADER
-from test_alternate import Bench, analyser, without_added
-from test_compare_variants import VariantBench, variant
-from test_presentmon import COLUMNS, capture_text, imported, row, values
+from alternate_bench import Bench, analyser, without_added
+from variant_bench import VariantBench, variant
+from presentmon_captures import COLUMNS, capture_text, imported, row, values
 
 APPLICATION_FRAMES = 600  # 10 s at 60 a second, so floor has windows after its 2 s warm-up
 GENERATED_FRAMES = APPLICATION_FRAMES  # run_text puts one after each application frame

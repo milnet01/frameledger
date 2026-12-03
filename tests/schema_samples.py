@@ -27,7 +27,7 @@ from typing import NamedTuple
 
 import cli
 import floor_runs
-from test_alternate import command_line
+from alternate_bench import command_line
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_ENGINE = FIXTURES / "alternate" / "fake_engine.py"

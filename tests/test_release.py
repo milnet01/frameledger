@@ -16,10 +16,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).parent.parent
-SCRIPT = ROOT / "scripts" / "build_release.py"
-
+from release_build import ROOT, SCRIPT, build
 
 def load_script(name):
     """A scripts/ module; scripts/ is not on the import path, which is the analyser's."""
@@ -50,14 +47,6 @@ CHANGELOG = f"""# Changelog
 
 - Other thing.
 """
-
-
-def build(outdir, tag):
-    """Run the script as the release workflow does; return (archive, printed hash)."""
-    done = subprocess.run([sys.executable, "-I", str(SCRIPT), str(outdir), tag],
-                          capture_output=True, text=True, check=True)
-    path, sha = done.stdout.split()
-    return Path(path), sha
 
 
 def test_archive_holds_the_analyser_header_and_licence(tmp_path):

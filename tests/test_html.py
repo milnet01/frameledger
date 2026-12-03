@@ -23,7 +23,7 @@ import pytest
 
 import cli
 from floor_runs import HEADER
-from test_cli import closed_pipe
+from cli_pipes import closed_pipe
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CHARACTER_EM = 0.7  # § 4.21: the width a label is given for each character

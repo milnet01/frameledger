@@ -14,8 +14,8 @@ import pytest
 import bisecting
 import cli
 import floor_runs
-from test_bisect import run as bisect_run
-from test_compare_measure import EXTRA, LONG_KIND, LONG_PASS, fixture, two_kind_run
+from bisect_runs import run as bisect_run
+from measure_runs import EXTRA, LONG_KIND, LONG_PASS, fixture, two_kind_run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ALL = sorted(FIXTURES.glob("*.csv"))

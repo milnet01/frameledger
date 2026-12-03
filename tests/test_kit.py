@@ -20,7 +20,7 @@ import expect
 import kit
 import ledger
 import quoting
-from test_release import build
+from release_build import build
 
 KIT = Path(__file__).parent.parent / "src" / "frameledger" / "kit"
 

@@ -16,9 +16,9 @@ import cli
 import ledger
 import pytest
 import render
-from test_baseline import started, write_baseline, write_runs
+from baseline_runs import started, write_baseline, write_runs
 from compare_runs import alike, new, old, run_text
-from test_compare_scenes import Files, by_scene
+from scene_files import Files, by_scene
 
 
 def text_of(capsys, tmp_path, *flags, name="run.csv", **header) -> str:
