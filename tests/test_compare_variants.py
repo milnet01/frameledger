@@ -436,6 +436,7 @@ def test_markdown_table(capsys, tmp_path):
     cli.main(["compare", *flags(side(files, SAME), {"no_bloom": side(files, SAME)}), "--markdown"])
     text = capsys.readouterr().out.splitlines()
     cells = [[cell.strip() for cell in line.strip("|").split("|")] for line in text if line.startswith("|")]
+    assert any('"measure" is the rank measure' in line for line in text)
     assert cells[0] == ["rank", "variant", "verdict", "median ms", "change ms", "change %", "measure"]
     assert cells[2] == ["1", "no_bloom", "pass", "16.000", "+0.000", "+0.00%", "unchanged"]
 

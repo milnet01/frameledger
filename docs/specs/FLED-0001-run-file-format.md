@@ -2127,9 +2127,10 @@ not independent: re-run the base before believing several slower
 variants at once (Vestige). Then a table of every variant: rank, variant,
 verdict, the rank measure's centre, its change in ms or MB and in
 percent, and its own verdict (`faster`, `noisy`, …), headed
-"measure", within 100 columns. The title says what that column holds:
-"Variants, the largest saving first; "measure" is the rank measure's
-verdict:". Each variant's `compare` holds its full measures; the text
+"measure", within 100 columns. Other tables' "measure" column holds a
+measure's name; this one holds a verdict, so the title says so:
+`Variants, the largest saving first; "measure" is the rank measure's
+verdict:` (UT Ants). Each variant's `compare` holds its full measures; the text
 gives no per-measure table.
 
 **Result.**
