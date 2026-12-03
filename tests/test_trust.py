@@ -56,6 +56,7 @@ def test_header_warnings(capsys, tmp_path):
         ({"device": "GDI Generic"}, "software_renderer", "GDI Generic"),
         ({"load": {"start": 0.51, "end": 0.9}}, "cpu_load", "0.51"),
         ({"gpu_busy_pct": {"start": 11, "end": 99}}, "gpu_load", "11"),
+        ({"gpu_busy_pct": {"start": 10.5, "end": 99}}, "gpu_load", "10.5"),
     ]
     for command in ("report", "floor"):
         plain = run(capsys, tmp_path, command, PASSING)

@@ -91,7 +91,8 @@ DEFAULT_FLOORS = Floors(min_ms=Decimal("0.050"), min_mb=Decimal("1.000"), min_pc
 
 # § 4.10's difference warnings on a number: (code, field, keys, the largest
 # difference allowed, whether that is a share of the old median). The key
-# judged is the first of `keys` that every run has.
+# judged is the first of `keys` that every run has. Each is its own limit:
+# gpu_busy_differs' 10 is not trust.GPU_BUSY_LIMIT.
 DIFFERS = (("load_differs", "load", ("start",), Decimal("0.1"), False),
            ("gpu_busy_differs", "gpu_busy_pct", ("start",), Decimal(10), False),
            ("gpu_clock_differs", "gpu_clock_mhz", ("end",), Decimal("0.05"), True),

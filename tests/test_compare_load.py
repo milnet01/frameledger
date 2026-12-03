@@ -53,7 +53,7 @@ UNDER_LOAD_CASES = {
                                    gpu_busy_pct={"start": 0, "end": 0, "peak": 100}),
                              ["--max-load", "1", "--max-gpu-busy", "100"], 1, []),
     "gpu above": (new_2(gpu_busy_pct={"start": 0, "end": 0, "peak": 21}), [], 2, ["gpu_busy_pct.peak"]),
-    # 20, not § 4.9's lower gpu_load limit: an idle desktop's peak has read 21 (Vestige).
+    # 20, not § 4.9's gpu_load limit: a peak is a run's busiest moment (§ 4.10).
     "gpu at the limit": (new_2(gpu_busy_pct={"start": 0, "end": 0, "peak": 20}), [], 1, []),
     "start only": (new_2(load={"start": 0.9, "end": 0.9}), [], 1, []),
 }

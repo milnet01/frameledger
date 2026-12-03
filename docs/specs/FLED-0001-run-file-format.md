@@ -929,9 +929,9 @@ the overrides sentence, when there is one.
 machine during the run, so its times cannot be trusted. `--max-load`
 is a share from 0 to 1, as `load.peak` is; `--max-gpu-busy` is a
 percent, as `gpu_busy_pct.peak` is. The defaults: a quarter of the
-CPU, and 20 percent of the GPU, above § 4.9's `gpu_load` limit,
-since an idle desktop's peak has read 21 (Vestige). A shared machine may
-need higher limits: DOOM Ants passes `--max-load 0.6`. A `start` never
+CPU, and 20 percent of the GPU. That is not § 4.9's `gpu_load` limit:
+a peak is a run's busiest moment, and an idle desktop's has read 21
+(Vestige's machine, 2026-11-29). A shared machine may need higher limits: DOOM Ants passes `--max-load 0.6`. A `start` never
 makes a run under load; it stays § 4.9's warning.
 
 **Measures.** Each run gives one value per measure and segment kind
@@ -3841,8 +3841,8 @@ breaks.
   with `--max-load 0.5`: exit 1. `gpu_busy_pct.peak` 21: exit 2,
   `under_load` `["gpu_busy_pct.peak"]`; 20: exit 1. `load.start` 0.9
   and no peak: exit 1. Peaks of 1 and 100 with `--max-load 1
-  --max-gpu-busy 100`: exit 1. `--max-load` -1, 1.01 or 25, or `--max-gpu-busy` 100.5,
-  gives exit 3.
+  --max-gpu-busy 100`: exit 1. `--max-load` -1, 1.01 or 25, or
+  `--max-gpu-busy` 100.5, gives exit 3.
   *Test:* `tests/test_compare_load.py::test_under_load_inconclusive`, and
   `tests/test_compare_load.py::test_load_limit_bounds` for the bound.
   *Breaks when:* a peak at or below its limit, or a `start`, makes the
