@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=121 -->
+<!-- ants-roadmap-id-high-water: FLED=122 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2379,7 +2379,7 @@ re-checked against the source before its fix.
   Kind: audit-fix.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0109] **Refusals tested by exit code alone also check their message.**
+- ✅ [FLED-0109] **Refusals tested by exit code alone also check their message.**
   ExperiRays' cold read of 17a0463 (FLED-0095), note 8: many
   refusals are tested by exit code only, such as
   test_floor.py test_bad_options_are_exit_3, test_bisect.py
@@ -2390,6 +2390,8 @@ re-checked against the source before its fix.
   Built in 7f4e361 (2026-12-03): 63 exit-only refusal checks in ten test
   files now assert their words; two wrong-reason --version cases fixed.
   Out for review to Vestige, UT Ants, DOOM Ants and ExperiRays.
+  Shipped 2026-12-03: 2d33735 folded UT Ants, DOOM Ants and ExperiRays;
+  Vestige adopted (no must-fix).
   **Layman:** Some tests only check that a bad command fails, not that it says the right thing; each gets its message checked.
   Kind: test.
   Source: review-experirays-2026-11-25.
@@ -2753,7 +2755,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.
 
-- 🚧 [FLED-0113] **The workflows' repeated steps are written once.**
+- ✅ [FLED-0113] **The workflows' repeated steps are written once.**
   Split from FLED-0096 (the workflows bullet), as it can be proven
   only by a push and a release-candidate tag, not by the local gate.
   Repeated: the checkout pin (ci.yml, and three times in release.yml),
@@ -2772,11 +2774,14 @@ re-checked against the source before its fix.
   Built in 37a0fec (2026-12-03): scripts/release-build.sh and
   .github/actions/install-uv; proven locally on v0.9.0; release.yml's
   first real run is the next release-candidate tag. Out for review.
+  Shipped 2026-12-03: f1261d7 folded the reviews; Vestige adopted. Its
+  dry-run point: the owner chose to push without an rc tag (2026-12-03),
+  so release.yml's first run is the next release.
   **Layman:** The release and test setup steps are kept in one place, so a change cannot miss a copy.
   Kind: refactor.
   Source: review-2026-11-24.
 
-- 🚧 [FLED-0114] **Builders that several test files share live in helper modules.**
+- ✅ [FLED-0114] **Builders that several test files share live in helper modules.**
   Settled in FLED-0096 for test_compare.py's builders, now in
   tests/compare_runs.py. The rule: a builder two or more test files
   use lives in a helper module, never a test module. Still imported
@@ -2788,17 +2793,20 @@ re-checked against the source before its fix.
   test_release's and test_cli's builders.
   Built in 0583091 (2026-12-03): 13 helper modules; no test module
   imports another. Out for review.
+  Shipped 2026-12-03: daa992f folded the reviews; all four adopted.
   **Layman:** Test code used by many test files is kept in its own shared file, not borrowed from another test file.
   Kind: refactor.
   Source: engine-answers-2026-11-25.
 
-- 📋 [FLED-0115] **The variants table names its verdict column for what it holds.**
+- 🚧 [FLED-0115] **The variants table names its verdict column for what it holds.**
   compare --variants' text table heads the rank measure's own verdict
   (§ 4.16) "measure" (render._variants_body). FLED-0097 kept the header
   and added a comment, since a rename changes output and
   test_compare_variants pins it. Rename it (UT Ants: "rank verdict";
   Vestige: "measure verdict") with a CHANGELOG line, in a release that
   already changes output (all three engines, 2026-11-25).
+  Built in 21c9ed2 (2026-12-03): option A — "measure" kept, the title
+  says it is the rank measure's verdict. Out for review.
   **Layman:** A column in one results table is labelled "measure" but shows a pass/fail verdict; relabel it when the output next changes anyway.
   Kind: ux.
   Source: review-2026-11-25-FLED-0097.
@@ -2813,6 +2821,9 @@ re-checked against the source before its fix.
   about 33 MB held per 100,000-row run, so a 3-against-3 compare of
   such runs peaks near 200 MB. Ask the engines their rows per run
   and runs per compare before building it.
+  The owner, 2026-12-03: leave it queued. Vestige (about 350 MB) and
+  DOOM Ants (about 200 MB) measured their runs and called it low
+  priority.
   **Layman:** A compare of many long runs needs less memory, if the engines say their runs are long enough to need it.
   Kind: perf.
   Source: review-2026-11-24.
@@ -2891,6 +2902,25 @@ re-checked against the source before its fix.
   **Layman:** some tests only check that a bisect step was skipped, not why; each gets its reason checked.
   Kind: test.
   Source: review-experirays-2026-12-03-FLED-0109.
+
+- 📋 [FLED-0122] **The run-text builders the tests share are one where they are near copies.**
+  DOOM Ants' review of FLED-0114 (0583091): bisect_runs.run_text and
+  budget_runs.run_text are near copies; budget's allows a None frame (a
+  hole) and writes run_id "r" rather than the header's. One run_text
+  with holes and the header's run_id would serve both; look at
+  scene_files' and noisy_runs' run_text at the same time. Not taken in
+  FLED-0114, which moved code whole so the move could be checked line
+  by line.
+  ExperiRays (cold read of 0583091): the shared builders reuse names for
+  different things (run_text in six helpers, run in trust_runs and
+  bisect_runs, rows, HEADER), and test_markdown's write_runs is a near
+  copy of baseline_runs.write_runs. Take both with the merge.
+  Vestige (review of FLED-0114): load_script is in four test files;
+  three copies are identical (test_make_kit, test_frozen, test_schemas),
+  test_release's differs. Take it with the merge.
+  **Layman:** two nearly identical pieces of test code that write sample run files become one.
+  Kind: refactor.
+  Source: review-doom-ants-2026-12-03-FLED-0114.
 
 ## 1.0.0 — fully working
 
