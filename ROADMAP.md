@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=119 -->
+<!-- ants-roadmap-id-high-water: FLED=120 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2379,7 +2379,7 @@ re-checked against the source before its fix.
   Kind: audit-fix.
   Source: review-2026-11-24.
 
-- 📋 [FLED-0109] **Refusals tested by exit code alone also check their message.**
+- 🚧 [FLED-0109] **Refusals tested by exit code alone also check their message.**
   ExperiRays' cold read of 17a0463 (FLED-0095), note 8: many
   refusals are tested by exit code only, such as
   test_floor.py test_bad_options_are_exit_3, test_bisect.py
@@ -2387,6 +2387,9 @@ re-checked against the source before its fix.
   A wrong refusal with the same code passes them. Not taken in
   FLED-0095: that item closed the review's named list, and this
   spans many files. Each case asserts the words of its refusal.
+  Built in 7f4e361 (2026-12-03): 63 exit-only refusal checks in ten test
+  files now assert their words; two wrong-reason --version cases fixed.
+  Out for review to Vestige, UT Ants, DOOM Ants and ExperiRays.
   **Layman:** Some tests only check that a bad command fails, not that it says the right thing; each gets its message checked.
   Kind: test.
   Source: review-experirays-2026-11-25.
@@ -2856,9 +2859,22 @@ re-checked against the source before its fix.
   Vestige, UT Ants, DOOM Ants and ExperiRays.
   Shipped 2026-12-03: 3859269, reviews folded in f6880fc (all four
   adopt).
+  Vestige, 2026-12-03: --max-gpu-busy stays 20 until its idle-desktop
+  peak log says otherwise; a false under-load is only inconclusive.
   **Layman:** frameledger warns sooner when another program was already using the graphics card as a run began.
   Kind: enhancement.
   Source: vestige-request-2026-11-29.
+
+- 📋 [FLED-0120] **An --fps beyond decimal range says the range, not Python's error name.**
+  Found in FLED-0109's survey (2026-12-03): floor --fps 1e-999999
+  prints "--fps is out of range (Overflow)" (cli.py _frame_time_us),
+  naming a decimal exception class where the neighbouring refusal says
+  "gives a frame time of … ms, outside 0.001 to 1000000000 ms". It is
+  exit 3 and no traceback, so nothing breaks; the words are the defect.
+  Ask the engines whether to say the range instead.
+  **Layman:** an impossible frame rate gets a plain message instead of a programming term.
+  Kind: fix.
+  Source: fled-0109-survey-2026-12-03.
 
 ## 1.0.0 — fully working
 
