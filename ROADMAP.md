@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=120 -->
+<!-- ants-roadmap-id-high-water: FLED=121 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2878,6 +2878,17 @@ re-checked against the source before its fix.
   **Layman:** an impossible frame rate gets a plain message instead of a programming term.
   Kind: fix.
   Source: fled-0109-survey-2026-12-03.
+
+- 📋 [FLED-0121] **Skips tested by exit code 125 alone also check their reason.**
+  ExperiRays' cold read of 7f4e361 (FLED-0109), Q2: skips checked by
+  exit 125 alone, so a skip for another reason passes:
+  test_bisect.py's --segment view:3, --skip-straddle and three broken
+  runs cases, and test_generated_frames.py's bisect of an all-generated
+  run. Not taken in FLED-0109, which closed refusals (exit 3 and 128).
+  Each case asserts its skip_reason or its summary's words.
+  **Layman:** some tests only check that a bisect step was skipped, not why; each gets its reason checked.
+  Kind: test.
+  Source: review-experirays-2026-12-03-FLED-0109.
 
 ## 1.0.0 — fully working
 
