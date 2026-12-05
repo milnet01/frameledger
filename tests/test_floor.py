@@ -331,9 +331,11 @@ def test_a_run_past_a_day_is_not_windowed(capsys, tmp_path, monkeypatch):
 
 def test_bad_options_are_exit_3(capsys):
     path = str(FIXTURES / "passing-run.csv")
-    # Too short a frame and too long a one: each sentence names its own.
-    too_long = "--fps 1E-30 gives a frame time of 1.000e+33 ms, outside 0.001 to 1000000000 ms"
-    too_short = "--fps 1E+7 gives a frame time of 1.000e-4 ms, outside 0.001 to 1000000000 ms"
+    # Too short a frame and too long a one: each sentence names its own,
+    # then the range and floor's hint.
+    outside = "outside 0.001 to 1000000000 ms; to judge frames alone, pass --budget-ms and --no-windows"
+    too_long = f"--fps 1E-30 gives a frame time of 1.000e+33 ms, {outside}"
+    too_short = f"--fps 1E+7 gives a frame time of 1.000e-4 ms, {outside}"
     for flags, words in ((["--fps", "0"], "--fps: '0' must be above zero"),
                          (["--fps", "sixty"], "--fps: 'sixty' is not a number"),
                          (["--fps", "60", "--budget-ms", "16.6667"],
@@ -349,8 +351,10 @@ def test_bad_options_are_exit_3(capsys):
                          (["--fps", "1e-30"], too_long),
                          (["--fps", "1e7"], too_short),
                          (["--fps", "60", "--budget-ms", "1e30"], "--budget-ms: '1e30' must be below 1000000000"),
-                         (["--fps", "1e-999999"],
-                          "--fps 1E-999999 gives a frame time outside 0.001 to 1000000000 ms"),
+                         # 1e-999999 overflows, so no frame time is given; 1e999999
+                         # does not, and gives one too short.
+                         (["--fps", "1e-999999"], f"--fps 1E-999999 gives a frame time {outside}"),
+                         (["--fps", "1e999999"], f"--fps 1E+999999 gives a frame time of 1.000e-999996 ms, {outside}"),
                          (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
                          (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags
