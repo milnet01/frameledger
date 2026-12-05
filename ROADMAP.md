@@ -2887,7 +2887,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: vestige-request-2026-11-29.
 
-- 📋 [FLED-0120] **An --fps beyond decimal range says the range, not Python's error name.**
+- 🚧 [FLED-0120] **An --fps beyond decimal range says the range, not Python's error name.**
   Found in FLED-0109's survey (2026-12-03): floor --fps 1e-999999
   prints "--fps is out of range (Overflow)" (cli.py _frame_time_us),
   naming a decimal exception class where the neighbouring refusal says
