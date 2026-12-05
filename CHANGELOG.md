@@ -20,6 +20,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- An `--fps` too small for decimal arithmetic, such as `1e-999999`, is
+  refused as "--fps 1E-999999 gives a frame time outside 0.001 to
+  1000000000 ms", as other out-of-range rates are, where it named
+  Python's error, "Overflow" (FLED-0120).
 - An error message that cannot be written, because the terminal has
   closed, standard error is on a full disk or a pipe whose reader has
   gone, as with `2>&1 | head`, no longer changes the exit

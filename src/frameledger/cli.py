@@ -1105,12 +1105,12 @@ def _import(args: argparse.Namespace) -> dict:
 def _frame_time_us(fps: Decimal, hint: str = "") -> int:
     """1000/--fps ms in whole microseconds, rounded up, once it is in range:
     0.001 ms to below FLAG_LIMIT. An absurd exponent overflows decimal
-    arithmetic, which is exit 3, not a traceback."""
+    arithmetic, so its refusal names the range but no frame time."""
     try:
         raw_frame_ms = 1000 / fps
         frame_us = floor_check.frame_time_us(fps)
-    except DecimalException as error:
-        raise ledger.LedgerError(f"--fps is out of range ({type(error).__name__})") from None
+    except DecimalException:
+        raise ledger.LedgerError(f"--fps {fps} gives a frame time outside 0.001 to {FLAG_LIMIT} ms{hint}") from None
     # Rounded up, anything above 0 ms would pass a lower bound, so the
     # bound is on the exact value.
     if not (raw_frame_ms >= Decimal("0.001") and frame_us < FLAG_LIMIT * 1000):

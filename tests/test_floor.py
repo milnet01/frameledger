@@ -349,7 +349,8 @@ def test_bad_options_are_exit_3(capsys):
                          (["--fps", "1e-30"], too_long),
                          (["--fps", "1e7"], too_short),
                          (["--fps", "60", "--budget-ms", "1e30"], "--budget-ms: '1e30' must be below 1000000000"),
-                         (["--fps", "1e-999999"], "--fps is out of range"),
+                         (["--fps", "1e-999999"],
+                          "--fps 1E-999999 gives a frame time outside 0.001 to 1000000000 ms"),
                          (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
                          (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags
