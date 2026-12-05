@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=122 -->
+<!-- ants-roadmap-id-high-water: FLED=123 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2887,7 +2887,7 @@ re-checked against the source before its fix.
   Kind: enhancement.
   Source: vestige-request-2026-11-29.
 
-- 🚧 [FLED-0120] **An --fps beyond decimal range says the range, not Python's error name.**
+- ✅ [FLED-0120] **An --fps beyond decimal range says the range, not Python's error name.**
   Found in FLED-0109's survey (2026-12-03): floor --fps 1e-999999
   prints "--fps is out of range (Overflow)" (cli.py _frame_time_us),
   naming a decimal exception class where the neighbouring refusal says
@@ -2927,6 +2927,16 @@ re-checked against the source before its fix.
   **Layman:** two nearly identical pieces of test code that write sample run files become one.
   Kind: refactor.
   Source: review-doom-ants-2026-12-03-FLED-0114.
+
+- 📋 [FLED-0123] **An --fps at decimal's far extremes is refused in true words.**
+  DOOM Ants' review of 40faf3d (FLED-0120), reproduced 2026-12-05:
+  floor --fps 1e1000030 prints "gives a frame time of 0.000e-1000023
+  ms", as 1000/N underflows to zero; and --fps
+  1E-99999999999999999999999 is refused as "is not a number", though it
+  is one. Both exit 3, so only the words are wrong.
+  **Layman:** Two absurd frame rates get messages that say what is wrong, instead of a zero frame time or "not a number".
+  Kind: fix.
+  Source: review-doom-ants-2026-12-05-FLED-0120.
 
 ## 1.0.0 — fully working
 

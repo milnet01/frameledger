@@ -1105,9 +1105,9 @@ def _import(args: argparse.Namespace) -> dict:
 def _frame_time_us(fps: Decimal, hint: str = "") -> int:
     """1000/--fps ms in whole microseconds, rounded up, once it is in range:
     0.001 ms to below FLAG_LIMIT. Either refusal is exit 3, not a traceback.
-    An --fps too small for decimal arithmetic, such as 1e-999999, overflows
-    it, the one decimal signal expected here; no frame time can be computed
-    then, so that refusal names the range only."""
+    An --fps too small for decimal arithmetic, such as 1e-999999, makes
+    1000/N overflow, the one decimal signal expected here, so no frame time
+    exists to print; that refusal gives the range only."""
     outside = f"outside 0.001 to {FLAG_LIMIT} ms{hint}"
     try:
         raw_frame_ms = 1000 / fps
