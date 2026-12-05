@@ -359,7 +359,7 @@ def test_bad_options_are_exit_3(capsys):
                          (["--fps", "1e1000030"], f"--fps 1E+1000030 gives a frame time {outside}"),
                          # An exponent decimal cannot hold is still a number.
                          (["--fps", "1E-99999999999999999999999"],
-                          "--fps: '1E-99999999999999999999999' has an exponent too large to work with"),
+                          "--fps: '1E-99999999999999999999999' has an exponent too far from zero to work with"),
                          # Not a number, though its exponent is (UT Ants).
                          (["--fps", "Infinitye5"], "--fps: 'Infinitye5' is not a number"),
                          (["--fps", "nane5"], "--fps: 'nane5' is not a number"),
@@ -368,7 +368,7 @@ def test_bad_options_are_exit_3(capsys):
                          # 1000/N here is inexact as well as below range (ExperiRays).
                          (["--fps", "3e1000030"], f"--fps 3E+1000030 gives a frame time {outside}"),
                          # An exponent too long for int() is still an exponent (UT Ants).
-                         (["--fps", "1e" + "9" * 5000], "has an exponent too large to work with"),
+                         (["--fps", "1e" + "9" * 5000], "has an exponent too far from zero to work with"),
                          (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
                          (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags

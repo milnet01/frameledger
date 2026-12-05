@@ -28,8 +28,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   `1e1000030`, is refused the same way, where it gave a frame time of
   "0.000e-1000023 ms". A number whose exponent is too large for decimal
   arithmetic, such as `1E-99999999999999999999999`, is refused as
-  having "an exponent too large to work with", where it was called "not
-  a number" (FLED-0123).
+  having "an exponent too far from zero to work with", where it was
+  called "not a number" (FLED-0123).
 - An error message that cannot be written, because the terminal has
   closed, standard error is on a full disk or a pipe whose reader has
   gone, as with `2>&1 | head`, no longer changes the exit

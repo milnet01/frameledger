@@ -369,7 +369,7 @@ def _number(text: str) -> Decimal:
     try:
         value = Decimal(text)
     except InvalidOperation:
-        why = "has an exponent too large to work with" if _exponent_too_large(text) else "is not a number"
+        why = "has an exponent too far from zero to work with" if _exponent_too_large(text) else "is not a number"
         raise argparse.ArgumentTypeError(f"'{text}' {why}") from None
     if not value.is_finite():
         raise argparse.ArgumentTypeError(f"'{text}' is not a number")

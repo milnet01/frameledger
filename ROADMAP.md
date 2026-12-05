@@ -2928,7 +2928,7 @@ re-checked against the source before its fix.
   Kind: refactor.
   Source: review-doom-ants-2026-12-03-FLED-0114.
 
-- 🚧 [FLED-0123] **An --fps at decimal's far extremes is refused in true words.**
+- ✅ [FLED-0123] **An --fps at decimal's far extremes is refused in true words.**
   DOOM Ants' review of 40faf3d (FLED-0120), reproduced 2026-12-05:
   floor --fps 1e1000030 prints "gives a frame time of 0.000e-1000023
   ms", as 1000/N underflows to zero; and --fps
