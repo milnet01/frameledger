@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import traceback
 from collections import Counter
@@ -368,25 +369,25 @@ def _number(text: str) -> Decimal:
     try:
         value = Decimal(text)
     except InvalidOperation:
-        raise argparse.ArgumentTypeError(f"'{text}' {_why_not_decimal(text)}") from None
+        why = "has an exponent too large to work with" if _exponent_too_large(text) else "is not a number"
+        raise argparse.ArgumentTypeError(f"'{text}' {why}") from None
     if not value.is_finite():
         raise argparse.ArgumentTypeError(f"'{text}' is not a number")
     return value
 
 
-def _why_not_decimal(text: str) -> str:
-    """Why Decimal refused `text`: a number such as 1E-99999999999999999999999
-    is refused for its exponent alone, which decimal cannot hold."""
+def _exponent_too_large(text: str) -> bool:
+    """Whether Decimal refused `text` for its exponent alone, as it refuses
+    1E-99999999999999999999999: the exponent is a whole number, and with it
+    swapped for 0 the text is a finite number. The exponent is matched, not
+    read with int(), which refuses past 4300 digits."""
     mantissa, has_exponent, exponent = text.strip().replace("E", "e").partition("e")
-    if (not has_exponent or mantissa != mantissa.strip() or exponent != exponent.strip()
-            or "." in exponent or "e" in exponent):
-        return "is not a number"
-    # Decimal, not int(), reads the exponent: int() refuses past 4300 digits.
+    if not (has_exponent and re.fullmatch(r"[+-]?\d+(_\d+)*", exponent)):
+        return False
     try:
-        parts_are_numbers = Decimal(mantissa).is_finite() and Decimal(exponent).is_finite()
+        return Decimal(mantissa + "e0").is_finite()
     except InvalidOperation:
-        return "is not a number"
-    return "has an exponent too large to work with" if parts_are_numbers else "is not a number"
+        return False
 
 
 def _positive(text: str) -> Decimal:
