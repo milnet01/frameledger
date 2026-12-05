@@ -355,6 +355,11 @@ def test_bad_options_are_exit_3(capsys):
                          # does not, and gives one too short.
                          (["--fps", "1e-999999"], f"--fps 1E-999999 gives a frame time {outside}"),
                          (["--fps", "1e999999"], f"--fps 1E+999999 gives a frame time of 1.000e-999996 ms, {outside}"),
+                         # 1000/N underflows to zero here, so again no frame time is given.
+                         (["--fps", "1e1000030"], f"--fps 1E+1000030 gives a frame time {outside}"),
+                         # An exponent decimal cannot hold is still a number.
+                         (["--fps", "1E-99999999999999999999999"],
+                          "--fps: '1E-99999999999999999999999' has an exponent too large to work with"),
                          (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
                          (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags

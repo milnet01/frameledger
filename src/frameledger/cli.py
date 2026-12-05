@@ -16,7 +16,7 @@ import sys
 import traceback
 from collections import Counter
 from collections.abc import Callable, Sequence
-from decimal import ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation, Underflow, localcontext
 from typing import NamedTuple
 
 import alternate
@@ -368,10 +368,23 @@ def _number(text: str) -> Decimal:
     try:
         value = Decimal(text)
     except InvalidOperation:
-        raise argparse.ArgumentTypeError(f"'{text}' is not a number") from None
+        raise argparse.ArgumentTypeError(f"'{text}' {_why_not_decimal(text)}") from None
     if not value.is_finite():
         raise argparse.ArgumentTypeError(f"'{text}' is not a number")
     return value
+
+
+def _why_not_decimal(text: str) -> str:
+    """Why Decimal refused `text`: a number such as 1E-99999999999999999999999
+    is refused for its exponent alone, which decimal cannot hold."""
+    mantissa, e, exponent = text.strip().replace("E", "e").partition("e")
+    try:
+        Decimal(mantissa)
+        int(exponent)
+    except (InvalidOperation, ValueError):
+        return "is not a number"
+    inner_space = mantissa != mantissa.strip() or exponent != exponent.strip()
+    return "has an exponent too large to work with" if e and not inner_space else "is not a number"
 
 
 def _positive(text: str) -> Decimal:
@@ -1105,13 +1118,15 @@ def _import(args: argparse.Namespace) -> dict:
 def _frame_time_us(fps: Decimal, hint: str = "") -> int:
     """1000/--fps ms in whole microseconds, rounded up, once it is in range:
     0.001 ms to below FLAG_LIMIT. Either refusal is exit 3, not a traceback.
-    An --fps too small for decimal arithmetic, such as 1e-999999, makes
-    1000/N overflow, the one decimal signal expected here, so no frame time
-    exists to print; that refusal gives the range only."""
+    An --fps beyond decimal arithmetic makes 1000/N overflow, as 1e-999999
+    does, or underflow to zero, as 1e1000030 does, so no frame time exists
+    to print; that refusal gives the range only."""
     outside = f"outside 0.001 to {FLAG_LIMIT} ms{hint}"
     try:
-        raw_frame_ms = 1000 / fps
-        frame_us = floor_check.frame_time_us(fps)
+        with localcontext() as context:
+            context.traps[Underflow] = True
+            raw_frame_ms = 1000 / fps
+            frame_us = floor_check.frame_time_us(fps)
     except DecimalException:
         raise ledger.LedgerError(f"--fps {fps} gives a frame time {outside}") from None
     # Rounded up, anything above 0 ms would pass a lower bound, so the
