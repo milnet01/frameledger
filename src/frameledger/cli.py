@@ -377,14 +377,16 @@ def _number(text: str) -> Decimal:
 def _why_not_decimal(text: str) -> str:
     """Why Decimal refused `text`: a number such as 1E-99999999999999999999999
     is refused for its exponent alone, which decimal cannot hold."""
-    mantissa, e, exponent = text.strip().replace("E", "e").partition("e")
-    try:
-        Decimal(mantissa)
-        int(exponent)
-    except (InvalidOperation, ValueError):
+    mantissa, has_exponent, exponent = text.strip().replace("E", "e").partition("e")
+    if (not has_exponent or mantissa != mantissa.strip() or exponent != exponent.strip()
+            or "." in exponent or "e" in exponent):
         return "is not a number"
-    inner_space = mantissa != mantissa.strip() or exponent != exponent.strip()
-    return "has an exponent too large to work with" if e and not inner_space else "is not a number"
+    # Decimal, not int(), reads the exponent: int() refuses past 4300 digits.
+    try:
+        parts_are_numbers = Decimal(mantissa).is_finite() and Decimal(exponent).is_finite()
+    except InvalidOperation:
+        return "is not a number"
+    return "has an exponent too large to work with" if parts_are_numbers else "is not a number"
 
 
 def _positive(text: str) -> Decimal:

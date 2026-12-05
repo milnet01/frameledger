@@ -360,6 +360,10 @@ def test_bad_options_are_exit_3(capsys):
                          # An exponent decimal cannot hold is still a number.
                          (["--fps", "1E-99999999999999999999999"],
                           "--fps: '1E-99999999999999999999999' has an exponent too large to work with"),
+                         # Not a number, though its exponent is (UT Ants).
+                         (["--fps", "Infinitye5"], "--fps: 'Infinitye5' is not a number"),
+                         # An exponent too long for int() is still an exponent (UT Ants).
+                         (["--fps", "1e" + "9" * 5000], "has an exponent too large to work with"),
                          (["--fps", "60", "--warmup-s", "1e999999"], "--warmup-s: '1e999999' must be below 1000000000"),
                          (["--fps", "1e7", "--budget-ms", "16"], too_short)):
         assert cli.main(["floor", path, *flags]) == 3, flags
