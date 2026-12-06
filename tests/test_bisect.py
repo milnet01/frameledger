@@ -407,8 +407,9 @@ def test_frames_chosen(capsys, tmp_path):
     assert bisect(capsys, tmp_path, tested, "--measure", "gpu/opaque", "--segment", "view:2",
                   "--bad-above", "12.000")[0] == 1
     assert bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "12.000")[0] == 0
-    assert bisect(capsys, tmp_path, tested, "--measure", "gpu/opaque", "--segment", "view:3",
-                  "--bad-above", "12.000")[0] == 125
+    code, result = bisect(capsys, tmp_path, tested, "--measure", "gpu/opaque", "--segment", "view:3",
+                          "--bad-above", "12.000")
+    assert (code, result["result"]["skip_reason"]) == (125, "missing")
     mixed = [run_text([("", rows(8.0))] * 50 + views)]
     assert bisect(capsys, tmp_path, mixed, "--measure", "gpu/opaque", "--unsegmented",
                   "--bad-above", "9.000")[0] == 0
@@ -488,7 +489,8 @@ def test_tested_straddle(capsys, tmp_path):
     assert code == 0
     straddle = [w["message"] for w in result["warnings"] if w["code"] == "tested_straddle"]
     assert len(straddle) == 1 and all(v in straddle[0] for v in ("10.900", "11.000", "11.100"))
-    assert references(capsys, tmp_path, good, bad, "--skip-straddle", tested=[10.9, 11.0, 11.1])[0] == 125
+    code, result = references(capsys, tmp_path, good, bad, "--skip-straddle", tested=[10.9, 11.0, 11.1])
+    assert (code, result["result"]["skip_reason"]) == (125, "straddle")
     for flags in ([], ["--skip-straddle"]):
         code, result = references(capsys, tmp_path, good, bad, *flags, tested=[11.001, 11.1, 11.2])
         assert code == 1
@@ -554,12 +556,13 @@ def test_skip_broken_headers(capsys, tmp_path, text):
 
 def test_skip_any_tested_run(capsys, tmp_path):
     whole = run(20.0)
-    for broken in (run_text([("view:1", rows(20.0))] * 120, dropped=1), run(20.0).replace("20.000", "abc", 1),
-                   run(None)):
-        assert bisect(capsys, tmp_path, [whole, broken, whole], *OPAQUE, "--bad-above", "10.000")[0] == 125
+    for broken, reason in ((run_text([("view:1", rows(20.0))] * 120, dropped=1), "incomplete"),
+                           (run(20.0).replace("20.000", "abc", 1), "unreadable"), (run(None), "missing")):
+        code, result = bisect(capsys, tmp_path, [whole, broken, whole], *OPAQUE, "--bad-above", "10.000")
+        assert (code, result["result"]["skip_reason"]) == (125, reason), result["summary"]
     unclosed = run_text([("view:1", rows(20.0))] * 120, close=False)
     code, result = bisect(capsys, tmp_path, [unclosed, whole, unclosed], *OPAQUE, "--bad-above", "10.000")
-    assert code == 125
+    assert (code, result["result"]["skip_reason"]) == (125, "incomplete")
     assert [s.split(" ")[0] for s in result["summary"][:2]] == ["tested-1", "tested-3"]
     code, result = bisect(capsys, tmp_path, [run(10.0)], "--measure", "gpu/opaque", "--segment", "view:9",
                           "--bad-above", "10.000")

@@ -301,7 +301,9 @@ def test_every_command_refuses_no_application_frame(capsys, tmp_path):
     code, out = command(capsys, "survey", str(path), "--fps", "60")
     assert out["result"]["runs"][0]["verdict"] == "unjudged"
     bisect = ["bisect", "--measure", "frame/cpu_span", "--unsegmented"]
-    assert command(capsys, *bisect, "--tested", str(path), "--bad-above", "1")[0] == 125
+    code, out = command(capsys, *bisect, "--tested", str(path), "--bad-above", "1")
+    assert (code, out["result"]["skip_reason"]) == (125, "unreadable")
+    assert "no application frame to judge" in out["summary"][0], out["summary"]
     code, out = command(capsys, *bisect, "--tested", good[0], "--good", str(path), *good[1:], "--bad", *good)
     # Every run's note also says "--all-frames counts them", so the refusal is found by its own words.
     assert code == 128
