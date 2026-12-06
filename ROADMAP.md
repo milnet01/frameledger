@@ -2898,7 +2898,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: fled-0109-survey-2026-12-03.
 
-- 🚧 [FLED-0121] **Skips tested by exit code 125 alone also check their reason.**
+- ✅ [FLED-0121] **Skips tested by exit code 125 alone also check their reason.**
   ExperiRays' cold read of 7f4e361 (FLED-0109), Q2: skips checked by
   exit 125 alone, so a skip for another reason passes:
   test_bisect.py's --segment view:3, --skip-straddle and three broken
