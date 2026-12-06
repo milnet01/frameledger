@@ -2716,7 +2716,8 @@ not whether 60 reached the screen (Vestige, UT Ants, DOOM Ants).
   to judge. It is a file error, as an unreadable file is, and the
   sentence names `--all-frames`: exit 3 where the command has it;
   `survey` and `compare --by-scene` list the run unjudged or unread;
-  `bisect` skips on a tested run and stops on a reference.
+  `bisect` skips on a tested run, `skip_reason` `unreadable`, and
+  stops on a reference.
 
 **`--all-frames`** reads every frame as written, generated ones
 included. On a run with no `event/generated`, both readings are the

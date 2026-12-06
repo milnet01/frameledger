@@ -153,19 +153,24 @@ def test_skip(capsys, tmp_path, broken):
         result = json.loads(capsys.readouterr().out)
     else:
         code, result = bisect(capsys, tmp_path, [text], *OPAQUE, "--bad-above", "10.000")
-    assert code == 125
+    reason = {"dropped": "incomplete", "unclosed": "incomplete", "malformed": "unreadable",
+              "missing": "unreadable"}[broken]
+    assert (code, result["result"]["skip_reason"]) == (125, reason), result["summary"]
     assert result["verdict"] == "skip"
     assert "tested-1" in result["summary"][0]
     why = {"dropped": "the writer dropped 1 row, so the file does not hold the whole run",
            "unclosed": "the file has no close line, so the run did not finish"}.get(broken)
     if why:  # in floor's and budget's words (floor_check.incomplete)
         assert result["summary"][0] == f"tested-1 cannot be judged: {why}."
+    else:  # "unreadable" has two causes; the words tell them apart
+        cause = {"malformed": "it breaks the run-file format", "missing": "it cannot be read"}[broken]
+        assert result["summary"][0].startswith(f"tested-1 cannot be judged: {cause}"), result["summary"]
 
 
 def test_skip_names_the_kinds(capsys, tmp_path):
     code, result = bisect(capsys, tmp_path, [run(None)], *OPAQUE, "--bad-above", "10.000")
-    assert code == 125
-    assert "view" in result["summary"][0]
+    assert (code, result["result"]["skip_reason"]) == (125, "missing"), result["summary"]
+    assert result["summary"][0].endswith("its segment kinds are view."), result["summary"]
 
 
 # INV-42
@@ -409,7 +414,7 @@ def test_frames_chosen(capsys, tmp_path):
     assert bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "12.000")[0] == 0
     code, result = bisect(capsys, tmp_path, tested, "--measure", "gpu/opaque", "--segment", "view:3",
                           "--bad-above", "12.000")
-    assert (code, result["result"]["skip_reason"]) == (125, "missing")
+    assert (code, result["result"]["skip_reason"]) == (125, "missing"), result["summary"]
     mixed = [run_text([("", rows(8.0))] * 50 + views)]
     assert bisect(capsys, tmp_path, mixed, "--measure", "gpu/opaque", "--unsegmented",
                   "--bad-above", "9.000")[0] == 0
@@ -490,7 +495,7 @@ def test_tested_straddle(capsys, tmp_path):
     straddle = [w["message"] for w in result["warnings"] if w["code"] == "tested_straddle"]
     assert len(straddle) == 1 and all(v in straddle[0] for v in ("10.900", "11.000", "11.100"))
     code, result = references(capsys, tmp_path, good, bad, "--skip-straddle", tested=[10.9, 11.0, 11.1])
-    assert (code, result["result"]["skip_reason"]) == (125, "straddle")
+    assert (code, result["result"]["skip_reason"]) == (125, "straddle"), result["summary"]
     for flags in ([], ["--skip-straddle"]):
         code, result = references(capsys, tmp_path, good, bad, *flags, tested=[11.001, 11.1, 11.2])
         assert code == 1
@@ -513,7 +518,7 @@ def test_a_straddle_skip_says_its_warnings(capsys, tmp_path):
     warning, so a --skip-straddle skip says the warnings its JSON holds."""
     tested = [run(10.0, dirty=True), run(10.001)]
     code, result = bisect(capsys, tmp_path, tested, *OPAQUE, "--bad-above", "10.000", "--skip-straddle")
-    assert code == 125
+    assert (code, result["result"]["skip_reason"]) == (125, "straddle"), result["summary"]
     assert [w["code"] for w in result["warnings"]] == ["dirty_build"]
     said = result["summary"]
     assert said[0].startswith("The tested runs fall on both sides of the line")
@@ -550,23 +555,27 @@ def test_runs_table_fits_long_names(capsys, tmp_path):
                                   run(20.0).replace('"dirty": false, ', "")])
 def test_skip_broken_headers(capsys, tmp_path, text):
     code, result = bisect(capsys, tmp_path, [text], *OPAQUE, "--bad-above", "10.000")
-    assert code == 125
+    assert (code, result["result"]["skip_reason"]) == (125, "unreadable"), result["summary"]
     assert result["summary"][-1] == "This commit is skipped (exit 125)."
 
 
 def test_skip_any_tested_run(capsys, tmp_path):
     whole = run(20.0)
-    for broken, reason in ((run_text([("view:1", rows(20.0))] * 120, dropped=1), "incomplete"),
-                           (run(20.0).replace("20.000", "abc", 1), "unreadable"), (run(None), "missing")):
+    cases = [(run_text([("view:1", rows(20.0))] * 120, dropped=1), "incomplete", "the writer dropped 1 row"),
+             (run(20.0).replace("20.000", "abc", 1), "unreadable", "it breaks the run-file format"),
+             (run(None), "missing", "has no gpu/opaque")]
+    for broken, reason, words in cases:
         code, result = bisect(capsys, tmp_path, [whole, broken, whole], *OPAQUE, "--bad-above", "10.000")
         assert (code, result["result"]["skip_reason"]) == (125, reason), result["summary"]
+        assert words in result["summary"][0], result["summary"]
     unclosed = run_text([("view:1", rows(20.0))] * 120, close=False)
     code, result = bisect(capsys, tmp_path, [unclosed, whole, unclosed], *OPAQUE, "--bad-above", "10.000")
-    assert (code, result["result"]["skip_reason"]) == (125, "incomplete")
+    assert (code, result["result"]["skip_reason"]) == (125, "incomplete"), result["summary"]
     assert [s.split(" ")[0] for s in result["summary"][:2]] == ["tested-1", "tested-3"]
     code, result = bisect(capsys, tmp_path, [run(10.0)], "--measure", "gpu/opaque", "--segment", "view:9",
                           "--bad-above", "10.000")
-    assert code == 125 and "its segments are view:1" in result["summary"][0]
+    assert (code, result["result"]["skip_reason"]) == (125, "missing"), result["summary"]
+    assert "its segments are view:1" in result["summary"][0]
 
 
 def test_a_broken_runs_entry_has_every_key(capsys, tmp_path):
