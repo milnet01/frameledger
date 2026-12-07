@@ -2751,6 +2751,10 @@ re-checked against the source before its fix.
   (frames.count() - warmup), though their rows are not written either.
   When § 4.5 says what the count means, it should settle whether frames
   never written as rows, such as a warm-up, are counted.
+  2026-12-07: the engines agreed both points (frames counts the frames
+  the file has rows for; warn only with frame/wall rows and no dropped
+  rows, either direction). Built in c58cece; sent to the engines and
+  ExperiRays for review.
   **Layman:** A run file that says it holds more frames than it does is flagged, since that usually means the engine lost rows.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.
