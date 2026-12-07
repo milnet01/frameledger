@@ -3005,8 +3005,17 @@ re-checked against the source before its fix.
   Kind: doc.
   Source: review-readme-2026-12-07.
 
-- 📋 [FLED-0127] **A stranger's install and first report, run step by step.**
+- 🚧 [FLED-0127] **A stranger's install and first report, run step by step.**
   review-readme read the steps but ran none. Run verify-instructions over README.md's Install and Usage and docs/guide.md's path to a first report, in a clean environment, after FLED-0126; queue what fails.
+  2026-12-07: run at 7f2c080 against release 0.9.0, in ubuntu:24.04 and
+  fedora containers. Both install routes ended in `frameledger: command
+  not found` (pipx's ~/.local/bin not on PATH; ~/.local/bin missing for
+  the zip's link), and a venv needs python3-venv on Debian and Ubuntu.
+  Fixed in README.md and the guide's step 1, with a curl line for the
+  zip and a note that only check, report and --selftest answer on the
+  quick-start run.csv; each fixed route re-run green in a fresh
+  ubuntu:24.04 container. Guide outputs matched byte for byte. Windows
+  and macOS steps could not be run here. Out for review.
   **Layman:** Actually follow the install instructions on a clean machine, the way a newcomer would, to prove they work.
   Kind: audit-fix.
   Source: review-readme-2026-12-07.

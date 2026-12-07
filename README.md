@@ -49,8 +49,15 @@ this gives you a `frameledger` command:
 pipx install frameledger
 ```
 
+pipx puts the command in `~/.local/bin`. If `frameledger` is then not
+found, run `pipx ensurepath` and open a new terminal. Without pipx,
+install it from your system's packages: `apt install pipx` on Debian
+and Ubuntu.
+
 Inside a virtual environment, `python3 -m pip install frameledger` does
-the same. Many Linux systems refuse a pip install outside one.
+the same. Many Linux systems refuse a pip install outside one. Make one
+with `python3 -m venv venv`, then `. venv/bin/activate`; Debian and
+Ubuntu need the `python3-venv` package first.
 
 PyPI has final releases only; candidates are in the release zip. The
 package holds the analyser only. The writer header is in the release
@@ -74,7 +81,11 @@ PowerShell on Windows prints it. It holds:
 - `LICENSE`.
 
 `frameledger.zip` on the latest release is the same bytes under a name
-that does not change.
+that does not change, so a terminal can fetch it:
+
+```sh
+curl -fLO https://github.com/milnet01/frameledger/releases/latest/download/frameledger.zip
+```
 
 To unpack it without `unzip`, which minimal Linux images leave out,
 use Python itself:
@@ -100,11 +111,14 @@ first line is needed after it:
 
 ```sh
 chmod +x frameledger/frameledger
+mkdir -p ~/.local/bin
 ln -s "$PWD/frameledger/frameledger" ~/.local/bin/frameledger
 ```
 
-If `echo $PATH` does not list `~/.local/bin`, link into a folder it
-does list.
+Many Linux systems put `~/.local/bin` on PATH only at a login where it
+already exists, so log in again after making it. If `echo $PATH` still
+does not list it, link into a folder it does list, such as
+`/usr/local/bin`, which needs `sudo`.
 
 On Windows, add the unpacked folder to your account's PATH from
 PowerShell, then open a new terminal:
@@ -143,7 +157,10 @@ those ways.
 Each command reads run files, which an engine writes. The
 [guide's quick start](docs/guide.md#quick-start) gives a `run.csv` to
 try, and [Making run files](docs/guide.md#making-run-files) says how an
-engine writes them.
+engine writes them. The commands below show each one's form. On that
+`run.csv`, only `check`, `report` and `--selftest` give a full answer;
+the rest need longer runs, more runs, or files of your own, which the
+guide shows.
 
 ```sh
 frameledger check run.csv
