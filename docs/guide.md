@@ -167,7 +167,7 @@ Each row is one number:
 |---|---|
 | `segment` | the stretch of the run, as `<kind>:<id>`, such as `view:1`; or empty, for a frame in no segment |
 | `frame` | the frame's number; a number skipped between two others is warned as `frame_missing` |
-| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, where `<engine>` is any name you choose in a `name`'s characters; it need not match the header's `engine` |
+| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`; `<engine>` may be any name made of the characters a `name` allows, up to 32 bytes for the whole category, and frameledger does not compare it with the header's `engine` |
 | `name` | the pass or measure |
 | `depth` | 0 for a top-level pass, 1 for a pass inside it, and so on |
 | `value` | exactly three decimals: milliseconds for `frame`, `cpu` and `gpu`; megabytes for `mem`; a count for `event`; the engine's own unit for `ext.<engine>` |
@@ -220,8 +220,8 @@ the rest.
 
 A freshly loaded view draws slowly at first, while it fills caches.
 The header's optional `settling_frames` says how many untimed frames
-each segment needs before its first recorded frame. The engine also
-writes `settled_frames`, the fewest untimed frames the run drew before
+each segment needs before its first recorded frame. An engine may also
+write `settled_frames`, the fewest untimed frames the run drew before
 any segment's first recorded frame. When the run drew fewer than
 `settling_frames`, the commands that judge a run, such as `report`
 and `floor`, warn `settling_short`.
@@ -268,14 +268,14 @@ What `fled_row` returns matters:
 Wiring it into an engine:
 
 - **Size the buffer.** The opening lines, plus `FLED_CLOSE_MAX`, plus
-  N times `FLED_ROW_MAX`, always holds N rows. The opening lines are
-  the header, static and column lines `fled_open` writes, a little
-  longer than the JSON passed to it. A buffer too small for them and
-  `FLED_CLOSE_MAX` makes `fled_open` return `FLED_BAD_ARG`, with
-  `w.refused` set to `"cap"`. Rows are written at their true size,
-  typically about 40 bytes, so a buffer holds many more. The C example
-  below has a short header and 1500 rows, so 1 MiB, `1 << 20`, has
-  room to spare.
+  N times `FLED_ROW_MAX`, always holds N rows. Rows are written at
+  their true size, typically about 40 bytes, so a buffer holds many
+  more. The C example below has a short header and 1500 rows, so
+  1 MiB, `1 << 20`, has room to spare.
+- **The opening lines** are the header, static and column lines
+  `fled_open` writes, a little longer than the JSON passed to it. A
+  buffer too small for them and `FLED_CLOSE_MAX` makes `fled_open`
+  return `FLED_BAD_ARG`, with `w.refused` set to `"cap"`.
 - **Write it out as you go.** A long run cannot fit one buffer. Vestige
   writes the buffer out each time `fled_pending` reaches half of it;
   DOOM Ants writes it out every frame.
@@ -454,7 +454,8 @@ PresentMon is a free Windows tool that times every frame a game
 presents. Get it from
 [its project page](https://github.com/GameTechDev/PresentMon), whose
 documentation gives the command that records a capture to CSV.
-frameledger reads PresentMon 2's CSV with its default metrics. An
+frameledger reads the CSV of a PresentMon 2 release with its default
+metrics; PresentMon 1, or 2 with `--v1_metrics`, is refused. An
 engine with no writer can still get frame times and pacing from it, but no passes: PresentMon sees only whole frames. Here is a short capture, saved as `capture.csv`:
 
 ```text

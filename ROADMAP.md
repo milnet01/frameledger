@@ -2994,6 +2994,13 @@ re-checked against the source before its fix.
   engines public, so linked; the form needs a GitHub account, no other
   channel; no reply time promised). All 27 fixed, with one stale claim
   (versioning-overrides.md on FLED-0015); out for review.
+  2026-12-07: reviews of 7f2c080 by Vestige, UT Ants and DOOM Ants
+  folded: nothing untrue; ten clarity points taken. Not taken: package
+  names and locale steps for distributions other than Ubuntu, and a
+  PresentMon command line (Vestige, low): neither can be checked here,
+  so the text names only what CI runs and which PresentMon release is
+  read. ExperiRays' cold read is asked for in its inbox; the item ships
+  once it is folded.
   **Layman:** Someone new to frameledger should be able to read its front-page documents without getting stuck on an unexplained word or a missing step.
   Kind: doc.
   Source: review-readme-2026-12-07.

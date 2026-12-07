@@ -57,11 +57,14 @@ cd frameledger
 `setup-hooks.sh` turns on the project's hooks. They check each commit
 subject, and the Markdown a commit changes outside `docs/`. They do
 not run the gate before a push. Run `./scripts/local-ci.sh` yourself.
+So each push prints `NOTHING WAS CHECKED` from the pre-push hook; that
+is expected outside the maintainer's machine.
 
 A hook message may cite a `~/.claude/` file. Those are the maintainer's
 own rules and are not published; the message itself says what to fix.
 
-Without those, two commands still check your change:
+Without the compilers and locale, two commands still check your
+change:
 
 ```sh
 ./scripts/local-ci.sh --docs

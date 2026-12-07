@@ -14,8 +14,9 @@ working; § Breaking surfaces lists what that covers here.
   can now do that they could not before, or marking something
   deprecated, bumps the MINOR. Anything else, such as a fix, bumps the
   PATCH.
-- **Inside `0.x`**, the MAJOR stays 0 and a breaking change bumps the
-  MINOR. § One MINOR per milestone says when the MINOR moves.
+- **Inside `0.x`**, the MAJOR stays 0, and the MINOR moves once per
+  milestone, as § One MINOR per milestone says. A breaking change waits
+  for that MINOR.
 - **Bumping one number resets those to its right**: 1.4.7 with a
   breaking change is 2.0.0.
 - **A release candidate's tag ends `-rc.N`**, such as `v0.1.0-rc.1`.
@@ -25,13 +26,14 @@ working; § Breaking surfaces lists what that covers here.
 **MAJOR stays 0 until every item in `ROADMAP.md`'s 1.0.0 section has
 shipped.** That section holds each engine finding and fixing a
 bottleneck with frameledger (FLED-0014) and a version a stranger's
-engine can use (FLED-0015), met once a stranger's engine is analysed.
+engine can use (FLED-0015), met once the 0.6.0 to 0.9.0 items have
+shipped and a stranger's engine is analysed.
 
 ## One MINOR per milestone
 
 Inside `0.x`, each `ROADMAP.md` milestone section is released as the
-next MINOR, whatever it holds: 0.5.0 is "variants and baselines". A PATCH, such as 0.5.1,
-carries fixes only, and never a breaking change.
+next MINOR, whatever it holds: 0.5.0 is "variants and baselines". A
+PATCH, such as 0.5.1, carries fixes only, and never a breaking change.
 
 **Why.** Each milestone's number is its roadmap section's name, so an
 engine reading "pinned at 0.4.0" knows which features it has, and the
