@@ -2737,7 +2737,7 @@ re-checked against the source before its fix.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
 
-- 🚧 [FLED-0108] **check warns when the close line's frame count disagrees with the rows.**
+- ✅ [FLED-0108] **check warns when the close line's frame count disagrees with the rows.**
   From FLED-0094's open question: check passes a close line claiming
   2000 frames over 2 frames of rows, and § 4.5 ties the count to nothing.
   Engines (Vestige, UT Ants, DOOM Ants, 2026-11-25): its own item, a
@@ -2755,6 +2755,26 @@ re-checked against the source before its fix.
   the file has rows for; warn only with frame/wall rows and no dropped
   rows, either direction). Built in c58cece; sent to the engines and
   ExperiRays for review.
+  2026-12-07 reviews of c58cece so far. UT Ants: no bug; clearer wording
+  at ledger.py's docstring and message and § 4.5 ('how many frame
+  numbers'), give the frame/wall condition's reason; add a hole case (a
+  span count would pass); a hole should warn frame_missing alone. DOOM
+  Ants: keep both warnings on a hole; kit at 5 right; full review to
+  follow. ExperiRays: no defect; dropped rows explain only a count too
+  high, so a too-low count could still warn under drops; a frame whose
+  every row breaks a rule is not counted, so say whether § 4.5 counts
+  it; a one-frame run is never checked; the test leans on unstated facts
+  of schema-1.csv; test_floor and test_strict order the codes
+  differently; include/frameledger.h's fled_close comment still says the
+  engine's frame count. Vestige decides the hole question (asked,
+  message 2979).
+  2026-12-07: Vestige approved and, with DOOM Ants, kept both warnings
+  on a hole (UT Ants preferred frame_missing alone). Every review
+  folded: the method is check_frame_count (DOOM Ants); dropped rows
+  excuse a count too high, never one too low (ExperiRays); a hole case
+  (UT Ants); § 4.5 says how the count is taken, why a file with no
+  frame/wall is not judged, and that a one-frame run is not; the writer
+  header says what frames counts (ExperiRays).
   **Layman:** A run file that says it holds more frames than it does is flagged, since that usually means the engine lost rows.
   Kind: enhancement.
   Source: engines-review-2026-11-25-FLED-0094.

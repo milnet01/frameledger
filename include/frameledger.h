@@ -479,8 +479,9 @@ static inline void fled_consume(fled_writer *w, size_t n)
     w->len -= n;
 }
 
-/* Appends the close line, with the drop count and the engine's frame
-   count. Never dropped: fled_open kept room for it. Returns FLED_BAD_ARG
+/* Appends the close line, with the drop count and `frames`, the number
+   of frames the run wrote rows for: a warm-up written as no rows is left
+   out (FLED-0001 § 4.5). Never dropped: fled_open kept room for it. Returns FLED_BAD_ARG
    for a writer not open or a negative frames; w->refused then names the
    parameter. After it, fled_row and fled_close refuse. */
 static inline int fled_close(fled_writer *w, long long frames)

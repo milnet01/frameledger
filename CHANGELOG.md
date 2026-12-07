@@ -15,8 +15,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 ### Added
 
 - `check` warns `frame_count` when the close line's frame count differs
-  from the frames the rows name and no dropped rows explain it, as when
-  an engine loses rows without counting them. The count is the frames
+  from how many frames the rows name, as when an engine loses rows
+  without counting them. Dropped rows excuse a count too high, never one
+  too low. The count is the frames
   the file has rows for, so a warm-up written as no rows is not counted.
   The writer kit's `frame-hole` case now closes with 5 frames, where it
   said 6 (FLED-0108).

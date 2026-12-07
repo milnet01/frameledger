@@ -481,10 +481,13 @@ unfinished run: the engine crashed or was killed.
 
 `frames` counts the frames the file has rows for. A frame the engine
 runs but writes no rows for, such as a warm-up, is not counted. `check`
-warns `frame_count`, never a breach, when the count differs either way
-from the frame numbers the rows name (INV-136). It does so only where
-the rows hold `frame/wall` and `rows_dropped` is 0, since dropped rows
-can take whole frames.
+warns `frame_count`, never a breach, when the count differs from how
+many frame numbers the rows name (INV-136). A row that breaks a rule is
+not read, so a frame whose every row does is not counted. Dropped rows
+can take whole frames, so they excuse a count too high, never one too
+low. A file with no `frame/wall` row is not judged, since its rows need
+not cover every frame; so neither is a one-frame run, whose only frame
+is the last and has no `frame/wall` (§ 4.4).
 
 ### 4.6 The writer: `include/frameledger.h`
 
@@ -4920,15 +4923,17 @@ breaks.
   refuses (an overlong form, a surrogate, a code point past U+10FFFF, a
   cut sequence), or a refusal names no parameter or the wrong one.
 - **INV-136** — `check` warns `frame_count`, naming both numbers, when
-  the close line's `frames` differs either way from the number of frame
-  numbers the rows name, where the rows hold `frame/wall` and
-  `rows_dropped` is 0. Otherwise it gives no such warning, and never a
-  breach.
+  the rows hold `frame/wall` and the close line's `frames` is below how
+  many frame numbers the rows name, or above it with `rows_dropped` 0.
+  Otherwise it gives no such warning, and never a breach.
   *Test:* `tests/test_check.py::test_frame_count_is_checked_against_the_rows`,
-  a count equal, too low, too high, too high with rows dropped, and too
-  high with no `frame/wall`; `tests/test_check.py::test_warnings_do_not_fail`.
-  *Breaks when:* a count too high or too low passes unwarned, a run with
-  dropped rows or no `frame/wall` warns, or the difference is a breach.
+  a count equal, too low, too high, each of those two with rows dropped,
+  too high with no `frame/wall`, and a hole with its frame counted and
+  not; `tests/test_check.py::test_warnings_do_not_fail`.
+  *Breaks when:* a count too high or too low passes unwarned, dropped
+  rows excuse a count too low or a file with no `frame/wall` warns, the
+  count is taken from the span of frame numbers rather than how many
+  there are, or the difference is a breach.
 
 ## 6. Failure modes
 

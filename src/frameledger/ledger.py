@@ -466,23 +466,23 @@ class _Reader:
         if not self.close_line:
             self.notice("unfinished", "the file has no close line: the run did not finish, so the "
                         "engine crashed or was killed")
-        self.frame_count()
+        self.check_frame_count()
         self.run.breaches.sort(key=lambda breach: breach.line)
 
-    def frame_count(self) -> None:
-        """Warn where the close line's `frames` differs from the frames the
-        rows name (§ 4.5). Only where the rows hold frame/wall, so a file
-        that times no frames is not judged, and no rows were dropped,
-        since dropped rows can take whole frames."""
+    def check_frame_count(self) -> None:
+        """Warn where the close line's `frames` differs from how many frame
+        numbers the rows name (§ 4.5). A file with no frame/wall rows is not
+        judged: its rows need not cover every frame. Dropped rows can take
+        whole frames, so they excuse a count too high, never one too low."""
         close = self.run.close
-        if not close or close["rows_dropped"]:
+        if not close:
             return
         if not any(("frame", "wall") in rows for rows in self.run.frames.values()):
             return
         named = len(self.run.frames)
-        if close["frames"] != named:
-            self.notice("frame_count", f"the close line counts {close['frames']} frames but the rows name "
-                        f"{named}, and no rows were dropped to explain it", self.close_line)
+        if close["frames"] < named or (close["frames"] > named and not close["rows_dropped"]):
+            self.notice("frame_count", f"the close line counts {close['frames']} frames but rows name "
+                        f"{named} frames", self.close_line)
 
 
 def frame_segment(rows: dict) -> str:

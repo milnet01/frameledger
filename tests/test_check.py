@@ -511,28 +511,37 @@ def test_warnings_do_not_fail(capsys, tmp_path, code_name, edit):
     assert len(out["summary"]) == 2  # the warning's sentence, then the verdict
 
 
-@pytest.mark.parametrize(("frames", "dropped", "no_wall", "warned"), [
-    (2, 0, False, False),
-    (1, 0, False, True),
-    (2000, 0, False, True),
-    (2000, 3, False, False),
-    (2000, 0, True, False),
-], ids=["equal", "too low", "too high", "rows dropped", "no frame/wall"])
-def test_frame_count_is_checked_against_the_rows(capsys, tmp_path, frames, dropped, no_wall, warned):
+@pytest.mark.parametrize(("frames", "dropped", "no_wall", "hole", "warned"), [
+    (2, 0, False, False, False),
+    (1, 0, False, False, True),
+    (2000, 0, False, False, True),
+    (2000, 3, False, False, False),
+    (1, 3, False, False, True),
+    (2000, 0, True, False, False),
+    (2, 0, False, True, False),
+    (3, 0, False, True, True),
+], ids=["equal", "too low", "too high", "too high, rows dropped", "too low, rows dropped",
+        "no frame/wall", "a hole, counted", "a hole, its frame counted too"])
+def test_frame_count_is_checked_against_the_rows(capsys, tmp_path, frames, dropped, no_wall, hole, warned):
     """FLED-0108 (the three engines, 2026-12-07): the close line's
-    `frames` counts the frames the rows name. A count that differs, either
-    way, is a warning, never a breach, and only where the rows hold
-    frame/wall and no dropped rows explain it."""
+    `frames` counts the frame numbers the rows name. A count that differs
+    is a warning, never a breach, and only where the rows hold frame/wall.
+    Dropped rows excuse a count too high, never one too low. schema-1.csv
+    names frames 0 and 1, and only frame 0 has frame/wall, the last frame
+    having none; `hole` renumbers frame 1 to 2, so the rows name two frames
+    over a span of three."""
     def edit(lines):
         lines[-1] = close_line(frames, dropped)
         if no_wall:
             lines.remove("r1,view:1,0,frame,wall,0,16.000")
+        if hole:
+            lines[:] = [line.replace("r1,view:1,1,", "r1,view:1,2,") for line in lines]
     code, out = run_check(capsys, edited(tmp_path, edit))
     assert (code, found(out)) == (0, [])
     counts = [w["message"] for w in out["warnings"] if w["code"] == "frame_count"]
     assert len(counts) == (1 if warned else 0)
     if warned:
-        assert f"counts {frames} frames" in counts[0] and "rows name 2" in counts[0]
+        assert f"counts {frames} frames" in counts[0] and "rows name 2 frames" in counts[0]
 
 
 def per_row_faults(lines):
