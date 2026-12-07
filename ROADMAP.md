@@ -3247,6 +3247,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   being met: `check` on a gzipped run reports "the line is not UTF-8
   text" and "the engine crashed or was killed", never that the file is
   gzip. Reading a .gz stays after 1.0.
+  2026-12-07: built in e24fc49: check gives a gzip file one breach,
+  "the file is gzip-compressed, not a run file: decompress it first",
+  and nothing else. Sent to the engines and ExperiRays for review.
   **Layman:** Keep run files compressed, so a set of reference runs is small enough to store beside the code.
   Kind: feature.
   Source: vestige-2026-11-13.
