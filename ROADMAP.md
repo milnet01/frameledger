@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=124 -->
+<!-- ants-roadmap-id-high-water: FLED=125 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2967,6 +2967,18 @@ re-checked against the source before its fix.
   **Layman:** The checks use fewer processor cores at once, so other work on the computer keeps enough memory.
   Kind: chore.
   Source: claude-config-2026-12-07.
+
+- 📋 [FLED-0125] **check --expect on a file with a line that is not UTF-8 gives exit 1, not 3.**
+  Found folding FLED-0074 (ExperiRays's review of e24fc49). Under
+  --expect, expect.py's _read decodes FILE with text_lines, which
+  raises at the first line that is not UTF-8, so check stops with exit
+  3, "line N: the line is not UTF-8 text". Plain check lists the line as
+  an encoding breach, exit 1, and § 4.19 says a FILE that breaches is
+  exit 1 with its differences still named. FLED-0074 fixed only the
+  gzip case. Shown 2026-12-07 with a gzipped file before that fix.
+  **Layman:** Comparing a damaged run file with the expected one reports the damage, instead of stopping with an error.
+  Kind: fix.
+  Source: experirays-review-2026-12-07-FLED-0074.
 
 ## 1.0.0 — fully working
 
