@@ -3325,7 +3325,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 📋 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
+- 🚧 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
   The owner's question: how would frameledger integrate with Unreal
   Engine, and does it offer anything Unreal Engine does not already
   provide? To answer: what Unreal's own profiling and CSV tools record
@@ -3334,11 +3334,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   alternate) have no Unreal equivalent. Unverified until researched.
   2026-12-07: planned. Research only; nothing blocks it (the owner
   asked, 2026-11-25).
+  2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
+  docs/research/engine-integration.md. Sent to the engines and
+  ExperiRays for review.
   **Layman:** Find out whether Unreal Engine users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 📋 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
+- 🚧 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
   The owner's question: how would frameledger integrate with Unity,
   and does it offer anything Unity does not already provide? To
   answer: what Unity's Profiler and its performance-testing tools
@@ -3348,11 +3351,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   researched.
   2026-12-07: planned. Research only; nothing blocks it (the owner
   asked, 2026-11-25).
+  2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
+  docs/research/engine-integration.md. Sent to the engines and
+  ExperiRays for review.
   **Layman:** Find out whether Unity users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 📋 [FLED-0112] **How frameledger would work with other engines.**
+- 🚧 [FLED-0112] **How frameledger would work with other engines.**
   The owner's question: how would frameledger integrate with other
   engines? To answer: which engines matter (for example Godot, and
   in-house engines like the three it serves now), whether each can
@@ -3361,6 +3367,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   what each already has for frame-time comparison.
   2026-12-07: planned. Research only; nothing blocks it (the owner
   asked, 2026-11-25).
+  2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
+  docs/research/engine-integration.md. Sent to the engines and
+  ExperiRays for review.
   **Layman:** Find out which other game engines frameledger could serve, and what each would need to connect.
   Kind: research.
   Source: user-request-2026-11-25.
