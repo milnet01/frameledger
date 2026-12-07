@@ -2737,7 +2737,7 @@ re-checked against the source before its fix.
   Kind: chore.
   Source: review-2026-11-25-FLED-0093.
 
-- 📋 [FLED-0108] **check warns when the close line's frame count disagrees with the rows.**
+- 🚧 [FLED-0108] **check warns when the close line's frame count disagrees with the rows.**
   From FLED-0094's open question: check passes a close line claiming
   2000 frames over 2 frames of rows, and § 4.5 ties the count to nothing.
   Engines (Vestige, UT Ants, DOOM Ants, 2026-11-25): its own item, a
