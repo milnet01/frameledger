@@ -3155,6 +3155,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
 - 💭 [FLED-0050] **Writers for more languages.**
   Rust, C# and others, each built from the spec and proved with the
   writer kit. Decided after 1.0, from who asks.
+  2026-12-07: docs/research/engine-integration.md names Unity (C#) and
+  Godot (GDScript) as the likely first users, if one asks (DOOM Ants).
   **Layman:** Ready-made writers for games built in other programming languages.
   Kind: feature.
   Source: engine-answers-2026-11-10.
@@ -3325,7 +3327,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 🚧 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
+- ✅ [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
   The owner's question: how would frameledger integrate with Unreal
   Engine, and does it offer anything Unreal Engine does not already
   provide? To answer: what Unreal's own profiling and CSV tools record
@@ -3337,11 +3339,16 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
   docs/research/engine-integration.md. Sent to the engines and
   ExperiRays for review.
+  2026-12-07: reviewed by Vestige, UT Ants, DOOM Ants and ExperiRays;
+  folded. The short answer is scoped to engines with their own profiler,
+  and names Unity's Performance Benchmark Reporter and PerfReportTool as
+  the nearest verdicts. None of the connections is filed as an idea: two
+  of three engines said wait until someone using that engine asks.
   **Layman:** Find out whether Unreal Engine users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 🚧 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
+- ✅ [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
   The owner's question: how would frameledger integrate with Unity,
   and does it offer anything Unity does not already provide? To
   answer: what Unity's Profiler and its performance-testing tools
@@ -3354,11 +3361,16 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
   docs/research/engine-integration.md. Sent to the engines and
   ExperiRays for review.
+  2026-12-07: reviewed by Vestige, UT Ants, DOOM Ants and ExperiRays;
+  folded. The short answer is scoped to engines with their own profiler,
+  and names Unity's Performance Benchmark Reporter and PerfReportTool as
+  the nearest verdicts. None of the connections is filed as an idea: two
+  of three engines said wait until someone using that engine asks.
   **Layman:** Find out whether Unity users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 🚧 [FLED-0112] **How frameledger would work with other engines.**
+- ✅ [FLED-0112] **How frameledger would work with other engines.**
   The owner's question: how would frameledger integrate with other
   engines? To answer: which engines matter (for example Godot, and
   in-house engines like the three it serves now), whether each can
@@ -3370,6 +3382,11 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-07: researched with FLED-0110 to FLED-0112 in one note,
   docs/research/engine-integration.md. Sent to the engines and
   ExperiRays for review.
+  2026-12-07: reviewed by Vestige, UT Ants, DOOM Ants and ExperiRays;
+  folded. The short answer is scoped to engines with their own profiler,
+  and names Unity's Performance Benchmark Reporter and PerfReportTool as
+  the nearest verdicts. None of the connections is filed as an idea: two
+  of three engines said wait until someone using that engine asks.
   **Layman:** Find out which other game engines frameledger could serve, and what each would need to connect.
   Kind: research.
   Source: user-request-2026-11-25.

@@ -3,7 +3,7 @@
 ## Where this project is
 
 **State:** 4 — Between items.
-**In flight:** FLED-0048 — its review findings are queued as FLED-0089 to FLED-0107, FLED-0109, FLED-0113 to FLED-0116, FLED-0118 and FLED-0119. All are shipped but FLED-0116, which stays queued (the owner, 2026-12-03). FLED-0110 to FLED-0112 are out for review.
+**In flight:** FLED-0048 — its review findings are queued as FLED-0089 to FLED-0107, FLED-0109, FLED-0113 to FLED-0116, FLED-0118 and FLED-0119. All are shipped but FLED-0116, which stays queued (the owner, 2026-12-03).
 
 > Keep these two lines true, and no `Next:` line. Why:
 > `~/.claude/workflow.md` § 1, *State 5 has no sub-states*.
