@@ -2,7 +2,7 @@
 `run`, which builds one around a gpu measure.
 """
 
-import json
+import run_files
 
 
 HEADER = {
@@ -31,18 +31,8 @@ def rows(opaque=None, **extra):
 
 
 def run_text(frames, close=True, dropped=0, **header):
-    """A run of `frames`, a list of (segment, rows); the last frame has no
-    frame/wall, as in a real run."""
-    fields = {**HEADER, **header}
-    lines = [f"# frameledger {json.dumps(fields)}", "run_id,segment,frame,category,name,depth,value"]
-    for number, (segment, frame_rows) in enumerate(frames):
-        for (category, name, depth), value in frame_rows.items():
-            if (category, name) == ("frame", "wall") and number == len(frames) - 1:
-                continue
-            lines.append(f"{fields['run_id']},{segment},{number},{category},{name},{depth},{value:.3f}")
-    if close:
-        lines.append(f'# frameledger-close {{"rows_dropped":{dropped},"frames":{len(frames)}}}')
-    return "\n".join(lines) + "\n"
+    """run_files.run_text under HEADER, with `header`'s fields over it."""
+    return run_files.run_text({**HEADER, **header}, frames, close, dropped)
 
 
 def run(opaque, frames=120, segment="view:1", **header):

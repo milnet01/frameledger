@@ -16,20 +16,12 @@ import cli
 import floor_runs
 from bisect_runs import run as bisect_run
 from measure_runs import EXTRA, LONG_KIND, LONG_PASS, fixture, two_kind_run
+from run_files import write_runs
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ALL = sorted(FIXTURES.glob("*.csv"))
 NBSP = "\u00a0"
 NUMBER = re.compile(r"[+-]?\d+(\.\d+)?%?|-")
-
-
-def write_runs(tmp_path: Path, label: str, texts: list[str]) -> list[str]:
-    paths = []
-    for i, text in enumerate(texts, 1):
-        path = tmp_path / f"{label}-{i}.csv"
-        path.write_text(text, encoding="utf-8")
-        paths.append(str(path))
-    return paths
 
 
 def compare_args(tmp_path: Path) -> list[str]:

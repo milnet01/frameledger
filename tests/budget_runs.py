@@ -6,6 +6,7 @@ find one of its results.
 import json
 
 import cli
+import run_files
 
 
 HEADER = {
@@ -35,21 +36,8 @@ def frame(segment="view:1", wall=10.0, gpu_span=True, **gpu):
 
 
 def run_text(frames, close=True, dropped=0, **header):
-    """A run of `frames`; a None leaves that frame number out, a hole. The
-    last frame has no frame/wall, as in a real run."""
-    fields = {**HEADER, **header}
-    lines = [f"# frameledger {json.dumps(fields)}", "run_id,segment,frame,category,name,depth,value"]
-    for number, entry in enumerate(frames):
-        if entry is None:
-            continue
-        segment, rows = entry
-        for (category, name, depth), value in rows.items():
-            if (category, name) == ("frame", "wall") and number == len(frames) - 1:
-                continue
-            lines.append(f"r,{segment},{number},{category},{name},{depth},{value:.3f}")
-    if close:
-        lines.append(f'# frameledger-close {{"rows_dropped":{dropped},"frames":{len(frames)}}}')
-    return "\n".join(lines) + "\n"
+    """run_files.run_text under HEADER, with `header`'s fields over it."""
+    return run_files.run_text({**HEADER, **header}, frames, close, dropped)
 
 
 def budget_text(*lines, header='{"schema":1}'):

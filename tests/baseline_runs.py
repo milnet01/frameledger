@@ -1,6 +1,5 @@
-"""Baseline files and the runs they are held against: `write_runs` and
-`write_baseline` put them in a directory, `started` sets each run's
-start time.
+"""Baseline files and the runs they are held against: `write_baseline`
+writes one, `started` sets each run's start time.
 """
 
 import re
@@ -11,14 +10,6 @@ KEYWORD = "# frameledger-baseline"
 
 
 LINE_1 = KEYWORD + ' {"schema":1}'
-
-
-def write_runs(folder: Path, label: str, texts: list[str]) -> list[str]:
-    folder.mkdir(parents=True, exist_ok=True)
-    paths = [folder / f"{label}-{i}.csv" for i, _ in enumerate(texts, 1)]
-    for path, text in zip(paths, texts, strict=True):
-        path.write_text(text, encoding="utf-8")
-    return [str(path) for path in paths]
 
 
 def write_baseline(path: Path, lines: list[str], line_1: str = LINE_1) -> str:

@@ -4,23 +4,17 @@ each toolchain is tests/writer/test_kit.sh; these tests cover how it
 fails.
 """
 
-import importlib.util
 import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from script_modules import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_script(name):
-    """A scripts/ module; scripts/ is not on the import path, which is the analyser's."""
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 make_kit = load_script("make_kit")

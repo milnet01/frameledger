@@ -18,7 +18,8 @@ import compare
 from alternate_bench import Bench, analyser, without_added
 from compare_runs import new, old
 from scene_files import Files
-from baseline_runs import KEYWORD, LINE_1, started, write_baseline, write_runs
+from baseline_runs import KEYWORD, LINE_1, started, write_baseline
+from run_files import write_runs
 
 SLOW, SAME = [11.0, 11.01, 11.02], [10.0, 10.01, 10.02]
 BASELINE_CODES = {"baseline_not_interleaved", "baseline_driver_differs", "baseline_os_differs"}

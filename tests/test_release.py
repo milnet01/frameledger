@@ -5,7 +5,6 @@ release notes' hash check; check-release.sh; and that the writer header
 names the release (INV-96)."""
 
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -17,14 +16,9 @@ from pathlib import Path
 
 import pytest
 from release_build import ROOT, SCRIPT, build
+from script_modules import load_script
 
 
-def load_script(name):
-    """A scripts/ module; scripts/ is not on the import path, which is the analyser's."""
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 release_notes = load_script("release_notes")

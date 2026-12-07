@@ -30,7 +30,6 @@ import contextlib
 import copy
 import functools
 import hashlib
-import importlib.util
 import io
 import json
 import pkgutil
@@ -45,6 +44,7 @@ import pytest
 import cli
 import schema_samples
 import schemas
+from script_modules import load_script
 
 ROOT = Path(__file__).parent.parent
 SCHEMAS = ROOT / "src" / "frameledger" / "schemas"
@@ -68,12 +68,6 @@ FIRST_FROZEN = (0, 8, 0)  # § 4.7: from this release, every release freezes its
 DELIBERATE_BREAKS: list[tuple[str, str, str, str]] = []
 
 
-def load_script(name):
-    """A scripts/ module; scripts/ is not on the import path, which is the analyser's."""
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 freeze_schemas = load_script("freeze_schemas")

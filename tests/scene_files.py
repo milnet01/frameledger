@@ -6,6 +6,7 @@ compares them by scene.
 import json
 
 import cli
+import run_files
 from compare_runs import HEADER, alike
 
 
@@ -18,17 +19,10 @@ def run_text(scene: str, run_id: str, started: str, segments: dict, **header) ->
     key is (category, name), at depth 0, or (category, name, depth). The
     last frame has no wall, as in a real run."""
     fields = {**HEADER, "scene": scene, "run_id": run_id, "started_utc": started, **header}
-    lines = [f"# frameledger {json.dumps(fields)}", "run_id,segment,frame,category,name,depth,value"]
-    frames = [segment for segment, spec in segments.items()
+    frames = [(segment, spec[0] if isinstance(spec, tuple) else spec)
+              for segment, spec in segments.items()
               for _ in range(spec[1] if isinstance(spec, tuple) else FRAMES)]
-    for number, segment in enumerate(frames):
-        spec = segments[segment]
-        for (category, name, *deeper), value in (spec[0] if isinstance(spec, tuple) else spec).items():
-            if (category, name) == ("frame", "wall") and number == len(frames) - 1:
-                continue
-            lines.append(f"{run_id},{segment},{number},{category},{name},{deeper[0] if deeper else 0},{value:.3f}")
-    lines.append(f'# frameledger-close {{"rows_dropped":0,"frames":{len(frames)}}}')
-    return "\n".join(lines) + "\n"
+    return run_files.run_text(fields, frames)
 
 
 class Files:

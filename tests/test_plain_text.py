@@ -16,8 +16,9 @@ import cli
 import ledger
 import pytest
 import render
-from baseline_runs import started, write_baseline, write_runs
+from baseline_runs import started, write_baseline
 from compare_runs import alike, new, old, run_text
+from run_files import write_runs
 from scene_files import Files, by_scene
 
 

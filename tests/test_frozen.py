@@ -14,7 +14,6 @@ form here. Those three build their cases by editing schema 1's bytes, so
 they say nothing about another schema until someone writes its cases.
 """
 
-import importlib.util
 import json
 import shutil
 from pathlib import Path
@@ -26,6 +25,7 @@ import budgeting
 import cli
 import compare
 import ledger
+from script_modules import load_script
 
 ROOT = Path(__file__).parent.parent
 FROZEN = ROOT / "tests" / "fixtures" / "frozen"
@@ -35,15 +35,9 @@ BASELINE = FROZEN / "baseline-schema-1.txt"
 BOM = b"\xef\xbb\xbf"
 
 
-def load_script(name):
-    """A scripts/ module; scripts/ is not on the import path, which is the analyser's.
-    freeze.py puts src/frameledger first on that path as it loads, where pytest already has it."""
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
+# freeze.py puts src/frameledger first on the import path as it loads, where pytest already has it.
 freeze = load_script("freeze")  # values(path): a file in the stored form; same(a, b): equal, types included
 
 
