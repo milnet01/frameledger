@@ -63,8 +63,9 @@ def compare(expected_path: str, path: str) -> list[Difference]:
     rows, close. Rows go in the expected file's order, then the rest, but
     each with any other of its frame, category and name beside it, so a
     row written wrong shows the expected line and the written one together.
-    Raises LedgerError when either file cannot be read."""
-    expected, found = _read(expected_path), _read(path)
+    Raises LedgerError when either file cannot be read, or when the
+    expected file has a line that is not UTF-8."""
+    expected, found = _read(expected_path, strict=True), _read(path, strict=False)
     differences = _json_differences("header", expected.header, found.header)
     differences += _json_differences("static", expected.static, found.static)
     by_key: dict[tuple, list[Difference]] = {}
@@ -140,13 +141,18 @@ def _json_differences(part: str, expected, found) -> list[Difference]:
     return [] if same(expected, found) else [Difference(part, "", expected, found)]
 
 
-def _read(path: str) -> Lines:
+def _read(path: str, strict: bool) -> Lines:
+    """A file's lines. Strict, a line that is not UTF-8 raises LedgerError.
+    Not strict, as for FILE, whose such line check has listed as a breach,
+    each byte that is not UTF-8 reads as U+FFFD (FLED-0125)."""
     try:
         data = Path(path).read_bytes()
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be read", path) from error
     lines = Lines()
-    for line in ledger.text_lines(data, path):
+    texts = ledger.text_lines(data, path) if strict \
+        else [raw.decode("utf-8", errors="replace") for raw in ledger.raw_lines(data)]
+    for line in texts:
         if line.startswith(ledger.HEADER) and lines.header is ABSENT:
             lines.header = _json(line[len(ledger.HEADER):])
         elif line.startswith(ledger.STATIC) and lines.static is ABSENT:
