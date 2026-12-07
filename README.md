@@ -42,22 +42,25 @@ The [roadmap](ROADMAP.md) lists what comes next.
 
 ## Install
 
-From 0.9.0, the analyser is also on PyPI. With Python 3.10 or newer,
-this gives you a `frameledger` command:
+From 0.9.0, the analyser is also on PyPI. It needs Python 3.10 or
+newer, and installs with [pipx](https://pipx.pypa.io/). If you have no
+pipx, install it first: `sudo apt install pipx` on Debian and Ubuntu,
+`sudo dnf install pipx` on Fedora, or `brew install pipx` on macOS.
+Then:
 
 ```sh
 pipx install frameledger
+pipx ensurepath
 ```
 
-pipx puts the command in `~/.local/bin`. If `frameledger` is then not
-found, run `pipx ensurepath` and open a new terminal. Without pipx,
-install it from your system's packages: `apt install pipx` on Debian
-and Ubuntu.
+`pipx ensurepath` puts pipx's folder, `~/.local/bin`, on your PATH.
+Open a new terminal, and `frameledger --version` checks it worked.
 
 Inside a virtual environment, `python3 -m pip install frameledger` does
-the same. Many Linux systems refuse a pip install outside one. Make one
-with `python3 -m venv venv`, then `. venv/bin/activate`; Debian and
-Ubuntu need the `python3-venv` package first.
+the same, while that environment is active. Many Linux systems refuse a
+pip install outside one. Make one with `python3 -m venv venv`, and run
+`. venv/bin/activate` in each new terminal. Debian and Ubuntu need
+`sudo apt install python3-venv` first.
 
 PyPI has final releases only; candidates are in the release zip. The
 package holds the analyser only. The writer header is in the release
@@ -81,23 +84,27 @@ PowerShell on Windows prints it. It holds:
 - `LICENSE`.
 
 `frameledger.zip` on the latest release is the same bytes under a name
-that does not change, so a terminal can fetch it:
+that does not change, so a Linux or macOS terminal can fetch it with
+curl (`sudo apt install curl` on a system without it):
 
 ```sh
 curl -fLO https://github.com/milnet01/frameledger/releases/latest/download/frameledger.zip
 ```
 
+The commands below call the zip `frameledger.zip`; use the name you
+downloaded.
+
 To unpack it without `unzip`, which minimal Linux images leave out,
 use Python itself:
 
 ```sh
-python3 -m zipfile -e frameledger-v<version>.zip frameledger
+python3 -m zipfile -e frameledger.zip frameledger
 ```
 
 On Windows, PowerShell unpacks it:
 
 ```powershell
-Expand-Archive frameledger-v<version>.zip frameledger
+Expand-Archive frameledger.zip frameledger
 ```
 
 #### Run it by name
@@ -113,12 +120,12 @@ first line is needed after it:
 chmod +x frameledger/frameledger
 mkdir -p ~/.local/bin
 ln -s "$PWD/frameledger/frameledger" ~/.local/bin/frameledger
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Many Linux systems put `~/.local/bin` on PATH only at a login where it
-already exists, so log in again after making it. If `echo $PATH` still
-does not list it, link into a folder it does list, such as
-`/usr/local/bin`, which needs `sudo`.
+The last line puts the folder on PATH in this terminal only. To keep
+it, add that line to your shell's startup file: `~/.zshrc` on macOS,
+`~/.bashrc` on most Linux systems.
 
 On Windows, add the unpacked folder to your account's PATH from
 PowerShell, then open a new terminal:
@@ -158,9 +165,9 @@ Each command reads run files, which an engine writes. The
 [guide's quick start](docs/guide.md#quick-start) gives a `run.csv` to
 try, and [Making run files](docs/guide.md#making-run-files) says how an
 engine writes them. The commands below show each one's form. On that
-`run.csv`, only `check`, `report` and `--selftest` give a full answer;
-the rest need longer runs, more runs, or files of your own, which the
-guide shows.
+`run.csv`, `check` and `report` give a full answer; the rest need
+longer runs, more runs, or files of your own, which the guide shows.
+`--selftest` needs no file.
 
 ```sh
 frameledger check run.csv

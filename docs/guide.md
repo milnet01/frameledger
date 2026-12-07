@@ -21,10 +21,10 @@ start, then [Making run files](#making-run-files).
 
    ```sh
    pipx install frameledger
+   pipx ensurepath
    ```
 
-   If `frameledger` is then not found, run `pipx ensurepath` and open
-   a new terminal. Before 0.9.0, for a release candidate, or on a
+   Then open a new terminal. Before 0.9.0, for a release candidate, or on a
    machine without pipx, use the release zip. The README's
    [Install](../README.md#install) section has every way. An engine can
    also keep a release's `frameledger.pyz` in its own repository and

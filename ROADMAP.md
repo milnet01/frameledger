@@ -3016,6 +3016,16 @@ re-checked against the source before its fix.
   quick-start run.csv; each fixed route re-run green in a fresh
   ubuntu:24.04 container. Guide outputs matched byte for byte. Windows
   and macOS steps could not be run here. Out for review.
+  2026-12-07: reviews of 427e7d5 by Vestige, UT Ants and DOOM Ants
+  folded. Fixed: the zip was fetched as frameledger.zip but unpacked by
+  its versioned name (DOOM Ants); sudo on each package install, with
+  Fedora and macOS routes for pipx; pipx ensurepath in the install
+  block; PATH set with export and kept in ~/.zshrc or ~/.bashrc, which
+  also covers macOS, instead of logging in again; a venv works only
+  while active. Both routes re-run green as a non-root user in fresh
+  ubuntu:24.04 and fedora containers; macOS and Windows not run here.
+  ExperiRays' cold read is asked for in its inbox; the item ships once
+  it is folded.
   **Layman:** Actually follow the install instructions on a clean machine, the way a newcomer would, to prove they work.
   Kind: audit-fix.
   Source: review-readme-2026-12-07.
