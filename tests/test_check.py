@@ -5,6 +5,7 @@ Invariants from docs/specs/FLED-0001-run-file-format.md § 5. INV-1's
 `check` halves.
 """
 
+import gzip
 import json
 from pathlib import Path
 
@@ -57,6 +58,18 @@ def test_an_empty_file(capsys, tmp_path, data):
     code, out = run_check(capsys, path)
     assert code == 1
     assert out["result"]["files"][0]["breaches"] == [{"line": 1, "rule": "header", "message": "the file is empty"}]
+
+
+def test_a_gzip_file(capsys, tmp_path):
+    """§ 4.1, FLED-0074: a gzip-compressed run is one breach saying so,
+    not lines that are not UTF-8 and a run with no close line."""
+    path = tmp_path / "run.csv.gz"
+    path.write_bytes(gzip.compress((FIXTURES / "schema-1.csv").read_bytes()))
+    code, out = run_check(capsys, path)
+    assert code == 1
+    assert out["result"]["files"][0]["breaches"] == [
+        {"line": 1, "rule": "header", "message": "the file is gzip-compressed, not a run file: decompress it first"}]
+    assert out["warnings"] == []
 
 
 def test_schema_versions(capsys):

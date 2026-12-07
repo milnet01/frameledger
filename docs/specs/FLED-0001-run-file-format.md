@@ -242,6 +242,8 @@ UTF-8 text. Lines end in LF or CRLF; a reader treats them the same.
 Numbers use `.` as the decimal point, never `,`, whatever the writer's
 locale. A writer puts no byte-order mark at the start of the file; a
 reader skips one, since an editor on Windows may add it (FLED-0040).
+A gzip-compressed run is not a run file: `check` gives it one breach
+saying so, at line 1, and nothing else (FLED-0074).
 
 ```
 # frameledger {"schema":1,"run_id":"...",...}        line 1: header, required
