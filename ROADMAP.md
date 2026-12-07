@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=125 -->
+<!-- ants-roadmap-id-high-water: FLED=127 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2988,6 +2988,22 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: experirays-review-2026-12-07-FLED-0074.
 
+- 🚧 [FLED-0126] **The entry documents answer a newcomer's questions.**
+  review-readme (2026-12-07, three lanes, read at c09ca64) over README.md, docs/guide.md, CONTRIBUTING.md, SECURITY.md and docs/support-policy.md: 27 places a stranger must ask (6 assumed knowledge, 3 order, 11 undefined or two-way terms, 7 missing). Record kept local in docs/private/reviews/2026-12-07/review-readme/. Three are the engines' to decide: whether the README says what the three engines are and that frameledger needs none of them; a private security channel without a GitHub account; a reply timeline in SECURITY.md. The lanes' suspected stale claims (versioning-overrides.md on FLED-0015, README on releases up to 0.7.0, README and CONTRIBUTING on what gates a push) are checked and fixed here too.
+  2026-12-07: the engines decided the three policy findings (all three
+  engines public, so linked; the form needs a GitHub account, no other
+  channel; no reply time promised). All 27 fixed, with one stale claim
+  (versioning-overrides.md on FLED-0015); out for review.
+  **Layman:** Someone new to frameledger should be able to read its front-page documents without getting stuck on an unexplained word or a missing step.
+  Kind: doc.
+  Source: review-readme-2026-12-07.
+
+- 📋 [FLED-0127] **A stranger's install and first report, run step by step.**
+  review-readme read the steps but ran none. Run verify-instructions over README.md's Install and Usage and docs/guide.md's path to a first report, in a clean environment, after FLED-0126; queue what fails.
+  **Layman:** Actually follow the install instructions on a clean machine, the way a newcomer would, to prove they work.
+  Kind: audit-fix.
+  Source: review-readme-2026-12-07.
+
 ## 1.0.0 — fully working
 
 Every sign in docs/discovery.md met, measured and reviewed.
@@ -3041,6 +3057,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Review fixes as FLED-0089 to FLED-0102; records are kept local in
   docs/private/reviews/2026-11-24/. review-readme has not run yet. This
   item ships when those items close and review-readme has run.
+  2026-12-07: review-readme ran over README.md and the four files it
+  sends a newcomer to first (three lanes); its findings are FLED-0126,
+  and running the steps is FLED-0127. This item ships when those close.
   **Layman:** A full independent check of the whole tool before calling it finished.
   Kind: audit-fix.
   Source: engine-answers-2026-11-10.

@@ -112,7 +112,9 @@ start, then [Making run files](#making-run-files).
    The run has 4 frames, but only 3 have a frame time: the last frame
    has no `wall` row, since nothing follows it. Frame 2 took twice as
    long as the others, and `shadows` is the pass that grew in it.
-   [Reading a report](#reading-a-report) explains each term.
+   [Reading a report](#reading-a-report) explains each column.
+   [Segments](#segments) says what `view` segments are, and
+   [Rows](#rows) what `cpu_remainder` is.
 
 ## What a run file holds
 
@@ -165,7 +167,7 @@ Each row is one number:
 |---|---|
 | `segment` | the stretch of the run, as `<kind>:<id>`, such as `view:1`; or empty, for a frame in no segment |
 | `frame` | the frame's number; a number skipped between two others is warned as `frame_missing` |
-| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>` |
+| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, where `<engine>` is any name you choose in a `name`'s characters; it need not match the header's `engine` |
 | `name` | the pass or measure |
 | `depth` | 0 for a top-level pass, 1 for a pass inside it, and so on |
 | `value` | exactly three decimals: milliseconds for `frame`, `cpu` and `gpu`; megabytes for `mem`; a count for `event`; the engine's own unit for `ext.<engine>` |
@@ -218,10 +220,11 @@ the rest.
 
 A freshly loaded view draws slowly at first, while it fills caches.
 The header's optional `settling_frames` says how many untimed frames
-each segment needs before its first recorded frame. `settled_frames`
-says the fewest the run drew. When it drew fewer than it needs, the
-commands that judge a run, such as `report` and `floor`, warn
-`settling_short`.
+each segment needs before its first recorded frame. The engine also
+writes `settled_frames`, the fewest untimed frames the run drew before
+any segment's first recorded frame. When the run drew fewer than
+`settling_frames`, the commands that judge a run, such as `report`
+and `floor`, warn `settling_short`.
 
 ## Making run files
 
@@ -265,9 +268,14 @@ What `fled_row` returns matters:
 Wiring it into an engine:
 
 - **Size the buffer.** The opening lines, plus `FLED_CLOSE_MAX`, plus
-  N times `FLED_ROW_MAX`, always holds N rows. Rows are written at
-  their true size, typically about 40 bytes, so a buffer holds many
-  more.
+  N times `FLED_ROW_MAX`, always holds N rows. The opening lines are
+  the header, static and column lines `fled_open` writes, a little
+  longer than the JSON passed to it. A buffer too small for them and
+  `FLED_CLOSE_MAX` makes `fled_open` return `FLED_BAD_ARG`, with
+  `w.refused` set to `"cap"`. Rows are written at their true size,
+  typically about 40 bytes, so a buffer holds many more. The C example
+  below has a short header and 1500 rows, so 1 MiB, `1 << 20`, has
+  room to spare.
 - **Write it out as you go.** A long run cannot fit one buffer. Vestige
   writes the buffer out each time `fled_pending` reaches half of it;
   DOOM Ants writes it out every frame.
@@ -275,8 +283,8 @@ Wiring it into an engine:
   GPU times that arrive late on another thread must be handed back to
   the thread that writes rows.
 - **Keep the copy in step.** `FLED_VERSION` in the header names the
-  release it came from. Vendor it from a release tag, and update it
-  with the analyser, whose `frameledger --version` should match.
+  release it came from. Copy it into the engine from a release tag,
+  and update it with the analyser, whose `frameledger --version` should match.
 
 #### In C
 
@@ -443,8 +451,11 @@ $ grep -o '"scene":"[^,]*' cpp-run.csv
 ### From a PresentMon capture
 
 PresentMon is a free Windows tool that times every frame a game
-presents. An engine with no writer can still get frame times and
-pacing from it, but no passes: PresentMon sees only whole frames. Here is a short capture, saved as `capture.csv`:
+presents. Get it from
+[its project page](https://github.com/GameTechDev/PresentMon), whose
+documentation gives the command that records a capture to CSV.
+frameledger reads PresentMon 2's CSV with its default metrics. An
+engine with no writer can still get frame times and pacing from it, but no passes: PresentMon sees only whole frames. Here is a short capture, saved as `capture.csv`:
 
 ```text
 Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,MsBetweenPresents,MsCPUBusy,MsGPUBusy,DisplayedTime,CPUStartDateTime
@@ -577,7 +588,10 @@ A comparison is only as good as its runs:
 - **Give each build at least three runs**, and run them in one sitting.
 - **Run on a quiet machine.** A header can record how busy other
   programs kept the CPU and GPU during the run, as `load.peak` and
-  `gpu_busy_pct.peak`. A run above `--max-load`, 0.25 of the CPU by
+  `gpu_busy_pct.peak`: the `peak` key of its optional `load` and
+  `gpu_busy_pct` objects. The spec's
+  [§ 4.2](specs/FLED-0001-run-file-format.md#42-the-header) says how a
+  writer samples them. A run above `--max-load`, 0.25 of the CPU by
   default, or `--max-gpu-busy`, 20% of the GPU by default, was taken
   under load. `compare` then exits 2.
 

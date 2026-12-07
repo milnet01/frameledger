@@ -7,13 +7,15 @@ privately, and what frameledger defends.**
 
 Report it through GitHub's private reporting form:
 [Report a vulnerability](https://github.com/milnet01/frameledger/security/advisories/new).
-Only the maintainers see the report.
+The form needs a free GitHub account; there is no other channel.
+Only the maintainer sees the report.
 
 Do not open a public issue for a security hole. An issue is public the
 moment it is filed.
 
-The fix ships in the next release, and its `CHANGELOG.md` entry says
-what it fixed.
+No reply time is promised: one maintainer works on frameledger, with
+no fixed hours. The fix ships in the next release, and its
+`CHANGELOG.md` entry says what it fixed.
 
 ## Supported versions
 
@@ -24,6 +26,7 @@ owns this.
 ## Trust boundaries
 
 Where data from outside reaches frameledger, and what is checked there.
+Each `.py` file named is in `src/frameledger/`.
 
 - **Run, budget and baseline files.** Each is read as UTF-8 and
   checked against its own grammar, in `ledger.py`, `budgeting.py` and

@@ -1,35 +1,44 @@
 # Versioning overrides — frameledger
 
-This file answers what `~/.claude/standards/versioning.md` § 3 and § 4
-leave to each project: the breaking surfaces, the `1.0` exit line, and
-one departure from § 4's numbering inside `0.x`. Everything else
-follows the global standard unchanged.
+This file says how frameledger numbers its releases: what each number
+means, what makes it 1.0, and the breaking surfaces.
+
+## What each number means
+
+A version is MAJOR.MINOR.PATCH, as
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) numbers
+it. A change is breaking when something a user relied on stops
+working; § Breaking surfaces lists what that covers here.
+
+- **From 1.0.0**, a breaking change bumps the MAJOR. Something a user
+  can now do that they could not before, or marking something
+  deprecated, bumps the MINOR. Anything else, such as a fix, bumps the
+  PATCH.
+- **Inside `0.x`**, the MAJOR stays 0 and a breaking change bumps the
+  MINOR. § One MINOR per milestone says when the MINOR moves.
+- **Bumping one number resets those to its right**: 1.4.7 with a
+  breaking change is 2.0.0.
+- **A release candidate's tag ends `-rc.N`**, such as `v0.1.0-rc.1`.
 
 ## What makes it 1.0
 
 **MAJOR stays 0 until every item in `ROADMAP.md`'s 1.0.0 section has
 shipped.** That section holds each engine finding and fixing a
 bottleneck with frameledger (FLED-0014) and a version a stranger's
-engine can use (FLED-0015), which waits on 0.6.0 to 0.9.0.
+engine can use (FLED-0015), met once a stranger's engine is analysed.
 
 ## One MINOR per milestone
 
-**Departure from § 4.** Inside `0.x`, § 4 bumps the MINOR only for a
-breaking change, and a new feature bumps the PATCH. Here, each
-`ROADMAP.md` milestone section is released as the next MINOR, whatever
-it holds: 0.5.0 is "variants and baselines". A PATCH, such as 0.5.1,
+Inside `0.x`, each `ROADMAP.md` milestone section is released as the
+next MINOR, whatever it holds: 0.5.0 is "variants and baselines". A PATCH, such as 0.5.1,
 carries fixes only, and never a breaking change.
 
 **Why.** Each milestone's number is its roadmap section's name, so an
 engine reading "pinned at 0.4.0" knows which features it has, and the
-roadmap can plan features for a release before they are built. Under
-§ 4, 0.3.0 and 0.4.0, which added features and broke nothing, would
-have been 0.2.1 and 0.2.2, and the roadmap could not have named its
-releases ahead.
+roadmap can plan features for a release before they are built.
 
-**What still holds from § 4.** A breaking change never ships in a
-PATCH. It waits for the next milestone's MINOR, and that release's
-`CHANGELOG.md` entry names it.
+**A breaking change** waits for the next milestone's MINOR, and that
+release's `CHANGELOG.md` entry names it.
 
 ## Breaking surfaces
 

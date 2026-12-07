@@ -24,8 +24,28 @@ request with no agreed issue may be closed.
 
 ### Build and test
 
+`scripts/local-ci.sh` is the gate, and GitHub runs the same script on
+every pull request. It needs [uv](https://docs.astral.sh/uv/) on your
+PATH. uv fetches the pinned Python and tools.
+
+The writer checks also need C and C++ compilers, each with its `nm`,
+and a comma-decimal locale such as `de_DE.UTF-8`:
+
+- **Linux:** `gcc`, `clang` and the 64-bit MinGW-w64 cross-compilers
+  (`x86_64-w64-mingw32-gcc`, `-g++` and `-nm`). On Ubuntu, GitHub's
+  run adds them to the runner's GCC with
+  `sudo apt-get install clang g++-mingw-w64-x86-64-posix locales` and
+  then `sudo locale-gen de_DE.UTF-8`. Other distributions name the
+  packages differently.
+- **macOS:** Apple's `clang` alone, which has the locale.
+- **Windows:** a MinGW-w64 `gcc`, `g++` and `nm` on PATH, run from
+  Git Bash. GitHub's Windows runner has them and the locale.
+
+The gate stops at the first check that fails, and names any compiler
+it cannot find.
+
 [Fork the repository](https://github.com/milnet01/frameledger/fork) on
-GitHub, then, on Linux or macOS:
+GitHub, then, on Linux or macOS, or in Git Bash on Windows:
 
 ```sh
 git clone https://github.com/<you>/frameledger.git
@@ -40,15 +60,6 @@ not run the gate before a push. Run `./scripts/local-ci.sh` yourself.
 
 A hook message may cite a `~/.claude/` file. Those are the maintainer's
 own rules and are not published; the message itself says what to fix.
-
-`scripts/local-ci.sh` is the gate, and GitHub runs the same script on
-every pull request. It needs [uv](https://docs.astral.sh/uv/) on your
-PATH. uv fetches the pinned Python and tools.
-
-The writer checks also need C and C++ compilers: `gcc`, `clang` and
-the MinGW-w64 cross-compilers on Linux, `clang` on macOS. On Linux they
-also need the `de_DE.UTF-8` locale. The gate stops at the first check
-that fails, and names any compiler it cannot find.
 
 Without those, two commands still check your change:
 
@@ -78,8 +89,9 @@ GitHub waits for a maintainer to approve those checks before they run.
   follows [`docs/support-policy.md` § When a breaking change is allowed](docs/support-policy.md#when-a-breaking-change-is-allowed).
 - **Each commit subject opens `fix: `, `docs: ` or `chore: `**, and
   is at most 72 characters, with no full stop at the end. The commit
-  hook checks this. Pick the nearest for a feature: the maintainer
-  squash-merges it under the project's own id.
+  hook checks this. Pick the nearest for a feature. Your commits carry
+  no roadmap id: the maintainer squash-merges the pull request under
+  the roadmap's `FLED-NNNN` id.
 
 ## Licence
 

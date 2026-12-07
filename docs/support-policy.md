@@ -55,7 +55,8 @@ the two sections below.
 **The release it may ship in.** Before 1.0.0, the next milestone's
 MINOR, never a PATCH
 ([`versioning-overrides.md` § One MINOR per milestone](standards/versioning-overrides.md#one-minor-per-milestone)).
-From 1.0.0, a MAJOR only (`~/.claude/standards/versioning.md` § 2).
+From 1.0.0, a MAJOR only
+([`versioning-overrides.md` § What each number means](standards/versioning-overrides.md#what-each-number-means)).
 
 **What it needs first.** All three:
 
@@ -69,9 +70,10 @@ From 1.0.0, a MAJOR only (`~/.claude/standards/versioning.md` § 2).
    No other user's agreement is asked. The break's `ROADMAP.md` item
    records each engine's answer.
    Silence is not agreement. Where an engine does not answer, the
-   owner decides.
+   maintainer decides.
 
-Nothing checks these three. The release's reviewers do.
+No tool checks these three. The three engines check them when they
+review the change.
 
 **One exception.** A security hole that cannot be closed without a
 break skips the warning. It keeps the release level and the
@@ -87,7 +89,7 @@ break skips the warning. It keeps the release level and the
 ## How a thing is retired
 
 **The deprecating release** is a MINOR
-(`~/.claude/standards/versioning.md` § 2). It does all of these that
+([`versioning-overrides.md` § What each number means](standards/versioning-overrides.md#what-each-number-means)). It does all of these that
 apply, and the thing keeps working unchanged:
 
 - **`CHANGELOG.md`** gains a `### Deprecated` entry. It names the

@@ -3,7 +3,12 @@
 <img src="assets/frameledger-icon.svg" width="96" height="96" alt="">
 
 > Finds what slows a game engine's frames: one run-file format and one
-> analyser, shared by the Vestige, UT Ants and DOOM Ants engines.
+> analyser, shared by the [Vestige](https://github.com/milnet01/Vestige),
+> [UT Ants](https://github.com/milnet01/UT_Ants) and
+> [DOOM Ants](https://github.com/milnet01/DOOM_Ants) engines.
+
+Those are the maintainer's own engines. frameledger needs none of them:
+any program that writes the run-file format works.
 
 ## Status
 
@@ -26,10 +31,12 @@ These commands are built:
   over its time budget.
 - `alternate` runs an old and a new build in turn, then compares them.
 - `survey` ranks many runs by their 99th-percentile frame time, and
-  flags those with a frame over budget.
+  flags those with a frame over the budget you give it, as `--fps N` or
+  `--budget-ms B`.
 - `import presentmon` turns a PresentMon capture into a run file.
-- `kit` writes the files that prove a writer made from the spec alone,
-  checked with `check --expect` and `check --strict`.
+- `kit` writes the files that prove a writer (any code that writes run
+  files) made from the spec alone, checked with `check --expect` and
+  `check --strict`.
 
 The [roadmap](ROADMAP.md) lists what comes next.
 
@@ -46,14 +53,16 @@ Inside a virtual environment, `python3 -m pip install frameledger` does
 the same. Many Linux systems refuse a pip install outside one.
 
 PyPI has final releases only; candidates are in the release zip. The
-package holds the analyser only. The writer header, and an archive
-with one hash to pin, are in the release zip below.
+package holds the analyser only. The writer header is in the release
+zip below, which is also one file with one hash to pin.
 
 ### The release zip
 
 Download `frameledger-v<version>.zip` from the
 [releases page](https://github.com/milnet01/frameledger/releases), and
-check its SHA256 against the one in that release's notes. It holds:
+check its SHA256 against the one in that release's notes:
+`sha256sum` on Linux, `shasum -a 256` on macOS, or `Get-FileHash` in
+PowerShell on Windows prints it. It holds:
 
 - `frameledger.pyz` — the analyser. It needs Python 3.10 or newer and
   nothing else.
@@ -61,6 +70,7 @@ check its SHA256 against the one in that release's notes. It holds:
   on Linux and macOS and on Windows.
 - `include/frameledger.h` — the optional writer, one header for C and
   C++.
+- `schemas/` — the JSON Schema of each command's `--json` result.
 - `LICENSE`.
 
 `frameledger.zip` on the latest release is the same bytes under a name
@@ -71,6 +81,12 @@ use Python itself:
 
 ```sh
 python3 -m zipfile -e frameledger-v<version>.zip frameledger
+```
+
+On Windows, PowerShell unpacks it:
+
+```powershell
+Expand-Archive frameledger-v<version>.zip frameledger
 ```
 
 #### Run it by name
@@ -120,8 +136,14 @@ Windows PATH, runs the code in that checkout.
 ## Usage
 
 Install the analyser from PyPI (from 0.9.0) or from the release zip,
-which also holds its launchers (see Install). An engine that vendors
-only the header must still install it one of those ways.
+which also holds its launchers (see Install). An engine that keeps
+only the header in its own repository must still install it one of
+those ways.
+
+Each command reads run files, which an engine writes. The
+[guide's quick start](docs/guide.md#quick-start) gives a `run.csv` to
+try, and [Making run files](docs/guide.md#making-run-files) says how an
+engine writes them.
 
 ```sh
 frameledger check run.csv
@@ -135,12 +157,19 @@ frameledger budget run.csv --budgets budgets.csv
 frameledger --selftest
 ```
 
+`bisect` names a measure as `CATEGORY/NAME`, a row's category and
+name, such as `gpu/opaque` or `frame/wall`. `--kind` names a segment
+kind, the part of a row's `segment` before the colon, such as `view`
+([the guide's Rows](docs/guide.md#rows)). `--selftest` runs the
+analyser's own checks on samples it carries, and exits 0 when they
+pass: run it once after installing, or on a new machine.
+
 Without the launcher, `python3 -I frameledger.pyz` runs the same
 commands; on Windows, `py -I frameledger.pyz` or `python -I
 frameledger.pyz`. Every command takes `--json`,
 and `--markdown` for results to paste into a pull request or a note.
 `frameledger schema COMMAND` prints the JSON Schema of that command's
-`--json` result, for a script that reads it; the release archive holds
+`--json` result, for a script that reads it; the release zip holds
 the same files under `schemas/`. Releases up to 0.7.0 have none.
 The spec lists the flags and exit codes:
 [check, report and floor](docs/specs/FLED-0001-run-file-format.md#47-the-010-commands),
@@ -148,8 +177,9 @@ The spec lists the flags and exit codes:
 [alternate](docs/specs/FLED-0001-run-file-format.md#415-alternating-runs),
 [variants against one base](docs/specs/FLED-0001-run-file-format.md#416-variants-against-one-base),
 [a saved baseline](docs/specs/FLED-0001-run-file-format.md#417-a-saved-baseline),
-[bisect](docs/specs/FLED-0001-run-file-format.md#411-bisect-verdicts) and
-[budget](docs/specs/FLED-0001-run-file-format.md#412-pass-budgets).
+[bisect](docs/specs/FLED-0001-run-file-format.md#411-bisect-verdicts),
+[budget](docs/specs/FLED-0001-run-file-format.md#412-pass-budgets) and
+[survey](docs/specs/FLED-0001-run-file-format.md#413-surveying-many-runs).
 
 The [guide](docs/guide.md) shows how to read each result, and how to
 compare two builds, variants of one build, or a saved baseline.
@@ -157,8 +187,9 @@ compare two builds, variants of one build, or a saved baseline.
 ## Working on it
 
 After cloning, run `./scripts/setup-hooks.sh` once. It turns on the
-commit checks, which git does not copy with a clone. On the
-maintainer's machine it also gates each push.
+commit checks, which git does not copy with a clone. They do not run
+the gate, `./scripts/local-ci.sh`, before a push: run it yourself, as
+[CONTRIBUTING.md](CONTRIBUTING.md#build-and-test) says.
 
 To ask for help, report a bug or send a change, see
 [CONTRIBUTING.md](CONTRIBUTING.md). Report a security hole as
