@@ -37,7 +37,7 @@ def frame(segment="view:1", wall=10.0, gpu_span=True, **gpu):
 
 def run_text(frames, close=True, dropped=0, **header):
     """run_files.run_text under HEADER, with `header`'s fields over it."""
-    return run_files.run_text({**HEADER, **header}, frames, close, dropped)
+    return run_files.run_text({**HEADER, **header}, frames, close=close, dropped=dropped)
 
 
 def budget_text(*lines, header='{"schema":1}'):

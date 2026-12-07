@@ -68,8 +68,6 @@ FIRST_FROZEN = (0, 8, 0)  # § 4.7: from this release, every release freezes its
 DELIBERATE_BREAKS: list[tuple[str, str, str, str]] = []
 
 
-
-
 freeze_schemas = load_script("freeze_schemas")
 TREE = freeze_schemas.tree_schemas()
 SAMPLE_IDS = [sample.name for sample in schema_samples.SAMPLES]

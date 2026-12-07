@@ -8,6 +8,7 @@ here, never from one another.
 import json
 
 import cli
+import run_files
 
 HEADER = {
     "schema": 1, "run_id": "r", "engine": "vestige", "tool": {"name": "bench", "version": "1.0"},
@@ -30,21 +31,8 @@ def run_text(rows, frames=120, close=True, dropped=0, static=None, spots=0, **he
     """A run of `frames` frames in view:1, then `spots` in spot:1, each
     carrying `rows` ({(category, name): ms}); the last frame has no wall,
     as in a real run."""
-    fields = {**HEADER, **header}
-    lines = [f"# frameledger {json.dumps(fields)}"]
-    if static is not None:
-        lines.append(f"# frameledger-static {json.dumps(static)}")
-    lines.append("run_id,segment,frame,category,name,depth,value")
-    total = frames + spots
-    for frame in range(total):
-        segment = "view:1" if frame < frames else "spot:1"
-        for (category, name), value in rows.items():
-            if (category, name) == ("frame", "wall") and frame == total - 1:
-                continue
-            lines.append(f"{fields['run_id']},{segment},{frame},{category},{name},0,{value:.3f}")
-    if close:
-        lines.append(f'# frameledger-close {{"rows_dropped":{dropped},"frames":{total}}}')
-    return "\n".join(lines) + "\n"
+    every = [("view:1", rows)] * frames + [("spot:1", rows)] * spots
+    return run_files.run_text({**HEADER, **header}, every, close=close, dropped=dropped, static=static)
 
 
 def compare(capsys, tmp_path, old, new, *flags):
@@ -54,11 +42,7 @@ def compare(capsys, tmp_path, old, new, *flags):
     compare.stderr."""
     args = []
     for label, texts in (("old", old), ("new", new)):
-        args.append(f"--{label}")
-        for i, text in enumerate(texts, 1):
-            path = tmp_path / f"{label}-{i}.csv"
-            path.write_text(text, encoding="utf-8")
-            args.append(str(path))
+        args += [f"--{label}", *run_files.write_runs(tmp_path, label, texts)]
     compare.stderr = ""  # never the last call's text, should this one raise
     code = cli.main(["compare", *args, *flags, "--json"])
     captured = capsys.readouterr()

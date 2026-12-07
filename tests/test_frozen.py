@@ -35,8 +35,6 @@ BASELINE = FROZEN / "baseline-schema-1.txt"
 BOM = b"\xef\xbb\xbf"
 
 
-
-
 # freeze.py puts src/frameledger first on the import path as it loads, where pytest already has it.
 freeze = load_script("freeze")  # values(path): a file in the stored form; same(a, b): equal, types included
 

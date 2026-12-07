@@ -10,11 +10,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from script_modules import load_script
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
 
 
 make_kit = load_script("make_kit")

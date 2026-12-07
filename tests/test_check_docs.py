@@ -3,12 +3,11 @@ links read as a reader of the document would (FLED-0097)."""
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
+from script_modules import load_script
 
 TESTS = '''
 async def test_waits():
@@ -24,9 +23,7 @@ class TestGroup:
 @pytest.fixture
 def check_docs(tmp_path, monkeypatch):
     """check_docs with its ROOT at tmp_path, which holds tests/test_x.py."""
-    spec = importlib.util.spec_from_file_location("check_docs", ROOT / "scripts" / "check_docs.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_script("check_docs")
     monkeypatch.setattr(module, "ROOT", tmp_path)
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_x.py").write_text(TESTS, encoding="utf-8")

@@ -1,17 +1,24 @@
 """Run files the tests write: `run_text`, the text of a run from its
 header and frames, and `write_runs`, which puts run texts in a folder.
+noisy_runs keeps its own run_text: its last frame has a wall, and it
+marks generated frames.
 """
 
 import json
 from pathlib import Path
 
 
-def run_text(header: dict, frames: list, close: bool = True, dropped: int = 0) -> str:
+def run_text(header: dict, frames: list, close: bool = True, dropped: int = 0, static: dict | None = None
+             ) -> str:
     """A run of `frames`, each (segment, rows) or None, a hole: that frame
     number is left out. A row's key is (category, name) at depth 0, or
     (category, name, depth). Every row carries the header's run_id. The
-    last frame has no frame/wall, as in a real run."""
-    lines = [f"# frameledger {json.dumps(header)}", "run_id,segment,frame,category,name,depth,value"]
+    last frame has no frame/wall, as in a real run. `static`, when given,
+    is written as the static line after the header."""
+    lines = [f"# frameledger {json.dumps(header)}"]
+    if static is not None:
+        lines.append(f"# frameledger-static {json.dumps(static)}")
+    lines.append("run_id,segment,frame,category,name,depth,value")
     for number, entry in enumerate(frames):
         if entry is None:
             continue

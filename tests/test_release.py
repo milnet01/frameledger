@@ -15,10 +15,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
+
 from release_build import ROOT, SCRIPT, build
 from script_modules import load_script
-
-
 
 
 release_notes = load_script("release_notes")
