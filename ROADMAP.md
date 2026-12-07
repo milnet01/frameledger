@@ -3233,7 +3233,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 📋 [FLED-0074] **Read a gzip-compressed run file.**
+- ✅ [FLED-0074] **Read a gzip-compressed run file.**
   Vestige, 2026-11-13: `check run.csv.gz` reads the gzip bytes as a run
   with no close line ("unfinished") rather than refusing it as not a run
   file. Five of its runs are 29 MB, 2.2 MB gzipped, so a baseline's runs
@@ -3250,6 +3250,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-07: built in e24fc49: check gives a gzip file one breach,
   "the file is gzip-compressed, not a run file: decompress it first",
   and nothing else. Sent to the engines and ExperiRays for review.
+  2026-12-07, reviews of e24fc49: approved by Vestige, UT Ants and
+  DOOM Ants; keep rule header; add no other format until a writer
+  makes one. The message names gunzip, or 7-Zip on Windows (DOOM
+  Ants, Vestige; UT Ants asked for Windows). ExperiRays: check --expect
+  still gave exit 3 on a gzip file, now fixed; § 4.1 names the rule
+  and says only gzip is recognised. e24fc49's message overstates the
+  old output: the "not UTF-8" breach came only on lines that failed to
+  decode. Folded; shipped.
   **Layman:** Keep run files compressed, so a set of reference runs is small enough to store beside the code.
   Kind: feature.
   Source: vestige-2026-11-13.

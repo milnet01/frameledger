@@ -30,7 +30,8 @@ COLUMNS = "run_id,segment,frame,category,name,depth,value"
 HEADER, STATIC, CLOSE = "# frameledger ", "# frameledger-static ", "# frameledger-close "
 BOM = b"\xef\xbb\xbf"
 NOT_UTF8 = "the line is not UTF-8 text"
-GZIP = b"\x1f\x8b"  # the two bytes every gzip file starts with (RFC 1952)
+GZIP_MAGIC = b"\x1f\x8b"  # the two bytes every gzip file starts with (RFC 1952)
+GZIPPED = "the file is gzip-compressed, not a run file: decompress it first (gunzip, or 7-Zip on Windows)"
 
 NAME_MAX = 64
 PART_MAX = 32  # category; segment kind; segment id
@@ -189,8 +190,8 @@ def read(path: str | Path) -> Run:
 def read_bytes(data: bytes, path: str) -> Run:
     """Read a run file's contents; `path` names it in breaches and errors."""
     reader = _Reader(Run(path))
-    if data.startswith(GZIP):  # one breach, not a line per bad line and "unfinished" (FLED-0074)
-        reader.breach(1, "header", "the file is gzip-compressed, not a run file: decompress it first")
+    if data.startswith(GZIP_MAGIC):  # refused whole, its lines unread (FLED-0074)
+        reader.breach(1, "header", GZIPPED)
         return reader.run
     lines = raw_lines(data)
     for number, raw in enumerate(lines, start=1):

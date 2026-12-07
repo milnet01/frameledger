@@ -709,7 +709,10 @@ def _check(args: argparse.Namespace) -> dict:
 
     result: dict = {"files": files}
     differences = []
-    if args.expect is not None and not unreadable:
+    gzipped = bool(files) and files[0]["breaches"][:1] == [{"line": 1, "rule": "header", "message": ledger.GZIPPED}]
+    if args.expect is not None and gzipped:  # no lines to compare (FLED-0074)
+        result["expect"] = {"matches": False, "differences": []}
+    elif args.expect is not None and not unreadable:
         differences = expect.compare(args.expect, paths[0])
         # § 4.19: FILE must first meet the format, so a file that breaks it
         # never matches; its differences are still named.

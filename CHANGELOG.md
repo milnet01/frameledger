@@ -28,6 +28,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `check` on a gzip-compressed run file says so in one breach, "the
+  file is gzip-compressed, not a run file: decompress it first (gunzip,
+  or 7-Zip on Windows)", under `--expect` too. It reported lines that
+  are not UTF-8 text and a run that did not finish, and `--expect`
+  stopped with exit 3. Only gzip is recognised (FLED-0074).
 - An `--fps` too small for decimal arithmetic, such as `1e-999999`, is
   refused as "--fps 1E-999999 gives a frame time outside 0.001 to
   1000000000 ms", as other out-of-range rates are, where it named

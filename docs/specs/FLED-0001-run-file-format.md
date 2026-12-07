@@ -243,7 +243,9 @@ Numbers use `.` as the decimal point, never `,`, whatever the writer's
 locale. A writer puts no byte-order mark at the start of the file; a
 reader skips one, since an editor on Windows may add it (FLED-0040).
 A gzip-compressed run is not a run file: `check` gives it one breach
-saying so, at line 1, and nothing else (FLED-0074).
+saying so, at line 1 under rule `header`, and nothing else, under
+`--expect` no differences (FLED-0074). Only gzip is recognised; any
+other compressed file reads as lines that are not UTF-8.
 
 ```
 # frameledger {"schema":1,"run_id":"...",...}        line 1: header, required

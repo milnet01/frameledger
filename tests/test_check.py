@@ -60,16 +60,25 @@ def test_an_empty_file(capsys, tmp_path, data):
     assert out["result"]["files"][0]["breaches"] == [{"line": 1, "rule": "header", "message": "the file is empty"}]
 
 
+GZIP_BREACH = {"line": 1, "rule": "header", "message": "the file is gzip-compressed, not a run file: "
+               "decompress it first (gunzip, or 7-Zip on Windows)"}
+
+
 def test_a_gzip_file(capsys, tmp_path):
     """§ 4.1, FLED-0074: a gzip-compressed run is one breach saying so,
-    not lines that are not UTF-8 and a run with no close line."""
+    not lines that are not UTF-8 and a run with no close line; under
+    --expect too, with no differences, not exit 3 (ExperiRays)."""
     path = tmp_path / "run.csv.gz"
     path.write_bytes(gzip.compress((FIXTURES / "schema-1.csv").read_bytes()))
     code, out = run_check(capsys, path)
     assert code == 1
-    assert out["result"]["files"][0]["breaches"] == [
-        {"line": 1, "rule": "header", "message": "the file is gzip-compressed, not a run file: decompress it first"}]
+    assert out["result"]["files"][0]["breaches"] == [GZIP_BREACH]
     assert out["warnings"] == []
+
+    code, out = run_check(capsys, "--expect", FIXTURES / "schema-1.csv", path)
+    assert code == 1
+    assert out["result"]["files"][0]["breaches"] == [GZIP_BREACH]
+    assert out["result"]["expect"] == {"matches": False, "differences": []}
 
 
 def test_schema_versions(capsys):
