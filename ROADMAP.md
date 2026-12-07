@@ -2909,7 +2909,7 @@ re-checked against the source before its fix.
   Kind: test.
   Source: review-experirays-2026-12-03-FLED-0109.
 
-- 🚧 [FLED-0122] **The run-text builders the tests share are one where they are near copies.**
+- ✅ [FLED-0122] **The run-text builders the tests share are one where they are near copies.**
   DOOM Ants' review of FLED-0114 (0583091): bisect_runs.run_text and
   budget_runs.run_text are near copies; budget's allows a None frame (a
   hole) and writes run_id "r" rather than the header's. One run_text
