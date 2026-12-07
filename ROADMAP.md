@@ -3203,7 +3203,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 💭 [FLED-0074] **Read a gzip-compressed run file.**
+- 📋 [FLED-0074] **Read a gzip-compressed run file.**
   Vestige, 2026-11-13: `check run.csv.gz` reads the gzip bytes as a run
   with no close line ("unfinished") rather than refusing it as not a run
   file. Five of its runs are 29 MB, 2.2 MB gzipped, so a baseline's runs
@@ -3213,6 +3213,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-11-21, engines: moved after 1.0, all three. Vestige: add a plain
   refusal only if the header check does not already say a .gz is not a
   run file.
+  2026-12-07: planned for the plain refusal only, Vestige's condition
+  being met: `check` on a gzipped run reports "the line is not UTF-8
+  text" and "the engine crashed or was killed", never that the file is
+  gzip. Reading a .gz stays after 1.0.
   **Layman:** Keep run files compressed, so a set of reference runs is small enough to store beside the code.
   Kind: feature.
   Source: vestige-2026-11-13.
@@ -3260,18 +3264,20 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 💭 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
+- 📋 [FLED-0110] **How frameledger would work with Unreal Engine, and what it adds there.**
   The owner's question: how would frameledger integrate with Unreal
   Engine, and does it offer anything Unreal Engine does not already
   provide? To answer: what Unreal's own profiling and CSV tools record
   and compare, where the writer header or an importer would sit, and
   which frameledger checks (compare's noise rules, budgets, bisect,
   alternate) have no Unreal equivalent. Unverified until researched.
+  2026-12-07: planned. Research only; nothing blocks it (the owner
+  asked, 2026-11-25).
   **Layman:** Find out whether Unreal Engine users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 💭 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
+- 📋 [FLED-0111] **How frameledger would work with Unity, and what it adds there.**
   The owner's question: how would frameledger integrate with Unity,
   and does it offer anything Unity does not already provide? To
   answer: what Unity's Profiler and its performance-testing tools
@@ -3279,17 +3285,21 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   writer is C; FLED-0050 covers other languages), and which
   frameledger checks have no Unity equivalent. Unverified until
   researched.
+  2026-12-07: planned. Research only; nothing blocks it (the owner
+  asked, 2026-11-25).
   **Layman:** Find out whether Unity users would gain anything from frameledger, and how they would connect the two.
   Kind: research.
   Source: user-request-2026-11-25.
 
-- 💭 [FLED-0112] **How frameledger would work with other engines.**
+- 📋 [FLED-0112] **How frameledger would work with other engines.**
   The owner's question: how would frameledger integrate with other
   engines? To answer: which engines matter (for example Godot, and
   in-house engines like the three it serves now), whether each can
   call the C writer, use an importer (as PresentMon's, FLED-0049's
   plugins) or needs a writer in its own language (FLED-0050), and
   what each already has for frame-time comparison.
+  2026-12-07: planned. Research only; nothing blocks it (the owner
+  asked, 2026-11-25).
   **Layman:** Find out which other game engines frameledger could serve, and what each would need to connect.
   Kind: research.
   Source: user-request-2026-11-25.
