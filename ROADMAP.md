@@ -2977,6 +2977,10 @@ re-checked against the source before its fix.
   exit 1 with its differences still named. FLED-0074 fixed only the
   gzip case. Shown 2026-12-07 with a gzipped file before that fix.
   **Layman:** Comparing a damaged run file with the expected one reports the damage, instead of stopping with an error.
+  2026-12-07: built in 638d585: under --expect, a FILE line that is not
+  UTF-8 is exit 1, listed as a breach with the differences still named,
+  the line compared with each such byte as U+FFFD. The expected file's
+  stays exit 3. Sent to the engines and ExperiRays for review.
   Kind: fix.
   Source: experirays-review-2026-12-07-FLED-0074.
 
