@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=123 -->
+<!-- ants-roadmap-id-high-water: FLED=124 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -2941,6 +2941,12 @@ re-checked against the source before its fix.
   **Layman:** Two absurd frame rates get messages that say what is wrong, instead of a zero frame time or "not a number".
   Kind: fix.
   Source: review-doom-ants-2026-12-05-FLED-0120.
+
+- ✅ [FLED-0124] **The gate runs the tests on at most 4 processes.**
+  claude-config, 2026-12-07: the machine's shared rule (coding.md § 6, Share the machine) caps workers at 4, since RAM keeps running low. scripts/local-ci.sh ran pytest on up to 6 (-n auto --maxprocesses 6), chosen by FLED-0102 because more were no faster on the 12-CPU machine.
+  **Layman:** The checks use fewer processor cores at once, so other work on the computer keeps enough memory.
+  Kind: chore.
+  Source: claude-config-2026-12-07.
 
 ## 1.0.0 — fully working
 

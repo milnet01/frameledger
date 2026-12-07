@@ -139,11 +139,11 @@ run lint py ruff check .
 
 step 'test'
 # auto is one process per CPU the OS reports, so GitHub's smaller
-# runners get fewer; past six, more were no faster on the 12-CPU machine
-# that measured it (FLED-0102). loadfile keeps a test file on one
+# runners get fewer; at most 4, the machine's shared cap on workers
+# (~/.claude/standards/coding.md § 6). loadfile keeps a test file on one
 # process, so its module fixtures, the .pyz build among them, are built
 # once.
-PARALLEL=(-n auto --maxprocesses 6 --dist loadfile)
+PARALLEL=(-n auto --maxprocesses 4 --dist loadfile)
 run test py python -m pytest -q "${PARALLEL[@]}"
 
 step 'writer'
