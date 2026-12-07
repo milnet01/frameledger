@@ -486,6 +486,10 @@ def test_not_utf8(capsys, tmp_path):
     assert [rule for _, rule in found(out)] == ["encoding"]
 
 
+def close_line(frames, dropped=0):
+    return f'# frameledger-close {{"rows_dropped":{dropped},"frames":{frames}}}'
+
+
 WARNINGS = [
     ("unfinished", lambda ls: ls.pop()),
     ("rows_dropped", lambda ls: ls.__setitem__(-1, '# frameledger-close {"rows_dropped":3,"frames":2}')),
@@ -493,6 +497,7 @@ WARNINGS = [
     ("unknown_field", lambda ls: ls.__setitem__(0, header_with(colour="blue"))),
     ("wall_missing", lambda ls: ls.remove("r1,view:1,0,frame,wall,0,16.000")),
     ("unknown_frame_name", lambda ls: ls.insert(3, "r1,view:1,0,frame,swap,0,1.000")),
+    ("frame_count", lambda ls: ls.__setitem__(-1, close_line(3))),
 ]
 
 
@@ -504,6 +509,30 @@ def test_warnings_do_not_fail(capsys, tmp_path, code_name, edit):
     assert (code, found(out)) == (0, [])
     assert [w["code"] for w in out["warnings"]] == [code_name]
     assert len(out["summary"]) == 2  # the warning's sentence, then the verdict
+
+
+@pytest.mark.parametrize(("frames", "dropped", "no_wall", "warned"), [
+    (2, 0, False, False),
+    (1, 0, False, True),
+    (2000, 0, False, True),
+    (2000, 3, False, False),
+    (2000, 0, True, False),
+], ids=["equal", "too low", "too high", "rows dropped", "no frame/wall"])
+def test_frame_count_is_checked_against_the_rows(capsys, tmp_path, frames, dropped, no_wall, warned):
+    """FLED-0108 (the three engines, 2026-12-07): the close line's
+    `frames` counts the frames the rows name. A count that differs, either
+    way, is a warning, never a breach, and only where the rows hold
+    frame/wall and no dropped rows explain it."""
+    def edit(lines):
+        lines[-1] = close_line(frames, dropped)
+        if no_wall:
+            lines.remove("r1,view:1,0,frame,wall,0,16.000")
+    code, out = run_check(capsys, edited(tmp_path, edit))
+    assert (code, found(out)) == (0, [])
+    counts = [w["message"] for w in out["warnings"] if w["code"] == "frame_count"]
+    assert len(counts) == (1 if warned else 0)
+    if warned:
+        assert f"counts {frames} frames" in counts[0] and "rows name 2" in counts[0]
 
 
 def per_row_faults(lines):

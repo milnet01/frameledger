@@ -479,6 +479,13 @@ is ever subtracted. Writers never write them.
 Written once, last, when the run ends. A file without it is an
 unfinished run: the engine crashed or was killed.
 
+`frames` counts the frames the file has rows for. A frame the engine
+runs but writes no rows for, such as a warm-up, is not counted. `check`
+warns `frame_count`, never a breach, when the count differs either way
+from the frame numbers the rows name (INV-136). It does so only where
+the rows hold `frame/wall` and `rows_dropped` is 0, since dropped rows
+can take whole frames.
+
 ### 4.6 The writer: `include/frameledger.h`
 
 ```c
@@ -4912,6 +4919,16 @@ breaks.
   *Breaks when:* a check takes bytes Python's strict UTF-8 decoder
   refuses (an overlong form, a surrogate, a code point past U+10FFFF, a
   cut sequence), or a refusal names no parameter or the wrong one.
+- **INV-136** — `check` warns `frame_count`, naming both numbers, when
+  the close line's `frames` differs either way from the number of frame
+  numbers the rows name, where the rows hold `frame/wall` and
+  `rows_dropped` is 0. Otherwise it gives no such warning, and never a
+  breach.
+  *Test:* `tests/test_check.py::test_frame_count_is_checked_against_the_rows`,
+  a count equal, too low, too high, too high with rows dropped, and too
+  high with no `frame/wall`; `tests/test_check.py::test_warnings_do_not_fail`.
+  *Breaks when:* a count too high or too low passes unwarned, a run with
+  dropped rows or no `frame/wall` warns, or the difference is a breach.
 
 ## 6. Failure modes
 
@@ -4984,6 +5001,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0086: INV-133.
 - FLED-0088: INV-134.
 - FLED-0092: INV-135.
+- FLED-0108: INV-136.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5182,6 +5200,7 @@ it on each release they pin.
 | INV-133 | `tests/test_html.py::test_page_replaces_only_a_page` |
 | INV-134 | `tests/test_floor.py::test_a_run_past_a_day_is_not_windowed` |
 | INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
+| INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

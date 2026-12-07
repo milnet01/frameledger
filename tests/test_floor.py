@@ -269,7 +269,7 @@ def test_timeline_gap_is_inconclusive(capsys, tmp_path):
     assert out["summary"][0].startswith("Frame 200 is missing")
     assert cli.main(["check", "--json", str(hole)]) == 0
     warnings = json.loads(capsys.readouterr().out)["warnings"]
-    assert [w["code"] for w in warnings] == ["frame_missing"]
+    assert [w["code"] for w in warnings] == ["frame_missing", "frame_count"]
 
 
 def test_frame_failure_stands_under_drops(capsys, tmp_path):

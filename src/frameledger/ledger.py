@@ -466,7 +466,23 @@ class _Reader:
         if not self.close_line:
             self.notice("unfinished", "the file has no close line: the run did not finish, so the "
                         "engine crashed or was killed")
+        self.frame_count()
         self.run.breaches.sort(key=lambda breach: breach.line)
+
+    def frame_count(self) -> None:
+        """Warn where the close line's `frames` differs from the frames the
+        rows name (§ 4.5). Only where the rows hold frame/wall, so a file
+        that times no frames is not judged, and no rows were dropped,
+        since dropped rows can take whole frames."""
+        close = self.run.close
+        if not close or close["rows_dropped"]:
+            return
+        if not any(("frame", "wall") in rows for rows in self.run.frames.values()):
+            return
+        named = len(self.run.frames)
+        if close["frames"] != named:
+            self.notice("frame_count", f"the close line counts {close['frames']} frames but the rows name "
+                        f"{named}, and no rows were dropped to explain it", self.close_line)
 
 
 def frame_segment(rows: dict) -> str:

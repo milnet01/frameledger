@@ -34,4 +34,4 @@ kit-frame-hole,view:1,5,cpu,scene,0,5.125
 kit-frame-hole,view:1,5,cpu,ui,0,1.500
 kit-frame-hole,view:1,5,gpu,geometry,0,7.750
 kit-frame-hole,view:1,5,gpu,shadows,1,2.250
-# frameledger-close {"rows_dropped":0,"frames":6}
+# frameledger-close {"rows_dropped":0,"frames":5}

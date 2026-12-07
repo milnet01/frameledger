@@ -257,8 +257,8 @@ def test_a_hole_fails_strict(capsys, tmp_path):
     """INV-118: the format's own frame_missing, on a hole with no dropped
     rows, exits 1 under --strict, and 0 without it."""
     path = write(tmp_path, clean(), skip={60})
-    assert codes(capsys, path) == (1, ["frame_missing"])
-    assert codes(capsys, path, strict=False) == (0, ["frame_missing"])
+    assert codes(capsys, path) == (1, ["frame_count", "frame_missing"])
+    assert codes(capsys, path, strict=False) == (0, ["frame_count", "frame_missing"])
 
 
 def slow_at(frames, positions):

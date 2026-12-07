@@ -69,5 +69,5 @@
       {"category": "gpu", "name": "shadows", "depth": 1, "value": 2.25}
     ]}
   ],
-  "close": {"frames": 6}
+  "close": {"frames": 5}
 }
