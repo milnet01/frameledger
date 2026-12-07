@@ -2652,8 +2652,10 @@ JSON `expect` holds `matches` and `differences`: up to 20 entries, each
 `{"where", "expected", "found"}`. Exit 0 when the file conforms and
 matches; 1 when it breaches or differs; 3 when either file cannot be
 read. A `FILE` line that is not UTF-8 is a breach, so exit 1; it is
-compared with each byte that is not UTF-8 read as U+FFFD (FLED-0125).
-Such a line in the expected file is exit 3. `--expect` takes exactly one `FILE`; more is exit 3.
+compared with each invalid byte sequence read as U+FFFD, as a header,
+static, close or row line alike (FLED-0125). Such a line in the
+expected file is exit 3. `--expect` takes exactly one `FILE`; more
+is exit 3.
 
 **`check --strict`** adds warnings on what is legal but unwise. Each
 has a code. **With `--strict`, any warning exits 1**, the format's own

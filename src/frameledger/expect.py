@@ -142,17 +142,16 @@ def _json_differences(part: str, expected, found) -> list[Difference]:
 
 
 def _read(path: str, strict: bool) -> Lines:
-    """A file's lines. Strict, a line that is not UTF-8 raises LedgerError.
-    Not strict, as for FILE, whose such line check has listed as a breach,
-    each byte that is not UTF-8 reads as U+FFFD (FLED-0125)."""
+    """A file's lines. Strict: a line that is not UTF-8 raises LedgerError.
+    Not strict (FILE): check has already listed such a line as a breach,
+    so each invalid byte sequence reads as U+FFFD, and the line is
+    compared as any other (FLED-0125)."""
     try:
         data = Path(path).read_bytes()
     except OSError as error:
         raise ledger.LedgerError(error.strerror or "cannot be read", path) from error
     lines = Lines()
-    texts = ledger.text_lines(data, path) if strict \
-        else [raw.decode("utf-8", errors="replace") for raw in ledger.raw_lines(data)]
-    for line in texts:
+    for line in ledger.text_lines(data, path, replace=not strict):
         if line.startswith(ledger.HEADER) and lines.header is ABSENT:
             lines.header = _json(line[len(ledger.HEADER):])
         elif line.startswith(ledger.STATIC) and lines.static is ABSENT:

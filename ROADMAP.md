@@ -2968,7 +2968,7 @@ re-checked against the source before its fix.
   Kind: chore.
   Source: claude-config-2026-12-07.
 
-- 📋 [FLED-0125] **check --expect on a file with a line that is not UTF-8 gives exit 1, not 3.**
+- ✅ [FLED-0125] **check --expect on a file with a line that is not UTF-8 gives exit 1, not 3.**
   Found folding FLED-0074 (ExperiRays's review of e24fc49). Under
   --expect, expect.py's _read decodes FILE with text_lines, which
   raises at the first line that is not UTF-8, so check stops with exit
@@ -2981,6 +2981,10 @@ re-checked against the source before its fix.
   UTF-8 is exit 1, listed as a breach with the differences still named,
   the line compared with each such byte as U+FFFD. The expected file's
   stays exit 3. Sent to the engines and ExperiRays for review.
+  2026-12-07: reviews of 638d585 folded; shipped. Vestige, UT Ants and
+  DOOM Ants approved; ExperiRays found the U+FFFD wording wrong (one per
+  invalid byte sequence, not per byte) and the header, static and close
+  lines untested.
   Kind: fix.
   Source: experirays-review-2026-12-07-FLED-0074.
 

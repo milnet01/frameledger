@@ -297,16 +297,21 @@ def test_an_expected_file_not_utf8_is_refused(capsys, tmp_path):
 def test_a_file_not_utf8_is_compared(capsys, tmp_path):
     """§ 4.19: a FILE line that is not UTF-8 is a breach, so exit 1, with
     the differences still named, not exit 3 as for an expected file. The
-    line compares with each byte that is not UTF-8 as U+FFFD (FLED-0125)."""
+    line compares with each invalid byte sequence as one U+FFFD, a header
+    line as a row line is (FLED-0125)."""
     expected = run_file(tmp_path / "expected.csv")
     found = tmp_path / "found.csv"
-    found.write_bytes(expected.read_bytes().replace(b"scene,0,2.000", b"sc\xffne,0,2.000"))
+    found.write_bytes(expected.read_bytes().replace(b"scene,0,2.000", b"sc\xe2\x82ne,0,2.000"))
     code, out = check(capsys, "--expect", expected, found)
     assert code == 1
     assert out["result"]["files"][0]["breaches"][0]["rule"] == "encoding"
     assert out["result"]["expect"] == {"matches": False, "differences": [
         {"where": ROWS[3], "expected": 1, "found": 0},
         {"where": "r,view:1,1,cpu,sc\ufffdne,0,2.000", "expected": 0, "found": 1}]}
+    found.write_bytes(expected.read_bytes().replace(b'"s"', b'"s\xff"'))
+    code, out = check(capsys, "--expect", expected, found)
+    assert (code, out["result"]["expect"]["differences"]) == (
+        1, [{"where": "header.scene", "expected": "s", "found": "s\ufffd"}])
 
 
 def test_a_file_breaking_the_format_never_matches(capsys, tmp_path):

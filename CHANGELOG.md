@@ -28,6 +28,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `check --expect` on a run file with a line that is not UTF-8 lists
+  that line as a breach and names the differences, exit 1, where it
+  stopped with exit 3. The line is compared with each invalid byte
+  sequence shown as `�`. An expected file with such a line is still
+  exit 3 (FLED-0125).
 - `check` on a gzip-compressed run file says so in one breach, "the
   file is gzip-compressed, not a run file: decompress it first (gunzip,
   or 7-Zip on Windows)", under `--expect` too. It reported lines that

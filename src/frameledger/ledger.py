@@ -217,9 +217,12 @@ def raw_lines(data: bytes) -> list[bytes]:
     return [line.removesuffix(b"\r") for line in lines]
 
 
-def text_lines(data: bytes, path: str) -> list[str]:
+def text_lines(data: bytes, path: str, replace: bool = False) -> list[str]:
     """raw_lines(), decoded. Raises LedgerError naming the first line
-    that is not UTF-8."""
+    that is not UTF-8, unless `replace`, when each invalid byte sequence
+    reads as U+FFFD."""
+    if replace:
+        return [raw.decode("utf-8", errors="replace") for raw in raw_lines(data)]
     texts = []
     for number, raw in enumerate(raw_lines(data), start=1):
         try:
