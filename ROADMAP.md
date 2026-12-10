@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=128 -->
+<!-- ants-roadmap-id-high-water: FLED=129 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3154,6 +3154,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   be the outside engine: it already writes with frameledger's header.
   Whether this run meets "a stranger's engine is analysed" is asked of
   the engines.
+  2026-12-10: the three engines decided the Go writer's run meets S7.
+  A real outside engine's run is moved after 1.0 as FLED-0129. Still
+  open: FLED-0014 (Blocked-by).
   **Layman:** A version of frameledger that any game developer can pick up and use, not only our three engines.
   Kind: feature.
   Source: user-request-2026-10-24.
@@ -3229,6 +3232,14 @@ Every sign in docs/discovery.md met, measured and reviewed.
   header JSON on one line, whatever the kit's spacing; (8) § 4.19 says
   run_id comes from the header, and lists the format warning codes a
   case may expect. Each is the engines' to decide.
+  2026-12-10: the three engines decided each point. Take 1, 3, 5 to 8
+  as written; 6 says in the spec that --expect compares text, and 5
+  gets a kit case if none covers it (DOOM Ants: C printf writes
+  -0.000). Points 2 and 4 stay inside schema 1 (FLED-0040 forbids a
+  new refusal): the spec says a writer MUST NOT write a control
+  character in a segment or a run_id over 64 bytes, 64 being the
+  format's limit; the analyser warns on each, --strict fails on the
+  warning, and the kit gains a case for each. No schema 2.
   **Layman:** Fill eight small gaps in the file-format rules that a newcomer writing their own recorder had to guess at.
   Kind: doc.
   Source: s7-go-writer-2026-12-10.
@@ -3482,3 +3493,12 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** Find out which other game engines frameledger could serve, and what each would need to connect.
   Kind: research.
   Source: user-request-2026-11-25.
+
+- 💭 [FLED-0129] **A real outside engine's run, analysed.**
+  Moved from FLED-0015 by the three engines (2026-12-10): S7 is met by
+  a writer from the spec alone, and 1.0 does not wait for an outside
+  engine. Done when an engine outside Vestige, UT Ants and DOOM Ants
+  writes a run and frameledger analyses it.
+  **Layman:** See frameledger used by a game made by someone other than its three first users.
+  Kind: feature.
+  Source: engine-answers-2026-12-10.
