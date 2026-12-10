@@ -3128,6 +3128,16 @@ Every sign in docs/discovery.md met, measured and reviewed.
   nothing in frameledger blocks any of them. Vestige is blocked by
   other GPU users (FLED-0030); UT Ants' writer UTA-0437 sits in its
   own 1.0.0; DOOM Ants uses it with a private script (FLED-0031).
+  2026-12-10, the engines' answers. Vestige: met. 3D_E-0795
+  (2026-11-13) found single-frame stutters on the meadow flythrough
+  from frame logs and fixed them (b3cadfe): longest frame 15.3-16.2 ms
+  to 12.5-13.5 ms on an RX 6600; floor and compare --baseline are its
+  gates (3D_E-0970). DOOM Ants: not met. The writer works but pins
+  header 0.7.0 (DOOM-0654 moves it); no bottleneck found from a report
+  yet; next is a report on a heavy map. UT Ants: not met. Its writer
+  UTA-0437 is not built and sits behind its own 0.2.0. All three:
+  nothing in frameledger is in their way. Ordering is each engine
+  owner's choice.
   **Layman:** The real test: each game finds something slow with this tool and fixes it.
   Kind: investigate.
   Source: design-2026-10-24.
