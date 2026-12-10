@@ -28,6 +28,16 @@ request with no agreed issue may be closed.
 every pull request. It needs [uv](https://docs.astral.sh/uv/) on your
 PATH. uv fetches the pinned Python and tools.
 
+[Fork the repository](https://github.com/milnet01/frameledger/fork) on
+GitHub, then run these in a terminal, Git Bash on Windows:
+
+```sh
+git clone https://github.com/<you>/frameledger.git
+cd frameledger
+./scripts/setup-hooks.sh
+./scripts/local-ci.sh
+```
+
 The writer checks also need C and C++ compilers, each with its `nm`,
 and a comma-decimal locale such as `de_DE.UTF-8`:
 
@@ -38,21 +48,11 @@ and a comma-decimal locale such as `de_DE.UTF-8`:
   then `sudo locale-gen de_DE.UTF-8`. Other distributions name the
   packages differently.
 - **macOS:** Apple's `clang` alone, which has the locale.
-- **Windows:** a MinGW-w64 `gcc`, `g++` and `nm` on PATH, run from
-  Git Bash. GitHub's Windows runner has them and the locale.
+- **Windows:** a MinGW-w64 `gcc`, `g++` and `nm` on PATH. GitHub's
+  Windows runner has them and the locale.
 
 The gate stops at the first check that fails, and names any compiler
 it cannot find.
-
-[Fork the repository](https://github.com/milnet01/frameledger/fork) on
-GitHub, then, on Linux or macOS, or in Git Bash on Windows:
-
-```sh
-git clone https://github.com/<you>/frameledger.git
-cd frameledger
-./scripts/setup-hooks.sh
-./scripts/local-ci.sh
-```
 
 `setup-hooks.sh` turns on the project's hooks. They check each commit
 subject, and the Markdown a commit changes outside `docs/`. They do
@@ -94,7 +94,7 @@ GitHub waits for a maintainer to approve those checks before they run.
   is at most 72 characters, with no full stop at the end. The commit
   hook checks this. Pick the nearest for a feature. Your commits carry
   no roadmap id: the maintainer squash-merges the pull request under
-  the roadmap's `FLED-NNNN` id.
+  its `FLED-NNNN` id in [`ROADMAP.md`](ROADMAP.md).
 
 ## Licence
 

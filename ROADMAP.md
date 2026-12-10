@@ -2988,7 +2988,7 @@ re-checked against the source before its fix.
   Kind: fix.
   Source: experirays-review-2026-12-07-FLED-0074.
 
-- 🚧 [FLED-0126] **The entry documents answer a newcomer's questions.**
+- ✅ [FLED-0126] **The entry documents answer a newcomer's questions.**
   review-readme (2026-12-07, three lanes, read at c09ca64) over README.md, docs/guide.md, CONTRIBUTING.md, SECURITY.md and docs/support-policy.md: 27 places a stranger must ask (6 assumed knowledge, 3 order, 11 undefined or two-way terms, 7 missing). Record kept local in docs/private/reviews/2026-12-07/review-readme/. Three are the engines' to decide: whether the README says what the three engines are and that frameledger needs none of them; a private security channel without a GitHub account; a reply timeline in SECURITY.md. The lanes' suspected stale claims (versioning-overrides.md on FLED-0015, README on releases up to 0.7.0, README and CONTRIBUTING on what gates a push) are checked and fixed here too.
   2026-12-07: the engines decided the three policy findings (all three
   engines public, so linked; the form needs a GitHub account, no other
@@ -3001,11 +3001,17 @@ re-checked against the source before its fix.
   so the text names only what CI runs and which PresentMon release is
   read. ExperiRays' cold read is asked for in its inbox; the item ships
   once it is folded.
+  2026-12-10: ExperiRays' cold read of 7f2c080 folded: nothing
+  untrue. Taken: links for § marks and discovery S7 in
+  versioning-overrides.md, ROADMAP.md linked from CONTRIBUTING.md, the
+  clone steps before the compiler list, Get-FileHash given its file, the
+  guide's FLED_VERSION sentence and PresentMon paragraph rewrapped. Not
+  taken: the "Inside 0.x" bullet only points to its section. Shipped.
   **Layman:** Someone new to frameledger should be able to read its front-page documents without getting stuck on an unexplained word or a missing step.
   Kind: doc.
   Source: review-readme-2026-12-07.
 
-- 🚧 [FLED-0127] **A stranger's install and first report, run step by step.**
+- ✅ [FLED-0127] **A stranger's install and first report, run step by step.**
   review-readme read the steps but ran none. Run verify-instructions over README.md's Install and Usage and docs/guide.md's path to a first report, in a clean environment, after FLED-0126; queue what fails.
   2026-12-07: run at 7f2c080 against release 0.9.0, in ubuntu:24.04 and
   fedora containers. Both install routes ended in `frameledger: command
@@ -3026,6 +3032,13 @@ re-checked against the source before its fix.
   ubuntu:24.04 and fedora containers; macOS and Windows not run here.
   ExperiRays' cold read is asked for in its inbox; the item ships once
   it is folded.
+  2026-12-10: ExperiRays' cold read of 427e7d5: its six points were
+  already fixed by the engines' fold. The Windows steps ran on the
+  Windows 10 test PC against 0.9.0: the zip's hash matched, Expand-Archive,
+  PATH and frameledger.cmd gave check and report as the guide
+  shows; a venv and pipx installed and ran it. Added: pipx on Windows is
+  py -m pip install --user pipx, run as py -m pipx, and a venv's
+  Windows activate line. macOS not run. Shipped.
   **Layman:** Actually follow the install instructions on a clean machine, the way a newcomer would, to prove they work.
   Kind: audit-fix.
   Source: review-readme-2026-12-07.
@@ -3074,7 +3087,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: test.
   Source: engine-answers-2026-11-10.
 
-- 🚧 [FLED-0048] **Full code, test, security and README reviews before 1.0.**
+- ✅ [FLED-0048] **Full code, test, security and README reviews before 1.0.**
   review-code, review-tests, review-readability and review-readme
   over the whole project, with every finding closed or recorded.
   2026-11-24: review-tests, review-code (with performance),
@@ -3086,6 +3099,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   2026-12-07: review-readme ran over README.md and the four files it
   sends a newcomer to first (three lanes); its findings are FLED-0126,
   and running the steps is FLED-0127. This item ships when those close.
+  2026-12-10: FLED-0126 and FLED-0127 shipped, so review-readme has
+  run and its findings are closed. Every finding is shipped but
+  FLED-0116, queued by the owner (2026-12-03). Shipped.
   **Layman:** A full independent check of the whole tool before calling it finished.
   Kind: audit-fix.
   Source: engine-answers-2026-11-10.

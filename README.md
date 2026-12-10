@@ -46,7 +46,8 @@ From 0.9.0, the analyser is also on PyPI. It needs Python 3.10 or
 newer, and installs with [pipx](https://pipx.pypa.io/). If you have no
 pipx, install it first: `sudo apt install pipx` on Debian and Ubuntu,
 `sudo dnf install pipx` on Fedora, or `brew install pipx` on macOS.
-Then:
+On Windows, `py -m pip install --user pipx` installs it, and each
+`pipx` command below runs as `py -m pipx`. Then:
 
 ```sh
 pipx install frameledger
@@ -59,7 +60,8 @@ Open a new terminal, and `frameledger --version` checks it worked.
 Inside a virtual environment, `python3 -m pip install frameledger` does
 the same, while that environment is active. Many Linux systems refuse a
 pip install outside one. Make one with `python3 -m venv venv`, and run
-`. venv/bin/activate` in each new terminal. Debian and Ubuntu need
+`. venv/bin/activate` (`venv\Scripts\activate` on Windows) in each
+new terminal. Debian and Ubuntu need
 `sudo apt install python3-venv` first.
 
 PyPI has final releases only; candidates are in the release zip. The
@@ -71,8 +73,9 @@ zip below, which is also one file with one hash to pin.
 Download `frameledger-v<version>.zip` from the
 [releases page](https://github.com/milnet01/frameledger/releases), and
 check its SHA256 against the one in that release's notes:
-`sha256sum` on Linux, `shasum -a 256` on macOS, or `Get-FileHash` in
-PowerShell on Windows prints it. It holds:
+`sha256sum` on Linux, `shasum -a 256` on macOS, or
+`Get-FileHash <zip file>` in PowerShell on Windows prints it. It
+holds:
 
 - `frameledger.pyz` — the analyser. It needs Python 3.10 or newer and
   nothing else.

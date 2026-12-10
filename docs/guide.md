@@ -284,8 +284,9 @@ Wiring it into an engine:
   GPU times that arrive late on another thread must be handed back to
   the thread that writes rows.
 - **Keep the copy in step.** `FLED_VERSION` in the header names the
-  release it came from. Copy it into the engine from a release tag,
-  and update it with the analyser, whose `frameledger --version` should match.
+  release it came from. Copy it into the engine from a release tag.
+  Update it when you update the analyser: its `FLED_VERSION` should
+  match what `frameledger --version` prints.
 
 #### In C
 
@@ -457,7 +458,9 @@ presents. Get it from
 documentation gives the command that records a capture to CSV.
 frameledger reads the CSV of a PresentMon 2 release with its default
 metrics; PresentMon 1, or 2 with `--v1_metrics`, is refused. An
-engine with no writer can still get frame times and pacing from it, but no passes: PresentMon sees only whole frames. Here is a short capture, saved as `capture.csv`:
+engine with no writer can still get frame times and pacing from it,
+but no passes: PresentMon sees only whole frames. Here is a short
+capture, saved as `capture.csv`:
 
 ```text
 Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,MsBetweenPresents,MsCPUBusy,MsGPUBusy,DisplayedTime,CPUStartDateTime

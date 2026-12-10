@@ -8,15 +8,16 @@ means, what makes it 1.0, and the breaking surfaces.
 A version is MAJOR.MINOR.PATCH, as
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) numbers
 it. A change is breaking when something a user relied on stops
-working; § Breaking surfaces lists what that covers here.
+working; [§ Breaking surfaces](#breaking-surfaces) lists what that
+covers here.
 
 - **From 1.0.0**, a breaking change bumps the MAJOR. Something a user
   can now do that they could not before, or marking something
   deprecated, bumps the MINOR. Anything else, such as a fix, bumps the
   PATCH.
 - **Inside `0.x`**, the MAJOR stays 0, and the MINOR moves once per
-  milestone, as § One MINOR per milestone says. A breaking change waits
-  for that MINOR.
+  milestone, as [§ One MINOR per milestone](#one-minor-per-milestone)
+  says. A breaking change waits for that MINOR.
 - **Bumping one number resets those to its right**: 1.4.7 with a
   breaking change is 2.0.0.
 - **A release candidate's tag ends `-rc.N`**, such as `v0.1.0-rc.1`.
@@ -27,7 +28,9 @@ working; § Breaking surfaces lists what that covers here.
 shipped.** That section holds each engine finding and fixing a
 bottleneck with frameledger (FLED-0014) and a version a stranger's
 engine can use (FLED-0015), met once the 0.6.0 to 0.9.0 items have
-shipped and a stranger's engine is analysed.
+shipped and a stranger's engine is analysed: a writer built from the
+format spec alone produces files the analyser accepts
+([discovery](../discovery.md) S7).
 
 ## One MINOR per milestone
 
