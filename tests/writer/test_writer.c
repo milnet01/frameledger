@@ -1,5 +1,6 @@
 /* The writer's behaviour: docs/specs/FLED-0001-run-file-format.md § 4.6,
- * INV-15, INV-16, INV-17, INV-19, INV-20, INV-22, INV-28 and INV-29.
+ * INV-15, INV-16, INV-17, INV-19, INV-20, INV-22, INV-28, INV-29 and
+ * INV-135.
  * test_compile.sh builds this as C and as C++ and runs it; with a path
  * argument it also writes test_output_conforms' run there, for the
  * analyser's `check`. Exit 0 when every test passes.
@@ -379,7 +380,8 @@ static void test_refused_names_the_parameter(void)
    in run_id and both JSON texts, fled_row in a segment. Each is the
    two bytes C2 80 to C2 9F; the bytes 0x80 to 0x9F alone continue
    other characters, so a segment holding the euro sign, E2 82 AC, is
-   taken, as is U+00A0 just past the range. */
+   taken, as are U+00A0 just past the range, U+00C0 (C3 80) and U+1F3AE
+   (F0 9F 8E AE). */
 static void test_control_characters(void)
 {
     static const char *const c1[] = {"\xc2\x80", "\xc2\x85", "\xc2\x9f"};
@@ -409,6 +411,10 @@ static void test_control_characters(void)
            "a segment holding the euro sign is taken");
     expect(fled_row(&w, "spot:\xc2\xa0", 0, "cpu", "a", 0, 1.0) == FLED_OK, "test_control_characters",
            "a segment holding U+00A0 is taken");
+    expect(fled_row(&w, "spot:\xc3\x80", 0, "cpu", "a", 0, 1.0) == FLED_OK, "test_control_characters",
+           "a segment holding U+00C0, second byte 80, is taken");
+    expect(fled_row(&w, "spot:\xf0\x9f\x8e\xae", 0, "cpu", "a", 0, 1.0) == FLED_OK, "test_control_characters",
+           "a segment holding U+1F3AE, second byte 9F, is taken");
 }
 
 int main(int argc, char **argv)

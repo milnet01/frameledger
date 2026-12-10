@@ -537,20 +537,21 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
 - `fled_open` writes the header, static and column lines into `buf`.
   `header_json` and `static_json` are complete JSON objects the engine
   built; `fled_json_escape` helps build them, and `fled_open` takes
-  whatever it returns: a byte that does not begin a well-formed UTF-8
-  character comes out as `\ufffd`. `fled_open` returns `FLED_BAD_ARG`,
-  writing nothing, when `cap` cannot hold those lines plus
-  `FLED_CLOSE_MAX`, for a `run_id` beginning with `#`, and for a
+  whatever it returns: a control character, U+0080 to U+009F
+  included, comes out as `\u00XX`, and a byte that does not begin a
+  well-formed UTF-8 character as `\ufffd`. `fled_open` returns
+  `FLED_BAD_ARG`, writing nothing, when `cap` cannot hold those lines
+  plus `FLED_CLOSE_MAX`, for a `run_id` beginning with `#`, and for a
   `run_id` or JSON text that is not UTF-8 or holds a control
-  character. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
+  character, U+0000 to U+001F or U+007F to U+009F. A refused writer has
+  nothing pending. Adding N times `FLED_ROW_MAX`
   guarantees N rows; rows take their true size, so typical rows fit
   about ten times as many.
 - `fled_row` appends one row, or returns `FLED_DROPPED` and adds one to
   the drop count when fewer than `FLED_ROW_MAX` bytes remain. It
   returns `FLED_BAD_ARG`, and writes nothing, for a name over its
-  limit, a character outside 4.4's set, a segment that is not UTF-8 or holds a
-  control character, or
-  a value that is not finite or rounds to 1 000 000 000 or more in size.
+  limit, a character outside 4.4's set, a segment that is not UTF-8 or
+  holds a control character, or a value that is not finite or rounds to 1 000 000 000 or more in size.
 - After any call returns `FLED_BAD_ARG`, `w->refused` names the
   parameter it refused, such as `"header_json"` or `"segment"`, or `"w"`
   for a writer not open. So an engine can say which field to mend; a

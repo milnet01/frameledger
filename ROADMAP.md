@@ -3261,7 +3261,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: doc.
   Source: s7-go-writer-2026-12-10.
 
-- 🚧 [FLED-0130] **The C writer refuses every control character the spec forbids.**
+- ✅ [FLED-0130] **The C writer refuses every control character the spec forbids.**
   frameledger.h's fled_i_is_line_safe refuses bytes below 0x20 and DEL,
   but takes U+0080 to U+009F, which FLED-0128 made forbidden in a
   segment; § 4.6 promised fled_open refused every control character.
@@ -3280,6 +3280,13 @@ Every sign in docs/discovery.md met, measured and reviewed.
   the euro sign and U+00A0 taken), test_escape_opens; seen red, then
   green. § 4.6 says fled_open refuses a control character again; INV-135
   amended. Gate green. Out for review.
+  2026-12-10: Vestige, UT Ants, DOOM Ants and ExperiRays reviewed
+  37a1e66. All approve; no correctness finding. Folded: fled_i_is_c1's
+  comment says its length must come from fled_i_utf8_length (all four);
+  the escape picks the low byte by length (UT Ants, DOOM Ants); § 4.6
+  names the range and says fled_json_escape escapes U+0080 to U+009F
+  (ExperiRays); U+00C0 and U+1F3AE tests, U+00C0 seen red under a
+  mutated check (ExperiRays); wording. Shipped.
   **Layman:** Make frameledger's own recorder refuse the same hidden characters the file rules now forbid.
   Kind: fix.
   Source: engine-answers-2026-12-10.

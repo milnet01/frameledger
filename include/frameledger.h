@@ -139,10 +139,12 @@ static inline size_t fled_i_utf8_length(const unsigned char *src, size_t n)
     return length;
 }
 
-/* 1 when the character of the given length at src is one of U+0080 to
-   U+009F, the bytes C2 80 to C2 9F. A byte from 0x80 to 0x9F alone is
-   not one: it continues another character, as 82 does in the euro sign,
-   E2 82 AC. */
+/* 1 when the character at src is one of U+0080 to U+009F, the bytes
+   C2 80 to C2 9F. length must be what fled_i_utf8_length returned for
+   src: a well-formed character, so a two-byte one's second byte is
+   already 80 to BF, and <= 9F is the whole test. A byte from 0x80 to
+   0x9F inside a longer character is not one, as 82 in the euro sign,
+   E2 82 AC, is not. */
 static inline int fled_i_is_c1(const unsigned char *src, size_t length)
 {
     return length == 2 && src[0] == 0xc2 && src[1] <= 0x9f;
@@ -151,8 +153,9 @@ static inline int fled_i_is_c1(const unsigned char *src, size_t length)
 /* 1 when src is well-formed UTF-8 holding no control character: no
    byte below 0x20, no DEL, nothing from U+0080 to U+009F. A CR or LF
    would end the line early, and the reader would take the rest as a new
-   line; a file that is not UTF-8 is not read at all; § 4.4 forbids the
-   rest in a segment, and this writer keeps them out of every line. */
+   line; a file that is not UTF-8 is not read at all. § 4.4 forbids
+   every control character in a segment, and this writer refuses them
+   in every line it writes. */
 static inline int fled_i_is_line_safe(const char *src, size_t n)
 {
     size_t i = 0, length;
@@ -278,14 +281,14 @@ static inline size_t fled_i_put_text(char *dst, const char *src)
     return n;
 }
 
-/* Copies src into dst, which holds cap bytes, with every quote, backslash
-   and control character (below 0x20, DEL, U+0080 to U+009F) escaped for
-   a JSON string, so fled_open
-   always takes the result. A byte that does not begin a well-formed UTF-8
-   character, such as a Latin-1 one, is written as the six characters
-   \ufffd, the JSON escape of the replacement character. It adds no
-   surrounding quotes, and NUL-terminates dst when cap is above zero.
-   Other bytes, UTF-8 included, pass through.
+/* Copies src into dst, which holds cap bytes, with every quote,
+   backslash and control character (below 0x20, DEL, U+0080 to U+009F)
+   escaped for a JSON string, so fled_open always takes the result. A
+   byte that does not begin a well-formed UTF-8 character, such as a
+   Latin-1 one, is written as the six characters \ufffd, the JSON escape
+   of the replacement character. It adds no surrounding quotes, and
+   NUL-terminates dst when cap is above zero. Other bytes, UTF-8
+   included, pass through.
    Returns the length the whole escaped text needs, not counting the NUL,
    so a result of cap or more means dst was cut short; never inside an
    escape or a character. */
@@ -313,8 +316,9 @@ static inline size_t fled_json_escape(char *dst, size_t cap, const char *src)
             escape[n++] = '\\';
             escape[n++] = 't';
         } else if (c < 0x20 || c == 0x7f || fled_i_is_c1((const unsigned char *)src + i, length)) {
-            /* U+0080 to U+009F is C2 then its own low byte. */
-            unsigned char low = c == 0xc2 ? (unsigned char)src[i + 1] : c;
+            /* A one-byte control character is its own low byte; in U+0080
+               to U+009F, the second byte is the code point's low byte. */
+            unsigned char low = length == 2 ? (unsigned char)src[i + 1] : c;
             escape[n++] = '\\';
             escape[n++] = 'u';
             escape[n++] = '0';
