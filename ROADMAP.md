@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=129 -->
+<!-- ants-roadmap-id-high-water: FLED=130 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3218,7 +3218,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: perf.
   Source: review-fled-0047-2026-11-23.
 
-- 🚧 [FLED-0128] **The spec says what a stranger's writer had to guess.**
+- ✅ [FLED-0128] **The spec says what a stranger's writer had to guess.**
   A Go writer built from docs/specs/FLED-0001-run-file-format.md alone
   (FLED-0015's S7 run, 2026-12-10) passed every kit case, but had to
   guess eight things the spec leaves out; the analyser and kit confirmed
@@ -3245,11 +3245,34 @@ Every sign in docs/discovery.md met, measured and reviewed.
   warn forgiven_breach (rules segment_control, run_id_length), FLED-0040
   § 4.3's route for a rule earlier releases let pass. No kit case added:
   the kit shows only what a correct writer writes, and longest-fields
-  (a 64-byte run_id) and negative (0.000) already cover 4 and 5. Gate
+  (a 64-byte run_id) and negative (0.000) already cover the run_id
+  limit and zero. Gate
   green; the Go writer still passes. Out for review.
+  2026-12-10: reviews of 9c58844 by Vestige, UT Ants, DOOM Ants and
+  ExperiRays folded. All kept forgiven_breach with a rule and no kit
+  case. Fixed: a line feed in a segment ends the row, a breach
+  (ExperiRays); a row that breaches gets that breach alone, as for
+  row_quoting (Vestige, ExperiRays); the segment is quoted with its
+  backslashes doubled (UT Ants); § 4.6 no longer promises fled_open
+  refuses U+0080 to U+009F (Vestige), now FLED-0130; § 4.4 says check
+  does not judge plain writing, --expect does (ExperiRays); more edge
+  tests, comments and wording (all four). Shipped.
   **Layman:** Fill eight small gaps in the file-format rules that a newcomer writing their own recorder had to guess at.
   Kind: doc.
   Source: s7-go-writer-2026-12-10.
+
+- 📋 [FLED-0130] **The C writer refuses every control character the spec forbids.**
+  frameledger.h's fled_i_is_line_safe refuses bytes below 0x20 and DEL,
+  but takes U+0080 to U+009F, which FLED-0128 made forbidden in a
+  segment; § 4.6 promised fled_open refused every control character.
+  The three engines (2026-12-10) chose to refuse them in the C writer,
+  not narrow the spec, for segment, run_id and header JSON. Check the
+  decoded pair C2 80 to C2 9F, never bytes 0x80 to 0x9F alone, which
+  are continuation bytes of valid text (UT Ants); a segment holding
+  € (E2 82 AC) is the test. Then restore § 4.6's wording.
+  **Layman:** Make frameledger's own recorder refuse the same hidden characters the file rules now forbid.
+  Kind: fix.
+  Source: engine-answers-2026-12-10.
 
 ## After 1.0 — plugins and more
 

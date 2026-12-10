@@ -276,7 +276,7 @@ Required fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `schema` | integer | `1` for this spec |
-| `run_id` | string | unique per run, at most 64 bytes; every row repeats it. One over 64 warns `forgiven_breach` in schema 1 (§ 4.8) |
+| `run_id` | string | unique per run, at most 64 bytes; every row repeats it. A `run_id` over 64 bytes warns `forgiven_breach` in schema 1 (§ 4.8) |
 | `engine` | string | `vestige`, `ut-ants`, `doom-ants`, or any other name |
 | `tool` | object | `{"name": ..., "version": ...}` — the capture tool |
 | `build_type` | string | `debug`, `release`, `relwithdebinfo`, or another word |
@@ -416,20 +416,24 @@ as before.
 | Column | Rule |
 |---|---|
 | `run_id` | equals the header's; never begins with `#` (4.1) |
-| `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty. It splits at its first colon, and neither part is empty. It holds no control character, U+0000 to U+001F or U+007F to U+009F; one that does warns `forgiven_breach` in schema 1 (§ 4.8) |
+| `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty. It splits at its first colon, and neither part is empty. It holds no control character, U+0000 to U+001F or U+007F to U+009F. A line feed ends the row, so a segment holding one is a breach; any other warns `forgiven_breach` in schema 1 (§ 4.8), unless the row breaches another rule |
 | `frame` | non-negative integer, at most 20 digits; the frame that submitted the work |
-| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, `<engine>` being one or more of `name`'s characters |
+| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, `<engine>` made of the characters `name` allows |
 | `name` | the pass or measure; ASCII letters, digits and `_ . / -`, at most 64 bytes |
 | `depth` | integer from 0, at most 20 digits; 0 is a top-level pass |
 | `value` | decimal number, at most 20 digits before the point, exactly three after it, below 1 000 000 000 in size |
 
 Segment kind and id are at most 32 bytes each; category at most 32,
 `ext.` included. Fields are quoted only when they hold a comma or a
-quote, CSV-style (RFC 4180). A writer writes each field plainly: no
-quotes a field does not need, and no leading zero on a number, but the
-one of a value below 1. `check --expect` compares rows as text
-(§ 4.19), so a writer that pads or quotes differs. A quote RFC 4180 does not allow, in an unquoted field or
-after a closing quote, passed before FLED-0090: in schema 1 the row is
+quote, CSV-style (RFC 4180).
+
+A writer writes each field plainly: no quotes a field does not need,
+no leading zero on a whole number, and exactly one digit before the
+point of a value below 1 in size (`0.250`). `check` does not judge
+this; `check --expect` does, since it compares rows as text (§ 4.19).
+
+A quote RFC 4180 does not allow, in an unquoted field or after a
+closing quote, passed before FLED-0090: in schema 1 the row is
 read as before, with the warning `forgiven_breach`, unless the row
 itself breaches another rule; then it is that breach alone. A breach of
 its frame's rules, such as a missing `frame/cpu_span`, is the frame's and
@@ -537,8 +541,8 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
   character comes out as `\ufffd`. `fled_open` returns `FLED_BAD_ARG`,
   writing nothing, when `cap` cannot hold those lines plus
   `FLED_CLOSE_MAX`, for a `run_id` beginning with `#`, and for a
-  `run_id` or JSON text that is not UTF-8 or holds a control
-  character. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
+  `run_id` or JSON text that is not UTF-8 or holds a byte below
+  0x20 or DEL. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
   guarantees N rows; rows take their true size, so typical rows fit
   about ten times as many.
 - `fled_row` appends one row, or returns `FLED_DROPPED` and adds one to
@@ -4954,15 +4958,22 @@ breaks.
   with rule `segment_control` on each row whose segment holds a
   control character, U+0000 to U+001F or U+007F to U+009F, and with
   rule `run_id_length` once, on the header's line, when `run_id` is
-  over 64 bytes. `check --strict` exits 1 on either.
+  over 64 bytes. A row that breaches another rule gets that breach
+  alone, and a line feed ends the row. `check --strict` exits 1 on
+  either warning.
   *Test:* `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`,
-  a tab, NUL, CR, U+001F, DEL, NEL and U+009F, each in a segment's kind
-  and its id; `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`,
-  65 bytes, and 33 characters of two bytes;
-  `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`.
+  a tab, NUL, CR, U+001C, U+001E, U+001F, DEL, U+0080, NEL and U+009F,
+  each in a segment's kind and its id; `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`,
+  65 bytes, 33 characters of two bytes, and 63 bytes and one of two;
+  `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`;
+  `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`;
+  `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`;
+  `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`;
+  `tests/test_check.py::test_segment_control_is_counted_once_per_file`.
   *Breaks when:* either is a breach, as releases before FLED-0128 read
-  such a file; a control character passes unwarned; or `run_id` is
-  measured in characters, not bytes.
+  such a file; a control character passes unwarned; a row that
+  breaches also warns; or `run_id` is measured in characters, not
+  bytes.
 
 ## 6. Failure modes
 
@@ -5236,7 +5247,7 @@ it on each release they pin.
 | INV-134 | `tests/test_floor.py::test_a_run_past_a_day_is_not_windowed` |
 | INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
-| INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned` |
+| INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

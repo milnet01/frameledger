@@ -3,7 +3,7 @@
 ## Where this project is
 
 **State:** 4 — Between items.
-**In flight:** FLED-0015, blocked by FLED-0014 (the engines' own work) and FLED-0128, built and out for review. FLED-0116 stays queued (the owner, 2026-12-03).
+**In flight:** nothing. FLED-0015 waits on FLED-0014, the engines' own work, and FLED-0130 is queued. FLED-0116 stays queued (the owner, 2026-12-03).
 
 > Keep these two lines true, and no `Next:` line. Why:
 > `~/.claude/workflow.md` § 1, *State 5 has no sub-states*.

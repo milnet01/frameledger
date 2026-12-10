@@ -430,11 +430,11 @@ def with_run_id(run_id):
 
 
 def forgiven_rules(out):
-    return [(w["code"], w["rule"], w["message"].split(": ")[0]) for w in out["warnings"]]
+    return [(w["code"], w.get("rule"), w["message"].split(": ")[0]) for w in out["warnings"]]
 
 
-@pytest.mark.parametrize("control", ["\t", "\x00", "\r", "\x1f", "\x7f", "\x85", "\x9f"],
-                         ids=["tab", "NUL", "CR", "U+001F", "DEL", "NEL", "U+009F"])
+@pytest.mark.parametrize("control", ["\t", "\x00", "\r", "\x1c", "\x1e", "\x1f", "\x7f", "\x80", "\x85", "\x9f"],
+                         ids=["tab", "NUL", "CR", "U+001C", "U+001E", "U+001F", "DEL", "U+0080", "NEL", "U+009F"])
 @pytest.mark.parametrize("segment", ["view:1{}", "vi{}ew:1"], ids=["in the id", "in the kind"])
 def test_a_control_character_in_a_segment_is_forgiven(capsys, tmp_path, control, segment):
     """FLED-0128: § 4.4 forbids a control character in a segment, which
@@ -448,7 +448,50 @@ def test_a_control_character_in_a_segment_is_forgiven(capsys, tmp_path, control,
     capsys.readouterr()
 
 
-@pytest.mark.parametrize("run_id", ["r" * 65, "\xe9" * 33], ids=["65 bytes", "33 two-byte characters"])
+@pytest.mark.parametrize("character", [" ", "\xa0"], ids=["space", "U+00A0"])
+def test_a_segment_without_a_control_character_is_not_warned(capsys, tmp_path, character):
+    """FLED-0128: the range ends at U+009F; a space and U+00A0 are text."""
+    path = edited(tmp_path, lambda ls: ls.insert(2, f"r1,view:1{character},0,event,cut,0,1.000"))
+    code, out = run_check(capsys, path)
+    assert (code, found(out), out["warnings"]) == (0, [], [])
+
+
+def test_a_line_feed_in_a_segment_ends_the_row(capsys, tmp_path):
+    """§ 4.4 (ExperiRays): a line feed ends the line, quoted or not, so a
+    segment holding one is a breach, never `segment_control`."""
+    path = edited(tmp_path, lambda ls: ls.insert(2, 'r1,"view:1\nx",0,event,cut,0,1.000'))
+    code, out = run_check(capsys, path)
+    assert code == 1
+    assert {rule for _, rule in found(out)} == {"row"}
+    assert [w for w in out["warnings"] if w.get("rule") == "segment_control"] == []
+
+
+@pytest.mark.parametrize(("row", "rule"), [
+    ("r1,view:1\t,1,frame,wall,0,0.000", "wall"),
+    ("r1,view:1\t,1,event,generated,0,2.000", "generated"),
+], ids=["a zero wall", "a generated value"])
+def test_a_breached_row_is_not_also_warned_for_its_segment(capsys, tmp_path, row, rule):
+    """§ 4.4 (Vestige): as for `row_quoting`, a row that breaches another
+    rule is that breach alone."""
+    path = edited(tmp_path, lambda ls: ls.insert(2, row))
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (1, [(3, rule)])
+    assert [w for w in out["warnings"] if w.get("rule") == "segment_control"] == []
+
+
+def test_segment_control_is_counted_once_per_file(capsys, tmp_path):
+    """§ 4.8: one warning for the file, with how many rows give it."""
+    def edit(lines):
+        lines.insert(2, "r1,view:1\t,0,event,cut,0,1.000")
+        lines.insert(2, "r1,view:1\t,0,event,tic,0,1.000")
+    code, out = run_check(capsys, edited(tmp_path, edit))
+    assert code == 0
+    assert [(w["code"], w.get("rule"), w.get("count")) for w in out["warnings"]] == [
+        ("forgiven_breach", "segment_control", 2)]
+
+
+@pytest.mark.parametrize("run_id", ["r" * 65, "\xe9" * 33, "r" * 63 + "\xe9"],
+                         ids=["65 bytes", "33 two-byte characters", "63 bytes and a two-byte character"])
 def test_a_run_id_over_64_bytes_is_forgiven(capsys, tmp_path, run_id):
     """FLED-0128: § 4.2 limits `run_id` to 64 bytes, which releases
     before it did not, so schema 1 warns `forgiven_breach`, rule

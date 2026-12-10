@@ -54,6 +54,10 @@ How to use it
    exactly the warning codes the case lists in "warns", which makes
    --strict exit 1 for those cases. That is expected.
 
+No case holds a control character in a segment or a run_id over 64
+bytes: a correct writer refuses both, and check warns forgiven_breach
+on a file holding either.
+
 --expect matches content, not layout. The header, static and close
 lines may have any key order and spacing; 1 and 1.0 are equal, but
 true is never 1. Lines may end in LF or CRLF. Rows may come in any

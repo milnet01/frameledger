@@ -34,7 +34,7 @@ GZIP_MAGIC = b"\x1f\x8b"  # the two bytes every gzip file starts with (RFC 1952)
 GZIPPED = "the file is gzip-compressed, not a run file: decompress it first (gunzip, or 7-Zip on Windows)"
 
 NAME_MAX = 64
-RUN_ID_MAX = 64  # bytes; over it, schema 1 forgives (FLED-0128)
+RUN_ID_MAX = 64  # bytes; one over it warns forgiven_breach in schema 1, never a breach (FLED-0128)
 PART_MAX = 32  # category; segment kind; segment id
 VALUE_LIMIT = 1_000_000_000_000  # 1 000 000 000, in thousandths
 DIGITS_MAX = 20  # any 64-bit counter fits, and int() raises past 4300 digits
@@ -45,7 +45,9 @@ SIGNED_CATEGORIES = {"frame", "cpu", "gpu"}  # milliseconds, where a negative is
 NAME_RE = re.compile(r"[A-Za-z0-9_./-]+")
 CATEGORY_RE = re.compile(r"frame|cpu|gpu|mem|event|ext\.[A-Za-z0-9_./-]+")
 VALUE_RE = re.compile(rf"(-?)([0-9]{{1,{DIGITS_MAX}}})\.([0-9]{{3}})")
-CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # Unicode's control characters (§ 4.8)
+# U+0000-U+001F and U+007F-U+009F, a segment's forbidden characters (§ 4.4);
+# not § 4.8's wider list of what plain text shows as an escape
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 COUNT_RE = re.compile(rf"[0-9]{{1,{DIGITS_MAX}}}")
 HASH_RE = re.compile(r"sha256:[0-9A-Fa-f]{64}|md5:[0-9A-Fa-f]{32}")
 # A row as § 4.4 quotes it (RFC 4180): each field either quoted whole,
@@ -365,7 +367,9 @@ class _Reader:
         self.run.header = header
         if isinstance(header.get("run_id"), str):
             self.run_id = header["run_id"]
-            if len(self.run_id.encode("utf-8", "surrogatepass")) > RUN_ID_MAX:  # releases before FLED-0128 let it pass
+            # Releases before FLED-0128 read a longer one, so it warns, never a breach.
+            # surrogatepass: JSON can hold a lone surrogate, which a CSV field cannot.
+            if len(self.run_id.encode("utf-8", "surrogatepass")) > RUN_ID_MAX:
                 self.notice("forgiven_breach", f"the run_id is over {RUN_ID_MAX} bytes, which a writer must not "
                             "write; schema 1 forgives it", number, "run_id_length")
 
@@ -437,9 +441,7 @@ class _Reader:
                         f"on line {rows[key].line}")
             return
         rows[key] = row
-        if CONTROL_RE.search(segment):  # releases before FLED-0128 let it pass
-            self.row_notice("forgiven_breach", f"the segment '{quoting.clip(segment)}' holds a control character, "
-                            "which a writer must not write; schema 1 forgives it", number, "segment_control")
+        breaches = len(self.run.breaches)
         if category == "frame" and name not in FRAME_NAMES:
             self.row_notice("unknown_frame_name", f"'frame/{name}' is not a frame measure this format "
                             "defines", number)
@@ -450,6 +452,12 @@ class _Reader:
         elif category in SIGNED_CATEGORIES and row.thousandths < 0:
             self.row_notice("negative_value", f"{category}/{name} is negative ({value}) on frame {row.frame}, "
                             "which points to a clock fault", number)
+        # Releases before FLED-0128 read it, so it warns, never a breach; a
+        # row that breaches is that breach alone, as for row_quoting.
+        if len(self.run.breaches) == breaches and CONTROL_RE.search(segment):
+            self.row_notice("forgiven_breach", f"the segment '{quoting.quoted(segment)}' holds a control "
+                            "character, which a writer must not write; schema 1 forgives it", number,
+                            "segment_control")
 
     def finish(self, line_count: int) -> None:
         if line_count == 0:
