@@ -3270,6 +3270,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   decoded pair C2 80 to C2 9F, never bytes 0x80 to 0x9F alone, which
   are continuation bytes of valid text (UT Ants); a segment holding
   € (E2 82 AC) is the test. Then restore § 4.6's wording.
+  2026-12-10: DOOM Ants writes only ASCII segments, so the change cannot
+  affect it. It asks for no change notice when this ships; its code
+  review is still asked, as for every change.
   **Layman:** Make frameledger's own recorder refuse the same hidden characters the file rules now forbid.
   Kind: fix.
   Source: engine-answers-2026-12-10.
