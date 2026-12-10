@@ -541,14 +541,15 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
   character comes out as `\ufffd`. `fled_open` returns `FLED_BAD_ARG`,
   writing nothing, when `cap` cannot hold those lines plus
   `FLED_CLOSE_MAX`, for a `run_id` beginning with `#`, and for a
-  `run_id` or JSON text that is not UTF-8 or holds a byte below
-  0x20 or DEL. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
+  `run_id` or JSON text that is not UTF-8 or holds a control
+  character. A refused writer has nothing pending. Adding N times `FLED_ROW_MAX`
   guarantees N rows; rows take their true size, so typical rows fit
   about ten times as many.
 - `fled_row` appends one row, or returns `FLED_DROPPED` and adds one to
   the drop count when fewer than `FLED_ROW_MAX` bytes remain. It
   returns `FLED_BAD_ARG`, and writes nothing, for a name over its
-  limit, a character outside 4.4's set, a segment that is not UTF-8, or
+  limit, a character outside 4.4's set, a segment that is not UTF-8 or holds a
+  control character, or
   a value that is not finite or rounds to 1 000 000 000 or more in size.
 - After any call returns `FLED_BAD_ARG`, `w->refused` names the
   parameter it refused, such as `"header_json"` or `"segment"`, or `"w"`
@@ -4932,16 +4933,20 @@ breaks.
   exactly 24 h is not judged.
 - **INV-135** — The writer cannot write a file the reader refuses for
   its bytes: `fled_open` refuses a `run_id` beginning with `#`, and a
-  `run_id`, header or static line that is not UTF-8; `fled_row` refuses
-  a segment that is not UTF-8. Each writes nothing, and `w->refused`
+  `run_id`, header or static line that is not UTF-8 or holds a control
+  character, U+0000 to U+001F or U+007F to U+009F; `fled_row` refuses
+  a segment that is either. Each writes nothing, and `w->refused`
   names the parameter. Well-formed UTF-8 of two, three and four bytes a
-  character is taken.
+  character is taken, the euro sign (E2 82 AC) and U+00A0 included.
   *Test:* `tests/writer/test_writer.c::test_hash_run_id`,
   `tests/writer/test_writer.c::test_utf8`,
+  `tests/writer/test_writer.c::test_control_characters`,
   `tests/writer/test_writer.c::test_refused_names_the_parameter`.
   *Breaks when:* a check takes bytes Python's strict UTF-8 decoder
   refuses (an overlong form, a surrogate, a code point past U+10FFFF, a
-  cut sequence), or a refusal names no parameter or the wrong one.
+  cut sequence), takes U+0080 to U+009F, refuses a byte from 0x80 to
+  0x9F that continues another character, or a refusal names no
+  parameter or the wrong one.
 - **INV-136** — `check` warns `frame_count`, naming both numbers, when
   the rows hold `frame/wall` and the close line's `frames` is below how
   many frame numbers the rows name, or above it with `rows_dropped` 0.
@@ -5245,7 +5250,7 @@ it on each release they pin.
 | INV-132 | `tests/test_noisy_run.py::test_noisy_run`, `tests/test_noisy_run.py::test_short_kind_is_unjudged`, `tests/test_noisy_run.py::test_segments_of_a_kind_are_pooled`, `tests/test_noisy_run.py::test_generated_frames`, `tests/test_noisy_run.py::test_base_run_is_named_once`, `tests/test_noisy_run.py::test_only_compare_judges_it` |
 | INV-133 | `tests/test_html.py::test_page_replaces_only_a_page` |
 | INV-134 | `tests/test_floor.py::test_a_run_past_a_day_is_not_windowed` |
-| INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
+| INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_control_characters`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
 | INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |

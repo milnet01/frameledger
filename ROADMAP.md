@@ -3261,7 +3261,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: doc.
   Source: s7-go-writer-2026-12-10.
 
-- 📋 [FLED-0130] **The C writer refuses every control character the spec forbids.**
+- 🚧 [FLED-0130] **The C writer refuses every control character the spec forbids.**
   frameledger.h's fled_i_is_line_safe refuses bytes below 0x20 and DEL,
   but takes U+0080 to U+009F, which FLED-0128 made forbidden in a
   segment; § 4.6 promised fled_open refused every control character.
@@ -3273,6 +3273,13 @@ Every sign in docs/discovery.md met, measured and reviewed.
   2026-12-10: DOOM Ants writes only ASCII segments, so the change cannot
   affect it. It asks for no change notice when this ships; its code
   review is still asked, as for every change.
+  2026-12-10: built. fled_i_is_line_safe refuses U+0080 to U+009F (C2 80
+  to C2 9F) in run_id, header and static JSON and a segment;
+  fled_json_escape escapes them as \u0080 to \u009F, so INV-29 still
+  holds. Tests: test_control_characters (U+0080, NEL, U+009F refused;
+  the euro sign and U+00A0 taken), test_escape_opens; seen red, then
+  green. § 4.6 says fled_open refuses a control character again; INV-135
+  amended. Gate green. Out for review.
   **Layman:** Make frameledger's own recorder refuse the same hidden characters the file rules now forbid.
   Kind: fix.
   Source: engine-answers-2026-12-10.
