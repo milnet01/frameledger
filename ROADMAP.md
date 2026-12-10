@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=127 -->
+<!-- ants-roadmap-id-high-water: FLED=128 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3133,7 +3133,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Source: design-2026-10-24.
   Blocked-by: FLED-0007.
 
-- 📋 [FLED-0015] **A version anyone can use.**
+- 🚧 [FLED-0015] **A version anyone can use.**
   Offer frameledger to engines other than the three it serves. Not
   started before the three engines' requirements are met. What "anyone
   can use" needs (install, documentation, a stable format promise,
@@ -3141,6 +3141,19 @@ Every sign in docs/discovery.md met, measured and reviewed.
   2026-11-10: planned for 1.0. The engines' answers and the owner's request
   split it into the 0.6.0 to 0.9.0 items; it is met when they ship
   and a stranger's engine is analysed (S7).
+  2026-12-10: the 0.6.0 to 0.9.0 items have shipped. S7 is being run two
+  ways: a fresh helper that has not read the analyser's code writes a
+  Go writer from docs/specs/FLED-0001-run-file-format.md alone and
+  proves it with the 0.9.0 kit; and ExperiRays, an engine outside the
+  three, is asked to write a run from its renderer the same way.
+  2026-12-10: S7 run. A fresh helper with only the spec and an analyser
+  built from 95f6416 wrote a Go writer: all 22 kit cases
+  passed check --expect on its first run, each --strict warning the
+  case's own (re-run and rebuilt here). It read about a tenth of the
+  spec. Eight gaps it had to guess are FLED-0128. ExperiRays declined to
+  be the outside engine: it already writes with frameledger's header.
+  Whether this run meets "a stranger's engine is analysed" is asked of
+  the engines.
   **Layman:** A version of frameledger that any game developer can pick up and use, not only our three engines.
   Kind: feature.
   Source: user-request-2026-10-24.
@@ -3201,6 +3214,24 @@ Every sign in docs/discovery.md met, measured and reviewed.
   **Layman:** A file claiming each frame took days makes the tool count every second of those days, so a broken file can keep it busy for hours.
   Kind: perf.
   Source: review-fled-0047-2026-11-23.
+
+- 📋 [FLED-0128] **The spec says what a stranger's writer had to guess.**
+  A Go writer built from docs/specs/FLED-0001-run-file-format.md alone
+  (FLED-0015's S7 run, 2026-12-10) passed every kit case, but had to
+  guess eight things the spec leaves out; the analyser and kit confirmed
+  each guess. Say in the spec: (1) a segment splits at its first colon,
+  neither part empty; (2) which characters a segment may hold, at least
+  no CR or LF; (3) the characters of ext.<engine>, and that its 32 bytes
+  include `ext.`; (4) whether run_id's 64 is a format rule or the C
+  writer's (the analyser takes 65); (5) zero is written 0.000, never
+  -0.000; (6) a writer writes numbers plainly, no leading zeros or
+  needless quotes, as --expect compares text; (7) a writer puts the
+  header JSON on one line, whatever the kit's spacing; (8) § 4.19 says
+  run_id comes from the header, and lists the format warning codes a
+  case may expect. Each is the engines' to decide.
+  **Layman:** Fill eight small gaps in the file-format rules that a newcomer writing their own recorder had to guess at.
+  Kind: doc.
+  Source: s7-go-writer-2026-12-10.
 
 ## After 1.0 — plugins and more
 
