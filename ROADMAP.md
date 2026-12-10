@@ -3218,7 +3218,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: perf.
   Source: review-fled-0047-2026-11-23.
 
-- 📋 [FLED-0128] **The spec says what a stranger's writer had to guess.**
+- 🚧 [FLED-0128] **The spec says what a stranger's writer had to guess.**
   A Go writer built from docs/specs/FLED-0001-run-file-format.md alone
   (FLED-0015's S7 run, 2026-12-10) passed every kit case, but had to
   guess eight things the spec leaves out; the analyser and kit confirmed
@@ -3240,6 +3240,13 @@ Every sign in docs/discovery.md met, measured and reviewed.
   character in a segment or a run_id over 64 bytes, 64 being the
   format's limit; the analyser warns on each, --strict fails on the
   warning, and the kit gains a case for each. No schema 2.
+  2026-12-10: built. Spec § 4.2, § 4.4, § 4.8 and § 4.19 amended, with
+  INV-137. A control character in a segment and a run_id over 64 bytes
+  warn forgiven_breach (rules segment_control, run_id_length), FLED-0040
+  § 4.3's route for a rule earlier releases let pass. No kit case added:
+  the kit shows only what a correct writer writes, and longest-fields
+  (a 64-byte run_id) and negative (0.000) already cover 4 and 5. Gate
+  green; the Go writer still passes. Out for review.
   **Layman:** Fill eight small gaps in the file-format rules that a newcomer writing their own recorder had to guess at.
   Kind: doc.
   Source: s7-go-writer-2026-12-10.

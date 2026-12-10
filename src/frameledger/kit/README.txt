@@ -68,8 +68,9 @@ A case's JSON
   "catches"  the mistake the case catches, in words. Your driver ignores it.
   "warns"    the warning codes NAME.csv gives under check --strict.
              Your driver ignores it.
-  "header"   the header to write, as given.
-  "static"   the static line to write. Absent: write no static line.
+  "header"   the header to write, as given, on one line.
+  "static"   the static line to write, on one line. Absent: write no
+             static line.
   "frames"   a list of frames, each {"frame", "segment", "rows"}.
   "close"    {"frames": N}: close the run, giving N frames.
              null: the run ends with no close line, as when the

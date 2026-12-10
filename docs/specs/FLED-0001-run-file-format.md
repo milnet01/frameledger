@@ -276,7 +276,7 @@ Required fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `schema` | integer | `1` for this spec |
-| `run_id` | string | unique per run; every row repeats it |
+| `run_id` | string | unique per run, at most 64 bytes; every row repeats it. One over 64 warns `forgiven_breach` in schema 1 (§ 4.8) |
 | `engine` | string | `vestige`, `ut-ants`, `doom-ants`, or any other name |
 | `tool` | object | `{"name": ..., "version": ...}` — the capture tool |
 | `build_type` | string | `debug`, `release`, `relwithdebinfo`, or another word |
@@ -416,16 +416,19 @@ as before.
 | Column | Rule |
 |---|---|
 | `run_id` | equals the header's; never begins with `#` (4.1) |
-| `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty |
+| `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty. It splits at its first colon, and neither part is empty. It holds no control character, U+0000 to U+001F or U+007F to U+009F; one that does warns `forgiven_breach` in schema 1 (§ 4.8) |
 | `frame` | non-negative integer, at most 20 digits; the frame that submitted the work |
-| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>` |
+| `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, `<engine>` being one or more of `name`'s characters |
 | `name` | the pass or measure; ASCII letters, digits and `_ . / -`, at most 64 bytes |
 | `depth` | integer from 0, at most 20 digits; 0 is a top-level pass |
 | `value` | decimal number, at most 20 digits before the point, exactly three after it, below 1 000 000 000 in size |
 
-Segment kind and id are at most 32 bytes each; category at most 32.
-Fields are quoted only when they hold a comma or a quote, CSV-style
-(RFC 4180). A quote RFC 4180 does not allow, in an unquoted field or
+Segment kind and id are at most 32 bytes each; category at most 32,
+`ext.` included. Fields are quoted only when they hold a comma or a
+quote, CSV-style (RFC 4180). A writer writes each field plainly: no
+quotes a field does not need, and no leading zero on a number, but the
+one of a value below 1. `check --expect` compares rows as text
+(§ 4.19), so a writer that pads or quotes differs. A quote RFC 4180 does not allow, in an unquoted field or
 after a closing quote, passed before FLED-0090: in schema 1 the row is
 read as before, with the warning `forgiven_breach`, unless the row
 itself breaches another rule; then it is that breach alone. A breach of
@@ -438,7 +441,8 @@ megabytes; `event` — a count; `ext.<engine>` — the engine's own unit.
 **Rounding.** A value is the measured number rounded to the nearest
 thousandth, ties away from zero, computed as C99
 `llround(value * 1000.0)` on a `double`. So two writers given the same
-`double` write the same text.
+`double` write the same text. A value that rounds to zero is written
+`0.000`, never `-0.000`.
 
 **Negative values** are written as measured, never clamped to zero: a
 clamp hides a clock fault. `check` and every report warn on each
@@ -669,10 +673,11 @@ For `bisect`, whose verdicts are the last four: § 4.11. For `budget`:
 null, is in the command's schema
 ([FLED-0041](FLED-0041-json-result-schemas.md)). A `forgiven_breach`
 warning also holds `rule`, the rule the file breaks: `static_number`
-(§ 4.3) or `row_quoting` (§ 4.4). No other warning holds it.
+(§ 4.3), `row_quoting` or `segment_control` (§ 4.4), or `run_id_length`
+(§ 4.2). No other warning holds it.
 A warning a file may give on each of many rows or frames —
 `negative_value`, `unknown_frame_name`, `forgiven_breach` for
-`row_quoting`, `frame_missing`, `cpu_span_missing` and `wall_missing` —
+`row_quoting` or `segment_control`, `frame_missing`, `cpu_span_missing` and `wall_missing` —
 is listed once per file, code and rule: the first one's, its message
 ending "(N more like it)", with `count`, how many there are. The first
 is the earliest line's, or for a warning given per frame, the lowest
@@ -2580,13 +2585,16 @@ it, so a second try is not refused. The kit is:
  "close": {"frames": 3}}   the close line's frame count; null: the run ends with no close line
 ```
 
-A writer ignores `catches` and `warns`. Each part becomes one step of
+A writer ignores `catches` and `warns`. `warns` holds the format's own
+warnings too, such as § 4.9's `frame_missing`, `rows_dropped` and
+`unfinished`, § 4.4's `negative_value` and § 4.18.1's `facts_unknown`.
+Each part becomes one step of
 a writer, shown here as `include/frameledger.h`'s calls (§ 4.6):
 
 | Part | Becomes |
 |---|---|
-| `header`, `static` | `fled_open`, with the header and the static line as JSON text, in any key order and spacing; no `static`, no static line |
-| each row | `fled_row(segment, frame, category, name, depth, value)`, `segment` and `frame` from the row's frame entry, in the order the rows arrive: by `arrives`, then as listed |
+| `header`, `static` | `fled_open`, with the header and the static line as JSON text, in any key order and spacing, each written on one line (§ 4.1); no `static`, no static line |
+| each row | `fled_row(segment, frame, category, name, depth, value)`, its `run_id` the header's, `segment` and `frame` from the row's frame entry, in the order the rows arrive: by `arrives`, then as listed |
 | `arrives` | optional: the frame during which the value became known, such as a GPU time read back a frame or more late. The row still belongs to its own frame (DOOM Ants). Absent, it is the row's own frame |
 | `dropped: true` | a row the writer could not keep, as when `fled_row` returns `FLED_DROPPED` on a full buffer. It is not written, and it counts in the close line's `rows_dropped` |
 | `close` | `fled_close(frames)`, after every row; null, no call |
@@ -4942,6 +4950,19 @@ breaks.
   rows excuse a count too low or a file with no `frame/wall` warns, the
   count is taken from the span of frame numbers rather than how many
   there are, or the difference is a breach.
+- **INV-137** — `check` warns `forgiven_breach`, never a breach,
+  with rule `segment_control` on each row whose segment holds a
+  control character, U+0000 to U+001F or U+007F to U+009F, and with
+  rule `run_id_length` once, on the header's line, when `run_id` is
+  over 64 bytes. `check --strict` exits 1 on either.
+  *Test:* `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`,
+  a tab, NUL, CR, U+001F, DEL, NEL and U+009F, each in a segment's kind
+  and its id; `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`,
+  65 bytes, and 33 characters of two bytes;
+  `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`.
+  *Breaks when:* either is a breach, as releases before FLED-0128 read
+  such a file; a control character passes unwarned; or `run_id` is
+  measured in characters, not bytes.
 
 ## 6. Failure modes
 
@@ -5015,6 +5036,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0088: INV-134.
 - FLED-0092: INV-135.
 - FLED-0108: INV-136.
+- FLED-0128: INV-137.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5214,6 +5236,7 @@ it on each release they pin.
 | INV-134 | `tests/test_floor.py::test_a_run_past_a_day_is_not_windowed` |
 | INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
+| INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

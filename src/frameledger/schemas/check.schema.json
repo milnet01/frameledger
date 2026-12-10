@@ -173,7 +173,7 @@
         },
         "rule": {
           "type": "string",
-          "description": "Only on forgiven_breach: the format rule the file breaks, static_number or row_quoting. An open set, as code is."
+          "description": "Only on forgiven_breach: the format rule the file breaks, static_number, row_quoting, segment_control or run_id_length. An open set, as code is."
         },
         "count": {
           "type": "integer",

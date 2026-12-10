@@ -417,6 +417,59 @@ def test_a_forgiven_breach_is_a_warning(capsys, tmp_path, edit):
     capsys.readouterr()
 
 
+def with_run_id(run_id):
+    """An edit giving schema-1.csv's header and every row `run_id`, where
+    the fixture has `r1`."""
+    def edit(lines):
+        for index, line in enumerate(lines):
+            if line.startswith("# frameledger {"):
+                lines[index] = line.replace('"run_id":"r1"', json.dumps({"run_id": run_id})[1:-1])
+            elif line.startswith("r1,"):
+                lines[index] = run_id + line[2:]
+    return edit
+
+
+def forgiven_rules(out):
+    return [(w["code"], w["rule"], w["message"].split(": ")[0]) for w in out["warnings"]]
+
+
+@pytest.mark.parametrize("control", ["\t", "\x00", "\r", "\x1f", "\x7f", "\x85", "\x9f"],
+                         ids=["tab", "NUL", "CR", "U+001F", "DEL", "NEL", "U+009F"])
+@pytest.mark.parametrize("segment", ["view:1{}", "vi{}ew:1"], ids=["in the id", "in the kind"])
+def test_a_control_character_in_a_segment_is_forgiven(capsys, tmp_path, control, segment):
+    """FLED-0128: § 4.4 forbids a control character in a segment, which
+    releases before it read, so schema 1 warns `forgiven_breach`, rule
+    `segment_control`, on the row's line; exit 0, and --strict fails."""
+    path = edited(tmp_path, lambda ls: ls.insert(2, f"r1,{segment.format(control)},0,event,cut,0,1.000"))
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (0, [])
+    assert forgiven_rules(out) == [("forgiven_breach", "segment_control", f"{path}, line 3")]
+    assert cli.main(["check", "--strict", str(path)]) == 1
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("run_id", ["r" * 65, "\xe9" * 33], ids=["65 bytes", "33 two-byte characters"])
+def test_a_run_id_over_64_bytes_is_forgiven(capsys, tmp_path, run_id):
+    """FLED-0128: § 4.2 limits `run_id` to 64 bytes, which releases
+    before it did not, so schema 1 warns `forgiven_breach`, rule
+    `run_id_length`, once, on the header's line; exit 0, and --strict
+    fails. Bytes are counted, not characters."""
+    path = edited(tmp_path, with_run_id(run_id))
+    code, out = run_check(capsys, path)
+    assert (code, found(out)) == (0, [])
+    assert forgiven_rules(out) == [("forgiven_breach", "run_id_length", f"{path}, line 1")]
+    assert cli.main(["check", "--strict", str(path)]) == 1
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("run_id", ["r" * 64, "\xe9" * 32], ids=["64 bytes", "32 two-byte characters"])
+def test_a_run_id_of_64_bytes_is_not_warned(capsys, tmp_path, run_id):
+    """FLED-0128: 64 bytes is within the limit."""
+    path = edited(tmp_path, with_run_id(run_id))
+    code, out = run_check(capsys, path)
+    assert (code, found(out), out["warnings"]) == (0, [], [])
+
+
 @pytest.mark.parametrize(("edit", "shown"), [
     (FORGIVEN["a static number past a double"], {"p": {"draws": "1e400"}}),
     (FORGIVEN["a static whole number past a double"], {"draws": "1" + "0" * 400}),

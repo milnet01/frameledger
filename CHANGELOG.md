@@ -22,6 +22,17 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   The writer kit's `frame-hole` case now closes with 5 frames, where it
   said 6 (FLED-0108).
 
+- `check` warns `forgiven_breach` on a segment holding a control
+  character, such as a tab, with rule `segment_control`, and on a
+  `run_id` over 64 bytes, with rule `run_id_length`. The format now
+  says a writer must not write either. Earlier releases read such files,
+  so they still pass `check`; `check --strict` fails on them
+  (FLED-0128).
+- The format spec says what a writer built from it alone had to guess:
+  a segment splits at its first colon, `ext.` counts in a category's
+  32 bytes, fields are written plainly, zero is `0.000`, and the header
+  and static line are each one line (FLED-0128).
+
 - The tests break the sample run files thousands of ways and check that
   each broken file gives a list of format breaches, or an error saying it
   cannot be read, and never a crash (FLED-0047).
