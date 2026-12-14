@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=130 -->
+<!-- ants-roadmap-id-high-water: FLED=131 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3559,3 +3559,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** See frameledger used by a game made by someone other than its three first users.
   Kind: feature.
   Source: engine-answers-2026-12-10.
+
+- 💭 [FLED-0131] **An engine names which extra keys make two ledgers comparable.**
+  frameledger reads a header's extra only as an object, so compare sets two ledgers side by side whatever their extra says. ExperiRays' first case: EXRAY-0010 § 4.5's extra.timing is raised whenever a change moves wall, cpu_span or gpu_span for the same work, and its rows must not be compared across two timings. Asked by ExperiRays (2026-12-14), for Vestige, UT Ants and DOOM Ants to decide whether frameledger should check this and how an engine names such keys.
+  **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
+  Kind: feature.
+  Source: experirays-2026-12-14.
