@@ -65,7 +65,20 @@ FIRST_FROZEN = (0, 8, 0)  # § 4.7: from this release, every release freezes its
 # reports: a key path, `$defs/NAME: VALUE` for a value a closed set gained,
 # `$defs/NAME` for a set no longer closed, or `sample NAME` for a sample
 # that is gone. Only the listed failure is let off (§ 4.7).
-DELIBERATE_BREAKS: list[tuple[str, str, str, str]] = []
+DELIBERATE_BREAKS: list[tuple[str, str, str, str]] = [
+    ("0.8.0", "alternate", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
+    ("0.8.0", "compare", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "alternate", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "compare", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
+    ("0.8.0", "budget", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "budget", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.8.0", "alternate", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.8.0", "bisect", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.8.0", "compare", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "alternate", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "bisect", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "compare", "$defs/statistic: 'min'", "a new value in a closed set (FLED-0137)"),
+]
 
 
 freeze_schemas = load_script("freeze_schemas")

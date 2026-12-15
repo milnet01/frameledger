@@ -7,8 +7,9 @@ statistic here rounds.
 from __future__ import annotations
 
 
-# The percentile rank each statistic a command can judge stands for.
-RANKS = {"median": 50, "p99": 99}
+# The percentile rank each statistic a command can judge stands for. The
+# nearest rank 0 is the smallest value, the best of N repeats (FLED-0137).
+RANKS = {"median": 50, "p99": 99, "min": 0}
 
 
 def percentile(values: list[int], p: int) -> int:

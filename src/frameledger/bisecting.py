@@ -36,7 +36,7 @@ class Wanted(NamedTuple):
     frames with no segment."""
     category: str
     name: str
-    statistic: str  # "median" or "p99"
+    statistic: str  # "median", "p99" or "min"
     depth: int | None  # None: the one depth every run has the name at
     kind: str | None
     segment: str | None

@@ -42,8 +42,8 @@ def test_same_build_and_known_slowdown(capsys, tmp_path):
 
 def test_pass_judged_by_own_spread(capsys, tmp_path):
     """INV-31: a pass that moved is found though the frame total is too
-    noisy to judge (S16); a noisy total alone is inconclusive, unless its
-    segment kind has under 100 measured frames."""
+    noisy to judge (S16); a noisy total alone is inconclusive, and so is
+    one whose only segment kind has under 100 measured frames (FLED-0137)."""
     def sets(old_opaque, new_opaque, frames=120):
         def make(walls, opaques, start):
             return [run_text(alike(o, wall=w, gpu_span=25.0), frames=frames, run_id=f"r{start}{i}",
@@ -63,8 +63,8 @@ def test_pass_judged_by_own_spread(capsys, tmp_path):
     assert (code, result["verdict"]) == (2, "inconclusive")
 
     code, result = compare(capsys, tmp_path, *sets([18.2, 18.25, 18.3], [18.2, 18.25, 18.3], 100))
-    assert (code, result["verdict"]) == (0, "pass")
-    assert any("view" in s and "100" in s for s in result["summary"])
+    assert (code, result["verdict"]) == (2, "inconclusive")
+    assert any(s.startswith("Every segment kind is short") and "view" in s for s in result["summary"])
 
 
 def test_floor(capsys, tmp_path):

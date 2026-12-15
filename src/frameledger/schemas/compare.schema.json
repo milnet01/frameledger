@@ -604,9 +604,10 @@
     "statistic": {
       "enum": [
         "median",
-        "p99"
+        "p99",
+        "min"
       ],
-      "description": "How a run's frames become one value: the median or the 99th percentile, nearest-rank. A closed set."
+      "description": "How a run's frames become one value: the median, the 99th percentile, nearest-rank, or the smallest. A closed set; a budget line takes only median or p99."
     },
     "set": {
       "enum": [
@@ -845,6 +846,20 @@
             "type": "integer"
           },
           "description": "Each new run's count of frames holding the measure, in run order."
+        },
+        "old_medians": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "On a min entry only: each old run's median of the measure, in run order, so a min far below it is seen."
+        },
+        "new_medians": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "On a min entry only: each new run's median of the measure, in run order, so a min far below it is seen."
         },
         "old_centre": {
           "type": "number",

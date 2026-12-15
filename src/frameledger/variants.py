@@ -29,6 +29,8 @@ NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")
 # three, to tell --base from --variant NAME: a side added there joins here.
 RESERVED = (BASE, "old", "new")
 DEFAULT_RANK_MEASURE = "frame/wall"
+# Warnings a variant's compare may give about a base run, said once with the base's.
+BASE_RUN_CODES = ("outlier_run", "min_far_below_median")
 
 
 def check_names(names: list[str]) -> None:
@@ -173,12 +175,13 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
 
 
 def _base_outliers(judged_all: list[_Judged], base_names: set[str]) -> list[ledger.Notice]:
-    """Each `outlier_run` warning that names a base run, once. A variant's
-    compare gives it where that variant's frame/wall is noisy, in the same
-    words whichever variant that is (DOOM Ants)."""
-    found = dict.fromkeys(w["message"] for j in judged_all for w in j.warnings
-                          if w["code"] == "outlier_run" and w["message"].split(" ", 1)[0] in base_names)
-    return [ledger.Notice("outlier_run", message) for message in found]
+    """Each `outlier_run` and `min_far_below_median` warning that names a
+    base run, once. A variant's compare gives an outlier_run where that
+    variant's frame/wall is noisy, and either in the same words whichever
+    variant that is (DOOM Ants)."""
+    found = dict.fromkeys((w["code"], w["message"]) for j in judged_all for w in j.warnings
+                          if w["code"] in BASE_RUN_CODES and w["message"].split(" ", 1)[0] in base_names)
+    return [ledger.Notice(code, message) for code, message in found]
 
 
 def _own_notices(judged: _Judged, base_warnings: list[dict]) -> list[ledger.Notice]:
@@ -263,8 +266,8 @@ def _rank_sentence(base_runs: list[ledger.Run], rank_measure: compare.Measure | 
     variant's `unmatched`, so none has a rank entry (Vestige)."""
     if rank_measure is None:
         return f"Nothing is ranked: no base run has {named_measures[0] if named_measures else DEFAULT_RANK_MEASURE}."
-    p99_of = compare.p99_to_compute([(rank_measure.category, rank_measure.name, rank_measure.statistic)])
-    taken = [compare.run_values(run, p99_of=p99_of) for run in base_runs]
+    extra = compare.extra_to_compute([(rank_measure.category, rank_measure.name, rank_measure.statistic)])
+    taken = [compare.run_values(run, extra=extra) for run in base_runs]
     values = [values[rank_measure].value for values in taken if rank_measure in values]
     fields = {"segment_kind": rank_measure.kind, "category": rank_measure.category, "name": rank_measure.name,
               "statistic": rank_measure.statistic}

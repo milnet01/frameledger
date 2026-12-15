@@ -285,9 +285,9 @@ def _add_compare_flags(command) -> None:
     command.add_argument("--max-gpu-busy", type=_share(100), default=compare.DEFAULT_LIMITS.max_gpu_busy,
                          metavar="P", help="a run whose gpu_busy_pct.peak, the GPU percent other programs "
                          f"used, is above this was taken under load (default {compare.DEFAULT_LIMITS.max_gpu_busy})")
-    command.add_argument("--measure", action="append", default=[], metavar="CATEGORY/NAME[:median|:p99]",
+    command.add_argument("--measure", action="append", default=[], metavar="CATEGORY/NAME[:median|:p99|:min]",
                          help="judge only this measure, and show each run's value of it; :p99 judges its "
-                         "99th percentile; give it once per measure")
+                         "99th percentile, :min its smallest value; give it once per measure")
     _add_all_frames(command)
     _add_output_flags(command)
 
@@ -333,8 +333,8 @@ def _add_bisect(commands) -> None:
     frames.add_argument("--kind", metavar="KIND", help="judge the frames of this segment kind")
     frames.add_argument("--segment", metavar="KIND:ID", help="judge the frames of this one segment")
     frames.add_argument("--unsegmented", action="store_true", help="judge the frames with no segment")
-    bisect.add_argument("--statistic", choices=("median", "p99"), default="median",
-                        help="p99 is for frame/wall only (default median)")
+    bisect.add_argument("--statistic", choices=("median", "p99", "min"), default="median",
+                        help="min is the smallest value; p99 and min are not for a mem measure (default median)")
     bisect.add_argument("--depth", type=_whole, metavar="D", help="the depth, where a name has two")
     bisect.add_argument("--bad-above", type=_value, metavar="X", help="bad when the value is above X")
     bisect.add_argument("--good", nargs="+", metavar="FILE", help=f"at least {bisecting.FEWEST_REFERENCES} "
@@ -1011,13 +1011,15 @@ def _named(measures: list[str]) -> tuple[str, ...]:
 
 def _parse_measure(text: str) -> tuple[str, str, str | None]:
     """A --measure's category, name and statistic: a frame measure § 4.10
-    judges, a cpu or gpu pass, or a mem name, and after a `:` median or
-    p99, or None for the measure's own (FLED-0076). A name holds no `:`."""
+    judges, a cpu or gpu pass, or a mem name, and after a `:` median,
+    p99 or min, or None for the measure's own (FLED-0076, FLED-0137). A
+    name holds no `:`."""
     category, name, statistic = compare.split_named(text)
     if statistic is not None and statistic not in stats.RANKS:
-        raise ledger.LedgerError(f"--measure {text}: the statistic after ':' must be median or p99")
-    if category == "mem" and statistic == "p99":
-        raise ledger.LedgerError(f"--measure {text}: a mem measure is judged by its median, so it has no p99")
+        raise ledger.LedgerError(f"--measure {text}: the statistic after ':' must be median, p99 or min")
+    if category == "mem" and statistic in compare.EXTRA_STATISTICS:
+        raise ledger.LedgerError(f"--measure {text}: a mem measure is judged by its median, so it has no "
+                                 f"{statistic}")
     _parse_name(text.partition(":")[0], text, (*compare.JUDGED_FRAME_NAMES, *compare.NAMED_FRAME_NAMES))
     return category, name, statistic
 
@@ -1193,8 +1195,9 @@ def _wanted(args: argparse.Namespace) -> bisecting.Wanted:
     if ":" in args.measure:
         raise ledger.LedgerError(f"--measure {args.measure}: bisect takes --statistic, not a ':' suffix")
     category, name = _parse_name(args.measure, args.measure)
-    if args.statistic == "p99" and category == "mem":
-        raise ledger.LedgerError("--statistic p99 is not for a mem measure, which is judged by its median")
+    if args.statistic != "median" and category == "mem":
+        raise ledger.LedgerError(f"--statistic {args.statistic} is not for a mem measure, which is judged by its "
+                                 "median")
     if category == "frame" and args.depth is not None:
         raise ledger.LedgerError("--depth picks a pass's depth; a frame measure has none")
     if args.kind is not None and ":" in args.kind:

@@ -26,6 +26,9 @@ SCHEMA = 1
 KEYWORD = "# frameledger-budget"
 COLUMNS = "category,name,kind,depth,statistic,limit_ms"
 EVERY_KIND = "*"
+# A budget line's statistics: a closed set, so min, which compare and bisect
+# take, would need budget schema 2 (FLED-0040 § 4.5).
+STATISTICS = ("median", "p99")
 ANY_DEPTH = -1  # for _kinds: a pass at whatever depth; a row's depth is 0 or more
 FRAME = "frame"  # a span line's category
 SPANS = tuple(run_report.SPAN.values())  # the frame measures a span line may budget (FLED-0077)
@@ -145,7 +148,7 @@ def _budget(text: str, number: int, path: str) -> Budget:
                   f"'{EVERY_KIND}', or empty")
     if depth and not DEPTH_RE.fullmatch(depth):
         raise bad(f"depth '{quoting.clip(depth)}' must be a whole number of at most nine digits, or empty")
-    if statistic not in stats.RANKS:
+    if statistic not in STATISTICS:
         raise bad(f"statistic '{quoting.clip(statistic)}' must be median or p99")
     parts = LIMIT_RE.fullmatch(limit)
     thousandths = 0

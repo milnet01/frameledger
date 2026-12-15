@@ -27,7 +27,7 @@ FIRST_WARNINGS = ("rows_dropped", "unfinished")
 # Warnings that tell the reader to act on the run each names, so every one
 # has its sentence and none is counted as "more like it" (DOOM Ants); and
 # too_few_for_low, whose sentence is the only place its kind is named (ExperiRays).
-EACH_SAID = ("outlier_run", "noisy_run", "too_few_for_low")
+EACH_SAID = ("outlier_run", "noisy_run", "too_few_for_low", "min_far_below_median")
 # § 4.9: below this many frames in a kind, both 0.1% lows are its slowest frame's time.
 LOW_FRAMES = 1000
 THOUSANDTH = Decimal("0.001")

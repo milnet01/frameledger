@@ -251,12 +251,12 @@ def _segment(measure: dict, old: list[ledger.Run], new: list[ledger.Run]) -> str
     if measure["segment_kind"] is None:
         return None
     wanted = (measure["category"], measure["name"], measure["depth"], measure["statistic"])
-    p99_of = compare.p99_to_compute([(measure["category"], measure["name"], measure["statistic"])])
+    extra = compare.extra_to_compute([(measure["category"], measure["name"], measure["statistic"])])
     sides = []
     for runs in (old, new):
         values: dict[str, list[int]] = defaultdict(list)
         for run in runs:
-            for m, taken in compare.run_values(run, by_segment=True, p99_of=p99_of).items():
+            for m, taken in compare.run_values(run, by_segment=True, extra=extra).items():
                 if (m.kind and run_report.segment_kind(m.kind) == measure["segment_kind"]
                         and (m.category, m.name, m.depth, m.statistic) == wanted):
                     values[m.kind].append(taken.value)

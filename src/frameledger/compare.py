@@ -41,6 +41,10 @@ JUDGED_FRAME_NAMES = ("cpu_span", "gpu_span", "wall")
 # median and 99th percentile, as frame/wall (§ 4.10, FLED-0132).
 NAMED_FRAME_MEASURES = (("shown_interval", "median"), ("shown_interval", "p99"))
 NAMED_FRAME_NAMES = ("shown_interval",)
+# Statistics a run's values hold only when a --measure suffix asks for them:
+# a pass's or shown_interval's 99th percentile (FLED-0076), and any
+# measure's minimum, the best of N repeats (FLED-0137).
+EXTRA_STATISTICS = ("p99", "min")
 # Compare-blocking only when frame/shown_interval is named: two sources
 # time two different moments (§ 4.10).
 SHOWN_BLOCKING = "shown_clock"
@@ -164,6 +168,14 @@ def asked_statistics(named_measures: tuple[str, ...]) -> set[tuple[str, str, str
             for judged in statistics_of(category, name, statistic)}
 
 
+def wall_statistic(asked: set[tuple[str, str, str]]) -> str:
+    """The frame/wall statistic step 3 and outlier_run judge (§ 4.10): its
+    min when --measure keeps frame/wall:min and not its median, so a phase
+    judged on its best repeat can be noisy (FLED-0137); else its median."""
+    kept = {statistic for category, name, statistic in asked if (category, name) == ("frame", "wall")}
+    return "min" if "min" in kept and "median" not in kept else "median"
+
+
 def p99_by_suffix(named_measures: tuple[str, ...]) -> set[tuple[str, str]]:
     """Each (category, name) named with :p99. Only such a 99th percentile
     needs P99_NEEDS_FRAMES: a bare frame/wall's has no minimum (§ 4.10)."""
@@ -171,10 +183,11 @@ def p99_by_suffix(named_measures: tuple[str, ...]) -> set[tuple[str, str]]:
             if statistic == "p99"}
 
 
-def p99_to_compute(measures) -> frozenset[tuple[str, str]]:
-    """run_values' `p99_of` for (category, name, statistic) `measures`:
-    each one judged by its 99th percentile."""
-    return frozenset((category, name) for category, name, statistic in measures if statistic == "p99")
+def extra_to_compute(measures) -> frozenset[tuple[str, str, str]]:
+    """run_values' `extra` for (category, name, statistic) `measures`:
+    each one judged by a statistic run_values gives only when asked, a
+    99th percentile or a minimum."""
+    return frozenset(measure for measure in measures if measure[2] in EXTRA_STATISTICS)
 
 
 def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, str], floors: Floors,
@@ -225,21 +238,26 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     incomplete = _incomplete_sentences(runs)
     loaded = load_sentences(runs, limits)
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
-    measures, unmatched, absent, outliers = _judge_all(runs, floors, called, named_measures, asked, suffixed)
-    notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + outliers
+    wall = wall_statistic(asked)
+    measures, unmatched, absent, run_warnings = _judge_all(runs, floors, called, named_measures, asked, suffixed, wall)
+    notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + run_warnings
     shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
-    short = _short_kinds(runs)
-    verdict, sentences, reason = _verdict(incomplete, loaded, measures, short, bool(named_measures), unmatched,
-                                          _starved(suffixed, measures))
+    short, every_kind_short = _short_kinds(runs)
+    skipped = [] if every_kind_short else short  # step 3 skips a short kind only beside a judged one (FLED-0137)
+    verdict, sentences, reason = _verdict(incomplete, loaded, measures, skipped, bool(named_measures), unmatched,
+                                          _starved(suffixed, measures), wall)
     summary += sentences + _too_few_sentences(measures)
-    if short and (not named_measures or ("frame", "wall", "median") in asked):
+    if short and (not named_measures or ("frame", "wall", wall) in asked):
         # Straight after the verdict, which it explains (Vestige); without
         # frame/wall judged, step 3 skips nothing, so nothing to explain.
-        summary.append(f"Some run has fewer than {trust.FEWEST_FRAMES} frame/wall values in "
-                       f"{run_report.kinds_phrase(short)}, so a noisy frame time there cannot make the compare "
-                       "inconclusive.")
+        phrase = run_report.kinds_phrase(short)
+        summary.append(f"Every segment kind is short: some run has fewer than {trust.FEWEST_FRAMES} frame/wall "
+                       f"values in {phrase}, so none is skipped, and a noisy frame time there makes the compare "
+                       "inconclusive." if every_kind_short else
+                       f"Some run has fewer than {trust.FEWEST_FRAMES} frame/wall values in {phrase}, so a noisy "
+                       "frame time there cannot make the compare inconclusive.")
     summary += _wall_sentences(measures)
     result = {
         "runs": run_list,
@@ -651,12 +669,12 @@ def shown(value: object, most: int = 20) -> str:
 
 
 def run_values(run: ledger.Run, by_segment: bool = False,
-               p99_of: frozenset[tuple[str, str]] = frozenset()) -> dict[Measure, Taken]:
+               extra: frozenset[tuple[str, str, str]] = frozenset()) -> dict[Measure, Taken]:
     """One value per measure for one run, in thousandths, with the frames
     it is over: the medians and the wall's 99th percentile, as `report`
-    gives them, and the 99th percentile of each (category, name) in
-    `p99_of` (FLED-0076). A mem measure's value is in MB, the others' in
-    ms. With by_segment, a Measure's kind is the whole segment (`view:3`),
+    gives them, and each (category, name, statistic) in `extra`, a 99th
+    percentile (FLED-0076) or a minimum (FLED-0137). A mem measure's
+    value is in MB, the others' in ms. With by_segment, a Measure's kind is the whole segment (`view:3`),
     and its value is over that segment's frames alone."""
     costs = run_report.costs(run, by_segment)
     values = {}
@@ -665,7 +683,8 @@ def run_values(run: ledger.Run, by_segment: bool = False,
         wanted_statistics = list(dict.fromkeys([*(judged for wanted, judged in (*FRAME_MEASURES,
                                                                                 *NAMED_FRAME_MEASURES)
                                                   if wanted == name),
-                                                *(["p99"] if ("frame", name) in p99_of else [])]))
+                                                *(statistic for category, wanted, statistic in sorted(extra)
+                                                  if (category, wanted) == ("frame", name))]))
         if not wanted_statistics:  # a frame row neither FRAME_MEASURES nor NAMED_FRAME_MEASURES judges
             continue
         ranks = [stats.RANKS[statistic] for statistic in wanted_statistics]
@@ -673,24 +692,27 @@ def run_values(run: ledger.Run, by_segment: bool = False,
             values[Measure(kind, "frame", name, 0, statistic)] = Taken(value, len(times))
     for (kind, category, name, depth), times in (*costs.pass_values.items(), *costs.mem_values.items()):
         values[Measure(kind, category, name, depth, "median")] = Taken(stats.median(times), len(times))
-        if (category, name) in p99_of:
-            p99 = stats.percentile(times, stats.RANKS["p99"])
-            values[Measure(kind, category, name, depth, "p99")] = Taken(p99, len(times))
+        for extra_category, extra_name, statistic in sorted(extra):
+            if (extra_category, extra_name) == (category, name):
+                value = stats.percentile(times, stats.RANKS[statistic])
+                values[Measure(kind, category, name, depth, statistic)] = Taken(value, len(times))
     return values
 
 
 def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_measures: tuple[str, ...] = (),
-               asked: set[tuple[str, str, str]] = frozenset(), suffixed: set[tuple[str, str]] = frozenset()
-               ) -> tuple[list[dict], list[dict], list[str], list[ledger.Notice]]:
+               asked: set[tuple[str, str, str]] = frozenset(), suffixed: set[tuple[str, str]] = frozenset(),
+               wall: str = "median") -> tuple[list[dict], list[dict], list[str], list[ledger.Notice]]:
     """Every measure all runs share, judged; those only some runs have;
-    the names in `named_measures` no run has; and an `outlier_run` warning
-    for each run that stands apart where the frame/wall median is noisy.
+    the names in `named_measures` no run has; and the warnings: an
+    `outlier_run` for each run that stands apart where the frame/wall
+    statistic step 3 judges, `wall`, is noisy, and a
+    `min_far_below_median` for each run's min under half its median.
     With `named_measures`, only the statistics `asked` holds count, at
     every depth and kind, the names matched exactly. A p99 named with a
     suffix, in `suffixed`, that any run holds in fewer than
     P99_NEEDS_FRAMES frames is `too_few`. `called` is each set's name in a
     warning."""
-    per_run = [run_values(r.run, p99_of=p99_to_compute(asked)) for r in runs]
+    per_run = [run_values(r.run, extra=extra_to_compute(asked)) for r in runs]
     absent = _absent(per_run, named_measures)
     tick = largest_tick(runs)
     measures, unmatched, outliers = [], [], []
@@ -714,14 +736,32 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
         judged = _judge(measure, old, new, frames["old"], frames["new"], floor, by_suffix)
         if by_suffix and min(frames["old"] + frames["new"]) < P99_NEEDS_FRAMES:
             judged["verdict"] = "too_few"
+        if measure.statistic == "min":
+            median = measure._replace(statistic="median")
+            medians = [values[median].value for values in per_run]
+            judged["old_medians"], judged["new_medians"] = ([v / 1000 for v, r in zip(medians, runs, strict=True)
+                                                             if r.set == label] for label in ("old", "new"))
+            outliers += [_min_notice(measure, r.name, values[measure].value, value)
+                         for r, values, value in zip(runs, per_run, medians, strict=True)
+                         if 2 * values[measure].value < value]
         measures.append(judged)
-        is_wall_median = (measure.category, measure.name, measure.depth, measure.statistic) == \
-            ("frame", "wall", 0, "median")
-        if is_wall_median and judged["verdict"] == "noisy":
+        is_judged_wall = (measure.category, measure.name, measure.depth, measure.statistic) == \
+            ("frame", "wall", 0, wall)
+        if is_judged_wall and judged["verdict"] == "noisy":
             outliers += [_outlier_notice(judged, called[label], [(name, taken.value) for name, taken in sets[label]],
                                          floor) for label in ("old", "new")]
     return (sorted(measures, key=_rank), sorted(unmatched, key=_rank), absent,
             [notice for notice in outliers if notice is not None])
+
+
+def _min_notice(measure: Measure, run: str, least: int, median: int) -> ledger.Notice:
+    """§ 4.10's `min_far_below_median`: a run's min under half its own
+    median, as when one repeat skipped its work (Vestige, FLED-0137)."""
+    unit = unit_of(measure.category)
+    return ledger.Notice("min_far_below_median",
+                         f"{run} has a {measure.category}/{measure.name} min in "
+                         f"{run_report.kinds_phrase([measure.kind])} of {least / 1000:.3f} {unit}, under half its "
+                         f"own median of {median / 1000:.3f} {unit}, so a repeat may have skipped its work")
 
 
 def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]],
@@ -857,30 +897,33 @@ def _rank(entry: dict) -> tuple:
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])
 
 
-def _short_kinds(runs: list[Named]) -> list[str | None]:
+def _short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
     """Segment kinds where some run has fewer than trust.FEWEST_FRAMES frames
     with a wall: their frame time is noisy almost every time (Vestige). A
-    run without the kind has 0 of them."""
+    run without the kind has 0 of them. And whether every kind is short,
+    as in a phase workload, where step 3 then skips none (FLED-0137)."""
     per_run = [Counter(run_report.segment_kind(ledger.frame_segment(rows))
                        for rows in r.run.frames.values() if ("frame", "wall") in rows) for r in runs]
     kinds = set().union(*per_run)
-    return sorted((k for k in kinds if min(c[k] for c in per_run) < trust.FEWEST_FRAMES),
-                  key=run_report.kind_order)
+    short = sorted((k for k in kinds if min(c[k] for c in per_run) < trust.FEWEST_FRAMES),
+                   key=run_report.kind_order)
+    return short, bool(short) and len(short) == len(kinds)
 
 
 def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], short: list,
              named: bool = False, unmatched: list[dict] | None = None,
-             starved: list[str] | None = None) -> tuple[str, list[str], str | None]:
+             starved: list[str] | None = None, wall: str = "median") -> tuple[str, list[str], str | None]:
     """§ 4.10's verdict, first match wins, the sentences saying it, and why
     it is inconclusive, or None. ms and MB never rank against each other,
     so slower passes and larger memory each get a sentence. `named` says
     --measure was given: then a compare that judged nothing cannot pass.
     `starved` names each :p99 measure with no entry judged (FLED-0076),
-    and whether some entry of it was too_few."""
+    and whether some entry of it was too_few. `wall` is the frame/wall
+    statistic step 3 judges; `short` the kinds it skips."""
     moved = {word: [m for m in measures if m["verdict"] == word]
              for word in ("slower", "larger", "faster", "smaller")}
     noisy_walls = [m for m in measures if (m["category"], m["name"], m["statistic"]) ==
-                   ("frame", "wall", "median") and m["verdict"] == "noisy"
+                   ("frame", "wall", wall) and m["verdict"] == "noisy"
                    and m["segment_kind"] not in short]
     if incomplete or loaded:
         # One reason only; the sentences before this name every run of
@@ -1017,8 +1060,7 @@ def joined(names, word: str = "and") -> str:
 
 
 def _label(measure: dict) -> str:
-    statistic = " p99" if measure["statistic"] == "p99" else " median"
-    return (f"{measure['category']}/{measure['name']}{statistic} in "
+    return (f"{measure['category']}/{measure['name']} {measure['statistic']} in "
             f"{run_report.kinds_phrase([measure['segment_kind']])}")
 
 

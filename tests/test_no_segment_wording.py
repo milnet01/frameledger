@@ -75,8 +75,8 @@ def test_compare_short_run_names_frames_with_no_segment(capsys, tmp_path):
     old = [run_text(short, f"o{i}", 2 * i) for i in range(3)]
     new = [run_text(short, f"n{i}", 2 * i + 1) for i in range(3)]
     _, result = compare(capsys, tmp_path, old, new)
-    assert any(s.startswith("Some run has fewer than 100 frame/wall values in frames with no segment, so")
-               for s in result["summary"]), result["summary"]
+    assert any(s.startswith("Every segment kind is short: some run has fewer than 100 frame/wall values in "
+                            "frames with no segment, so") for s in result["summary"]), result["summary"]
 
 
 def test_budget_unmatched_names_frames_outside_a_segment(capsys, tmp_path):

@@ -468,6 +468,13 @@ never a fixed simulation step; so the last frame of a run has no
 (below). A frame whose GPU result never arrived has no
 `frame/gpu_span` row.
 
+**A phase workload** times work that is not frames, such as a map
+bake (FLED-0137). Each segment kind is a phase and each frame one
+repeat of it. There a frame's `frame/wall` is the repeat's own time,
+without the time between phases, and `frame/cpu_span` repeats it for
+a phase run on the CPU. The analyser reads such a file as any other;
+§ 4.10's `:min` judges the best repeat.
+
 **Shown frames** (FLED-0132). `frame/shown_interval` is the time from
 the previous shown frame reaching the screen to this frame reaching it,
 as the header's `shown_clock` source reports it. Under pacing,
@@ -1168,14 +1175,14 @@ measure above is judged.
   takes it so but `bisect`, which refuses it (§ 4.11).
 
 **A measure's 99th percentile** (FLED-0076). `--measure
-CATEGORY/NAME:p99` judges the measure's 99th percentile, and
-`:median` its median alone. A bare name keeps what it kept before, so
+CATEGORY/NAME:p99` judges the measure's 99th percentile,
+`:median` its median alone, and `:min` its minimum, below. A bare name keeps what it kept before, so
 no verdict changes unless asked (UT Ants).
 
 - A run's value is the nearest-rank 99th percentile over the frames
   the measure appears in, in the entry's segment kind and at its depth,
   as `report`'s `p99_ms` is.
-- `:p99` on a `mem` name is exit 3, naming it: FLED-0076 asks for
+- `:p99` or `:min` on a `mem` name is exit 3, naming it: FLED-0076 asks for
   frame measures and passes, and a `mem` measure is judged by its
   median. So is any other suffix, such as `:p95`. Names hold no `:` (§ 4.4), so the
   suffix is never part of a name.
@@ -1205,6 +1212,26 @@ no verdict changes unless asked (UT Ants).
   `frame/wall` only when `frame/wall` is kept, and whenever every kept
   measure is unmatched (Vestige). Refusals, warnings, dropped rows, load and the static diff
   are unchanged.
+
+**A measure's minimum** (FLED-0137). `--measure CATEGORY/NAME:min`
+judges the measure's smallest value, the best of a phase's repeats
+(§ 4.4).
+
+- A run's value is the smallest over the frames the measure appears
+  in, in the entry's segment kind and at its depth. It needs no
+  fewest frames.
+- `frame/wall:min` and a bare `frame/wall` are two measures, so both
+  may be given.
+- A `:min` entry gives each run's median of the measure beside its
+  min, so a min far below it is seen: in JSON as `old_medians` and
+  `new_medians`, and in each run's values as `12.000 (median 12.240)`
+  (Vestige).
+- Where `frame/wall:min` is kept and its median is not, step 3 and
+  `outlier_run` judge the min in place of the median. Any other `:min`
+  entry, a pass's included, is reported and does not make the compare
+  inconclusive.
+- `:min` of `frame/shown_interval` on a paced run is a whole number
+  of refreshes, so it says little (DOOM Ants).
 
 **Judging a measure.** Arithmetic is exact, in fractions; JSON gives
 values in the measure's unit, ms or MB, rounded to four places, half
@@ -1267,12 +1294,15 @@ weighs one `slower` among them.
    run with its drop count, or with each peak above its limit:
    "new-2 was taken under load: load.peak 0.41, above 0.25."
 2. `fail` (exit 1) when any measure is `slower` or `larger`.
-3. `inconclusive` (exit 2) when the `frame/wall` median is `noisy` in
+3. `inconclusive` (exit 2) when the `frame/wall` median, or its min
+   as above, is `noisy` in
    any segment kind with at least 100 frames with a `frame/wall` in
    every run (§ 4.9's `too_few_frames` bound): re-run with more runs a
    set. A shorter kind, such as a loading stretch, is noisy almost
    every time; the summary names the kinds this step skipped
-   (Vestige). It is also inconclusive when nothing was judged, every
+   (Vestige). When every kind is that short, as in a phase workload
+   (§ 4.4), none is skipped, and the summary says so (FLED-0137). The
+   spread is the runs', so a kind of one frame a run still has one. It is also inconclusive when nothing was judged, every
    measure being in `unmatched`, with `--measure` or without it; with
    it, the summary names the kept measures (UT Ants). A compare never
    passes by judging nothing (ExperiRays). And it is inconclusive when
@@ -1296,9 +1326,10 @@ weighs one `slower` among them.
 - `mixed_build` — a set's runs differ in `commit` or `dirty`.
 - `override_unused`, above.
 - `outlier_run` — one run stands apart from the rest of its set
-  (FLED-0053). It is judged on the `frame/wall` median alone, in each
+  (FLED-0053). It is judged on the `frame/wall` statistic step 3
+  judges alone, in each
   segment kind where that measure is `noisy`, since only it can make
-  a compare inconclusive. A kind too short for step 3 is judged too,
+  a compare inconclusive. A kind step 3 skips is judged too,
   so there the warning can come with a `pass` (DOOM Ants). A set's highest or lowest run is named when
   the set's range is at least the floor and dropping the run cuts the
   range by more than half. So no more than one run of a set is named,
@@ -1328,6 +1359,10 @@ weighs one `slower` among them.
   quarter of them (the three engines). The quartile spread is in the
   result and is not judged. A run under the limit was calm; that does
   not show the machine is (UT Ants).
+- `min_far_below_median` — a run's value of a `:min` entry is under
+  half its own median of the measure there, as when a repeat skipped
+  its work (Vestige, FLED-0137). Each run has its own sentence, and
+  under § 4.16 a base run's is given once.
 - `load_differs` — the two sets' medians of `load.start` differ by more
   than 0.1.
 - `gpu_busy_differs` — the two sets' medians of `gpu_busy_pct.start`
@@ -1405,6 +1440,7 @@ is cut to fit, as a measure's name is (Vestige). The JSON adds nothing for it: `
   "min_ms", "min_mb", "min_pct", "max_load", "max_gpu_busy", "named_measures",
   "measures": [{"segment_kind", "category", "name", "depth", "statistic", "unit",
                 "old": [], "new": [], "old_frames": [], "new_frames": [],
+                "old_medians": [], "new_medians": [],
                 "old_centre", "new_centre",
                 "change", "change_pct", "spread", "floor", "verdict", "suffixed"}],
   "unmatched": [{"segment_kind", "category", "name", "depth", "statistic", "unit",
@@ -1431,7 +1467,9 @@ suffix included, and is empty without it. A measure's `suffixed` is
 true when a `--measure` named its statistic with a suffix (DOOM Ants). `old_frames` and
 `new_frames` give each run's frames holding the measure, in run order.
 `verdict` is the table's, or `too_few`.
-`statistic` is `median` or `p99`; `unit` is `ms` or `MB`, as under
+`old_medians` and `new_medians`, on a `min` entry only, give each run's
+median of the measure, in run order.
+`statistic` is `median`, `p99` or `min`; `unit` is `ms` or `MB`, as under
 § 4.11; `old` and `new` list the runs' values in run order; `change_pct` is the change over the old centre,
 in percent to two places, or null when the old centre is 0; `values`
 maps run names to values. Measures are ranked by segment kind, then
@@ -1447,7 +1485,7 @@ their changes are folded in.
 
 ```
 bisect --tested FILE… --measure CATEGORY/NAME (--kind KIND | --segment KIND:ID | --unsegmented)
-       [--statistic median|p99] [--depth D] [--override FIELD=REASON]… [--skip-straddle] [--all-frames]
+       [--statistic median|p99|min] [--depth D] [--override FIELD=REASON]… [--skip-straddle] [--all-frames]
        (--bad-above X | --good FILE… --bad FILE… [--min-ms M | --min-mb M] [--min-pct P])
 bisect --dry-run VALUE   with the same measure and mode flags, and no --tested
 ```
@@ -1508,9 +1546,9 @@ git bisect run sh -c 'make || exit 125; rm -f t1.csv t2.csv t3.csv; for i in 1 2
   Ants); `--unsegmented`, frames with no segment. A frame's segment is
   § 4.8's. A `KIND` holding `:`, or a `--segment` without both parts,
   is 128, since it would skip every commit (Vestige, DOOM Ants).
-- `--statistic` is `median`, the default, or `p99`, as § 4.10's
-  `:median` and `:p99` judge them (FLED-0076). `p99` on a `mem` measure
-  is 128.
+- `--statistic` is `median`, the default, `p99` or `min`, as § 4.10's
+  `:median`, `:p99` and `:min` judge them (FLED-0076, FLED-0137).
+  `p99` or `min` on a `mem` measure is 128.
 - `--depth D` picks the measure's depth; on a frame measure, which has
   no depth to pick, it is 128 (Vestige, UT Ants). Without it, the
   references must have the name at one and the same depth, or 128,
@@ -3384,8 +3422,9 @@ breaks.
   1.000, spread 7.700, floor 0.840). `gpu/opaque`: old 18.200, 18.250
   and 18.300, new 19.500, 19.550 and 19.600, so it is `slower`. Verdict `fail`, exit 1. Without the
   opaque change the verdict is `inconclusive`, exit 2. Without it, and
-  with every run holding 99 frames, the verdict is `pass` and the
-  summary names the skipped kind.
+  with every run holding 99 frames, the one kind is short, so none is
+  skipped (FLED-0137): `inconclusive` again, and the summary says every
+  kind is short. INV-147 holds a short kind skipped beside a long one.
   The spread is the wider set's range, whichever set that is. A kind
   missing from a run counts 0 frames there.
   *Test:* `tests/test_compare.py::test_pass_judged_by_own_spread`,
@@ -5313,6 +5352,54 @@ breaks.
   with neither row, exit 2; frame 400 holding both rows passes; every
   application frame not shown, no "no shown data".
   *Breaks when:* any of those differs.
+- **INV-146** — `compare --measure CATEGORY/NAME:min` judges each
+  run's smallest value of the measure in each kind, and gives each
+  run's median beside it; every mode taking `--measure` takes it, and
+  `bisect` takes `--statistic min`; `:min` on a `mem` name is exit 3,
+  `--statistic min` on one is 128, and a budget line's `min` is
+  refused.
+  *Test:* `tests/test_phases.py::test_min_is_the_best_repeat`, three
+  old and three new runs of three phases, five repeats each, the new
+  shadow-mask phase 10% faster: under `frame/wall:min` exit 0, its
+  entry `faster` with each old run's best repeat and its median, the
+  text naming `frame/wall min` and `(median 5100.000)`; without the
+  suffix no `min` entry. `tests/test_phases.py::test_min_in_every_mode`:
+  `--by-scene`, variants, `--baseline` and `alternate` give `min`
+  entries; `bisect --statistic min` is bad on the old runs and good on
+  the new. `tests/test_phases.py::test_min_refusals`: the three
+  refusals.
+  *Breaks when:* a run's value is not its smallest, a mode drops the
+  suffix, or a refusal goes.
+- **INV-147** — When every segment kind has fewer than 100 frames with
+  a `frame/wall` in some run, step 3 skips none of them: a noisy
+  `frame/wall` makes the compare inconclusive, and the summary says
+  every kind is short. Beside a kind of 100 frames, a short kind is
+  still skipped.
+  *Test:* `tests/test_phases.py::test_every_kind_short_is_judged`,
+  three phases of five repeats, the new lighting phase scaled 0.9, 1.1
+  and 1.0: exit 2, and 2 under `--by-scene`; with 150 frames of
+  `view:1` added to every run, exit 0, lighting `noisy`, and the
+  summary naming the skipped kinds.
+  *Breaks when:* an all-short compare passes on noise, or a short kind
+  beside a long one is judged.
+- **INV-148** — Step 3 judges `frame/wall`'s min when `frame/wall:min`
+  is kept and its median is not; with both kept, the median; a `:min`
+  on a pass never makes the compare inconclusive.
+  *Test:* `tests/test_phases.py::test_step_3_follows_the_kept_statistic`,
+  new runs whose best lighting repeat scatters and whose medians do
+  not: `frame/wall:min` exit 2; `frame/wall` with `frame/wall:min`
+  exit 0, the min `noisy`; `cpu/bake:min` exit 0, `noisy`.
+  *Breaks when:* any of those differs.
+- **INV-149** — Where a `:min` entry is judged, a run whose min is
+  under half its own median warns `min_far_below_median`, naming the
+  run, both values and the kind; under § 4.16 a base run's is given
+  once.
+  *Test:* `tests/test_phases.py::test_min_far_below_median_warns`, old-1's
+  best lighting repeat 5000 ms against a median of 12240 ms: one
+  warning, its message whole; none without `:min`; with two variants,
+  one.
+  *Breaks when:* it is missed, given where no min is judged, or given
+  once per variant.
 
 ## 6. Failure modes
 
@@ -5389,6 +5476,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0128: INV-137.
 - FLED-0056: INV-138 and INV-139.
 - FLED-0132: INV-140 to INV-145, and INV-139 as amended.
+- FLED-0137: INV-146 to INV-149.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5597,6 +5685,10 @@ it on each release they pin.
 | INV-143 | `tests/test_shown.py::test_compare_shown` |
 | INV-144 | `tests/test_shown.py::test_floor_shown` |
 | INV-145 | `tests/test_shown.py::test_generated_shown` |
+| INV-146 | `tests/test_phases.py::test_min_is_the_best_repeat`, `tests/test_phases.py::test_min_in_every_mode`, `tests/test_phases.py::test_min_refusals` |
+| INV-147 | `tests/test_phases.py::test_every_kind_short_is_judged` |
+| INV-148 | `tests/test_phases.py::test_step_3_follows_the_kept_statistic` |
+| INV-149 | `tests/test_phases.py::test_min_far_below_median_warns` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

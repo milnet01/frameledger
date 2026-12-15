@@ -699,6 +699,45 @@ frameledger never writes the baseline file. To renew it, keep a
 session's run files and list them. Renew it when those warnings
 appear, or when you accept a build's new times as the normal.
 
+### Timing work that is not frames
+
+Work that is not frames, such as a map bake, can be compared too. Give
+each phase a segment kind of its own, and write one frame per repeat
+of the phase:
+
+```text
+bake1,lighting:1,10,frame,wall,0,12014.168
+bake1,lighting:1,10,frame,cpu_span,0,12014.168
+bake1,lighting:1,11,frame,wall,0,12046.405
+bake1,lighting:1,11,frame,cpu_span,0,12046.405
+```
+
+A frame's `frame/wall` is the repeat's own time, without the time
+between phases. Every frame needs a `frame/cpu_span`, so a phase run
+on the CPU writes the same time there; the repeat is not a mistake.
+
+Compare each phase on its best repeat:
+
+```sh
+frameledger alternate --old './old/bake --repeats 5 --log={run}' --new './new/bake --repeats 5 --log={run}' --out ab --measure frame/wall:min
+```
+
+`:min` judges each run's smallest `frame/wall` in each phase, and the
+set's centre is the median of those. Without `--measure`, the
+`cpu_span` copy is judged as well, and the 99th percentile of five
+repeats is the slowest one. Each run's min is shown beside its median.
+A run whose min is under half its median warns
+`min_far_below_median`: a repeat may have skipped its work.
+
+A phase has too few frames to skip as a loading stretch is skipped.
+When no segment kind has 100 frames in every run, a noisy phase makes
+the compare inconclusive; that is by design. Views of a game written
+as `view:1`, `view:2` and so on are one kind, `view`, so twenty
+60-frame views make 1200 frames and are judged as before.
+
+`:min` of `frame/shown_interval` on a paced run is a whole number of
+refreshes, so it says little.
+
 ### Reading a compare
 
 For each measure, compare takes each build's median across its runs,

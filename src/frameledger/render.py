@@ -405,8 +405,11 @@ def _per_run_table(compared: dict) -> Table:
     for measure in measures:
         counted = _suffixed_p99(measure)
         frames = measure["old_frames"] + measure["new_frames"]
-        for row, value, held in zip(rows, measure["old"] + measure["new"], frames, strict=True):
-            row.append(f"{value:.3f} ({held})" if counted else f"{value:.3f}")
+        # A min shows its run's median beside it, so a broken repeat is seen (Vestige, FLED-0137).
+        medians = measure.get("old_medians", []) + measure.get("new_medians", []) or [None] * len(frames)
+        for row, value, held, median in zip(rows, measure["old"] + measure["new"], frames, medians, strict=True):
+            row.append(f"{value:.3f} ({held})" if counted else
+                       f"{value:.3f} (median {median:.3f})" if median is not None else f"{value:.3f}")
     return Table("Each run's value of each named measure (ms; mem in MB):",
                  [Column("run"), *(Column(header, right=True) for header in _per_run_headers(measures))],
                  rows, text_layout=_per_run_text)
@@ -471,8 +474,9 @@ def _verdict_cell(measure: dict) -> str:
 
 
 def _measure_label(measure: dict) -> str:
-    """`gpu/opaque`, or `gpu/opaque p99`: a median goes unsaid."""
-    return f"{measure['category']}/{measure['name']}" + (" p99" if measure["statistic"] == "p99" else "")
+    """`gpu/opaque`, `gpu/opaque p99` or `gpu/opaque min`: a median goes unsaid."""
+    statistic = measure["statistic"]
+    return f"{measure['category']}/{measure['name']}" + ("" if statistic == "median" else f" {statistic}")
 
 
 def _row_name(measure: dict) -> str:

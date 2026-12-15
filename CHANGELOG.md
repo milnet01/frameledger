@@ -44,6 +44,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   each broken file gives a list of format breaches, or an error saying it
   cannot be read, and never a crash (FLED-0047).
 
+- `compare --measure CATEGORY/NAME:min` judges a measure's smallest
+  value in each run, the best of N repeats, and `bisect --statistic
+  min` bisects on it. So a workload that is not frames, such as a map
+  bake's phases, can be compared: a segment kind a phase, a frame a
+  repeat of it. Where a min is judged, each run's value shows its median
+  beside it, and a run whose min is under half its median warns
+  `min_far_below_median`. The guide's "Timing work that is not frames"
+  says how (FLED-0137, asked by UT Ants).
+
 ### Fixed
 
 - `check --expect` on a run file with a line that is not UTF-8 lists
@@ -173,6 +182,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- **Breaking:** `statistic` in `compare`'s, `alternate`'s and
+  `bisect`'s JSON result may be `min`, a new value in a closed set
+  (FLED-0137). Only a run asked for with `:min` or `--statistic min`
+  gives it.
+- **Breaking:** a compare in which every segment kind has fewer than
+  100 frames with a `frame/wall` in some run judges each kind's frame
+  time, so a noisy one makes it inconclusive, where it passed. A short
+  kind beside a longer one is still skipped (FLED-0137, agreed by
+  Vestige, UT Ants and DOOM Ants).
 - `compare --variants`' table title says its "measure" column holds the
   verdict of the measure the variants are ranked by, not that measure's
   name (FLED-0115, decided by Vestige, UT Ants and DOOM Ants).

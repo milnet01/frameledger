@@ -294,9 +294,10 @@
     "statistic": {
       "enum": [
         "median",
-        "p99"
+        "p99",
+        "min"
       ],
-      "description": "How a run's frames become one value: the median or the 99th percentile, nearest-rank. A closed set."
+      "description": "How a run's frames become one value: the median, the 99th percentile, nearest-rank, or the smallest. A closed set; a budget line takes only median or p99."
     }
   }
 }

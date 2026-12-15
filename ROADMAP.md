@@ -3675,7 +3675,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 💭 [FLED-0137] **Non-frame workloads: one row per run of a phase, compared.**
+- 🚧 [FLED-0137] **Non-frame workloads: one row per run of a phase, compared.**
   UT Ants, 2026-12-15: a bake A/B (old/new/old/new, best of N per
   phase: name, shadow-mask...) is timed and tabled by hand. Encode
   it as segment kind = phase, one frame per run of it, frame/wall =
@@ -3684,6 +3684,17 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   then add what is missing: a min (best of N) statistic, and docs.
   Rank 2026-12-15 (all three engines): 1st. UT Ants would use it now for
   bake A/B; best of N is the figure they compare on.
+  2026-12-15: encoding proved with real files (works; a noisy phase
+  passed, no best of N). Plan agreed by Vestige, UT Ants and DOOM Ants,
+  ExperiRays' cold read folded: :min for --measure and bisect
+  --statistic min, each run's median beside its min,
+  min_far_below_median; step 3 judges every kind when none has 100
+  frames, and frame/wall's min when only it is kept; budget files keep
+  median and p99. Two breaking changes, agreed by each engine 2026-12-15
+  to ship in 1.0.0 (support-policy.md): statistic gains min (Vestige
+  yes, UT Ants yes, DOOM Ants yes), and an all-short compare goes
+  inconclusive on noise (Vestige yes, UT Ants yes, DOOM Ants yes).
+  Built; out for review.
   **Layman:** Timings that are not frames, such as how long a map bake takes, can be compared between two builds.
   Kind: feature.
   Source: ut-ants-2026-12-15.
