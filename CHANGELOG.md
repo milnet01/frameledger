@@ -14,6 +14,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `report` gives each segment kind's lows: the frame rate of its
+  slowest frames, four ways, each named by how it is taken: `1% low
+  (p99)`, `1% low (mean of slowest 1%)`, `0.1% low (p99.9)` and
+  `0.1% low (mean of slowest 0.1%)`, with the ms each comes from. A
+  kind under 1000 frames warns `too_few_for_low`. The JSON result
+  gains `lows` (FLED-0056).
+
 - `check` warns `frame_count` when the close line's frame count differs
   from how many frames the rows name, as when an engine loses rows
   without counting them. Dropped rows excuse a count too high, never one

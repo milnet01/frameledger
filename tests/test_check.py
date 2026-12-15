@@ -692,7 +692,7 @@ def test_a_warning_given_per_row_is_given_once_per_file(capsys, tmp_path):
     assert cli.main(["report", "--json", str(path)]) == 0
     report = json.loads(capsys.readouterr().out)
     assert [(w["code"], w.get("count"), w["message"].endswith("(1 more like it)"))
-            for w in report["warnings"] if w["code"] != "too_few_frames"] == [
+            for w in report["warnings"] if w["code"] not in ("too_few_frames", "too_few_for_low")] == [
         ("negative_value", 2, True), ("unknown_frame_name", None, False)]
     assert "Warning: gpu/shadows is negative (-4.000) on frame 0, which points to a clock fault " \
            "(1 more like it)." in report["summary"]

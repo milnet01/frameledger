@@ -12,7 +12,7 @@ the path, line endings or row order. So warnings name the frame instead.
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import ledger
 import stats
@@ -25,8 +25,12 @@ FRAME_ORDER = ["cpu_span", "gpu_span", "wall", "fence_wait", "present_wait"]
 # § 4.8: dropped rows and an unfinished run open the sentences, before other warnings.
 FIRST_WARNINGS = ("rows_dropped", "unfinished")
 # Warnings that tell the reader to act on the run each names, so every one
-# has its sentence and none is counted as "more like it" (DOOM Ants).
-EACH_SAID = ("outlier_run", "noisy_run")
+# has its sentence and none is counted as "more like it" (DOOM Ants); and
+# too_few_for_low, whose sentence is the only place its kind is named (ExperiRays).
+EACH_SAID = ("outlier_run", "noisy_run", "too_few_for_low")
+# § 4.9: below this many frames in a kind, both 0.1% lows are its slowest frame's time.
+LOW_FRAMES = 1000
+THOUSANDTH = Decimal("0.001")
 
 
 def report(run: ledger.Run) -> dict:
@@ -41,12 +45,14 @@ def report(run: ledger.Run) -> dict:
         "passes": passes,
         "frame_times": costs.frame_times(),
         "pacing": _pacing(run),
+        "lows": _lows(costs),
         "bound_by": _bound_by(run),
         "worst_frames": _worst_frames(run),
         "missing_gpu_frames": costs.missing_gpu,
         "static": run.static,
     }
-    notices = run.notices + trust.warnings(run, walled_frames(run))
+    # too_few_for_low is report's alone and last in § 4.9's table, so it follows trust's.
+    notices = run.notices + trust.warnings(run, walled_frames(run)) + _too_few_for_low(result["lows"])
     warnings = warning_entries(notices)
     summary = warning_sentences(notices)
     if costs.missing_gpu:
@@ -188,6 +194,51 @@ def _pacing(run: ledger.Run) -> list[dict]:
         entries.append({"segment_kind": kind, "median_ms": ms(median), "p99_ms": ms(p99),
                         "pairs": len(changes[kind])})
     return entries
+
+
+def _lows(costs: Costs) -> list[dict]:
+    """§ 4.8's lows: frame rates of each kind's slowest walls, over the
+    walls its frame_times wall entry counts. A mean is of the walls, made
+    a rate after it is taken."""
+    entries = []
+    for (kind, name), walls in costs.frame_values.items():
+        if name != "wall":
+            continue
+        ordered = sorted(walls)
+        entry = {"segment_kind": kind, "frames": len(ordered)}
+        for key, part, whole in (("p99", 99, 100), ("p999", 999, 1000)):
+            wall = stats.nearest_rank(ordered, part, whole)
+            entry |= {f"{key}_fps": _rate(wall, 1), f"{key}_ms": ms(wall)}
+        for key, whole in (("slowest_1pct", 100), ("slowest_0_1pct", 1000)):
+            count = -(-len(ordered) // whole)  # ceil(n / whole), in integers; at least 1
+            total = sum(ordered[-count:])
+            entry |= {f"{key}_mean_fps": _rate(total, count), f"{key}_mean_ms": _mean_ms(total, count),
+                      f"{key}_frames": count}
+        entries.append(entry)
+    entries.sort(key=lambda e: kind_order(e["segment_kind"]))
+    return entries
+
+
+def _rate(total: int, count: int) -> float:
+    """Frames a second at a mean wall of `total` thousandths over `count`
+    frames, to three places. A wall is above zero (§ 4.4)."""
+    return float((Decimal(1_000_000 * count) / total).quantize(THOUSANDTH, ROUND_HALF_UP))
+
+
+def _mean_ms(total: int, count: int) -> float:
+    """The mean of `count` walls totalling `total` thousandths, in ms to three places."""
+    return float((Decimal(total) / (1000 * count)).quantize(THOUSANDTH, ROUND_HALF_UP))
+
+
+def _too_few_for_low(lows: list[dict]) -> list[ledger.Notice]:
+    """§ 4.9's too_few_for_low, once per kind with fewer than LOW_FRAMES frames."""
+    return [ledger.Notice("too_few_for_low",
+                          f"{counted(e['frames'], 'frame')} in {kinds_phrase([e['segment_kind']])}, "
+                          f"fewer than {LOW_FRAMES}, "
+                          "so both 0.1% lows are the slowest frame's time; the 1% mean rests on "
+                          f"{counted(e['slowest_1pct_frames'], 'frame')} and the 0.1% mean on "
+                          f"{e['slowest_0_1pct_frames']}")
+            for e in lows if e["frames"] < LOW_FRAMES]
 
 
 def _is_pacing_pair(before: dict | None, rows: dict) -> bool:

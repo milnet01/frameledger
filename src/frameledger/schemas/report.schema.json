@@ -175,6 +175,81 @@
           },
           "description": "The frame-to-frame change in frame/wall, per segment kind; a kind with no pair of neighbouring frames has no entry."
         },
+        "lows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "frames": {
+                "type": "integer",
+                "description": "The kind's frames with a frame/wall, as its frame_times wall entry counts them."
+              },
+              "p99_fps": {
+                "type": "number",
+                "description": "The 1% low (p99): 1000 over the 99th-percentile wall, in frames a second, to three places."
+              },
+              "p99_ms": {
+                "type": "number",
+                "description": "The 99th-percentile wall, in ms."
+              },
+              "p999_fps": {
+                "type": "number",
+                "description": "The 0.1% low (p99.9): 1000 over the 99.9th-percentile wall, in frames a second, to three places."
+              },
+              "p999_ms": {
+                "type": "number",
+                "description": "The 99.9th-percentile wall, in ms."
+              },
+              "slowest_1pct_mean_fps": {
+                "type": "number",
+                "description": "The 1% low (mean of slowest 1%): 1000 over the mean of the slowest walls, in frames a second, to three places."
+              },
+              "slowest_1pct_mean_ms": {
+                "type": "number",
+                "description": "The mean of the slowest 1% of walls, in ms, to three places."
+              },
+              "slowest_1pct_frames": {
+                "type": "integer",
+                "description": "How many walls that mean is over: the frames divided by 100, rounded up."
+              },
+              "slowest_0_1pct_mean_fps": {
+                "type": "number",
+                "description": "The 0.1% low (mean of slowest 0.1%): 1000 over the mean of the slowest walls, in frames a second, to three places."
+              },
+              "slowest_0_1pct_mean_ms": {
+                "type": "number",
+                "description": "The mean of the slowest 0.1% of walls, in ms, to three places."
+              },
+              "slowest_0_1pct_frames": {
+                "type": "integer",
+                "description": "How many walls that mean is over: the frames divided by 1000, rounded up."
+              }
+            },
+            "required": [
+              "frames",
+              "p999_fps",
+              "p999_ms",
+              "p99_fps",
+              "p99_ms",
+              "segment_kind",
+              "slowest_0_1pct_frames",
+              "slowest_0_1pct_mean_fps",
+              "slowest_0_1pct_mean_ms",
+              "slowest_1pct_frames",
+              "slowest_1pct_mean_fps",
+              "slowest_1pct_mean_ms"
+            ],
+            "description": "One segment kind's lows."
+          },
+          "description": "Frame rates of each segment kind's slowest frames; a kind with no frame/wall has no entry."
+        },
         "bound_by": {
           "type": "object",
           "properties": {
@@ -294,6 +369,7 @@
               "bound_by",
               "frame_times",
               "generated_frames",
+              "lows",
               "missing_gpu_frames",
               "pacing",
               "passes",

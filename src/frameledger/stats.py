@@ -22,9 +22,14 @@ def percentiles(values: list[int], *ps: int) -> tuple[int, ...]:
     if not values:
         raise ValueError("a percentile needs at least one value")
     ordered = sorted(values)
-    n = len(ordered)
-    # -(-p * n // 100) is ceil(p * n / 100), in integers.
-    return tuple(ordered[max(-(-p * n // 100), 1) - 1] for p in ps)
+    return tuple(nearest_rank(ordered, p, 100) for p in ps)
+
+
+def nearest_rank(ordered: list[int], part: int, whole: int) -> int:
+    """Of sorted values, the one at rank ceil(part * n / whole): the 99.9th
+    percentile is part 999 of 1000. Counted in integers, since in floating
+    point ceil(99.9 * n / 100) is one rank high at n = 41000 (UT Ants)."""
+    return ordered[max(-(-part * len(ordered) // whole), 1) - 1]
 
 
 def median(values: list[int]) -> int:

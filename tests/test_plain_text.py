@@ -31,7 +31,10 @@ def text_of(capsys, tmp_path, *flags, name="run.csv", **header) -> str:
 
 
 def warning_lines(text: str) -> list[str]:
-    return [line for line in text.splitlines() if line.startswith("Warning: ")]
+    """The text's warning lines, but too_few_for_low's, which a short run
+    always gives and whose text holds nothing from the header."""
+    return [line for line in text.splitlines()
+            if line.startswith("Warning: ") and "0.1% lows are the slowest frame's time" not in line]
 
 
 def test_header_text_cannot_forge_or_flood_a_line(capsys, tmp_path):

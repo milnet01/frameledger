@@ -82,6 +82,7 @@ start, then [Making run files](#making-run-files).
    $ frameledger report run.csv
    Warning: the header lists no inputs, so no compare can tell whether the same content was run.
    Warning: only 3 frames are measured, fewer than 100, so the 99th percentile is the slowest frame.
+   Warning: 3 frames in view segments, fewer than 1000, so both 0.1% lows are the slowest frame's time; the 1% mean rests on 1 frame and the 0.1% mean on 1.
    The run has 4 frames, in view segments.
    In view segments the costliest pass is cpu/cpu_remainder: median 6.000 ms, 100.0% of CPU time.
    The run does not overlap CPU and GPU work (pipelined is false), so the CPU-bound and GPU-bound share does not apply.
@@ -102,6 +103,13 @@ start, then [Making run files](#making-run-files).
      gpu_span                                                   9.000        14.000                 4
      wall                                                      16.700        33.400                 3
      wall change (pairs)                                        0.100        16.800                 2
+
+   Lows in view segments:
+     low                                                          FPS            ms            frames
+     1% low (p99)                                              29.940        33.400                 1
+     1% low (mean of slowest 1%)                               29.940        33.400                 1
+     0.1% low (p99.9)                                          29.940        33.400                 1
+     0.1% low (mean of slowest 0.1%)                           29.940        33.400                 1
 
    Worst frames, longest first:
           frame  segment                              wall ms  top pass
@@ -536,6 +544,12 @@ shows one. Read it top down:
   percentile. `wall change (pairs)` is how much `wall` changes from one
   frame to the next. A run can hold its frame rate and still judder;
   this row shows it.
+- **The lows table** gives the frame rate of the slowest frames, in
+  FPS, with the `wall` time it comes from. `1% low (p99)` is from the
+  99th-percentile `wall`; `1% low (mean of slowest 1%)` from the mean
+  of the slowest 1% of walls; the two `0.1% low` rows likewise.
+  `frames` is how many frames each rests on. Under 1000 frames, both
+  0.1% lows are the slowest frame's, and a warning says so.
 - **Worst frames** lists the longest `wall` times, and names the
   costliest pass in each frame as its `top pass`.
 

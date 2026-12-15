@@ -671,8 +671,9 @@ than 100 columns. No meaning is carried by colour.
 "p99_ms", "share", "frames"}], "frame_times": [{"name", "segment_kind",
 "median_ms", "p99_ms", "frames"}], "pacing": [{"segment_kind",
 "median_ms", "p99_ms", "pairs"}], "lows": [{"segment_kind", "frames",
-"p99_fps", "p999_fps", "slowest_1pct_mean_fps", "slowest_1pct_frames",
-"slowest_0_1pct_mean_fps", "slowest_0_1pct_frames"}],
+"p99_fps", "p99_ms", "p999_fps", "p999_ms", "slowest_1pct_mean_fps",
+"slowest_1pct_mean_ms", "slowest_1pct_frames", "slowest_0_1pct_mean_fps",
+"slowest_0_1pct_mean_ms", "slowest_0_1pct_frames"}],
 "bound_by": {"cpu", "gpu", "applies"},
 "worst_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
 "missing_gpu_frames", "static"}`. For `check`: `{"files": [{"path",
@@ -694,7 +695,8 @@ frame's. `count` is left out when it is 1, and absent means 1
 (FLED-0105, agreed with the three engines 2026-11-29). So one repeated
 fault cannot bury a rarer warning. A summary gives one sentence per
 code and rule, counting every warning of them, but one per run for
-`outlier_run` and `noisy_run` (§ 4.10).
+`outlier_run` and `noisy_run` (§ 4.10), and one per segment kind for
+`too_few_for_low` (§ 4.9).
 
 Percentiles are nearest-rank, counted in integers: the 99th of n
 values is the ⌈99·n/100⌉-th smallest, the 99.9th the ⌈999·n/1000⌉-th.
@@ -733,24 +735,28 @@ The `report` result, agreed with the three engines for FLED-0003:
   `frame_times`; `frames` is how many. So they hold the application's
   frames unless `--all-frames` (§ 4.20), with no warm-up, and keep a
   frame after `event/cut`: one load frame can set a 0.1% low. Each is
-  1000 divided by a time in ms, which is above zero (§ 4.4). Its name
-  in the text says how it is taken, so no two are quoted as one:
+  1000 divided by a time in ms, which is above zero (§ 4.4), and that
+  time is the key of the same stem ending `_ms`. Its name in the text
+  says how it is taken, so no two are quoted as one. In the text's
+  order:
   - `p99_fps`, **1% low (p99)**: from the 99th-percentile wall.
-  - `p999_fps`, **0.1% low (p99.9)**: from the 99.9th-percentile wall.
   - `slowest_1pct_mean_fps`, **1% low (mean of slowest 1%)**: from the
     mean wall of the slowest ⌈frames/100⌉ frames, that count in
     `slowest_1pct_frames`.
+  - `p999_fps`, **0.1% low (p99.9)**: from the 99.9th-percentile wall.
   - `slowest_0_1pct_mean_fps`, **0.1% low (mean of slowest 0.1%)**:
     likewise over the slowest ⌈frames/1000⌉, in
     `slowest_0_1pct_frames`.
 
   A mean is of the walls, then made a rate, never a mean of rates. A
-  kind with no `frame/wall` has no entry. The text gives a `Lows in
-  <kind> segments` table after the frame times: one row per low, by
-  the names above, with its FPS, the ms it is taken from, and the
+  kind with no `frame/wall` has no entry, and kinds are in
+  `frame_times`' order. The text gives a `Lows in` table after each
+  kind's frame times, its title ending as theirs does (`view
+  segments`, `frames with no segment`), with columns `low`, `FPS`,
+  `ms` and `frames`: one row per low, by the names above, and the
   frames it rests on, 1 for a percentile. FPS and ms are given to
-  three places, in the text and in JSON. `floor` and `compare` judge
-  no low.
+  three places, in the text and in JSON. No other command gives or
+  judges a low.
 - **`bound_by`** is over frames with both spans: GPU-bound when
   `gpu_span` is greater than `cpu_span`, otherwise CPU-bound. With
   `pipelined` false, `cpu` and `gpu` are null and `applies` false.
@@ -914,7 +920,9 @@ can pass 100 columns.
 - **Why 100 frames:** below that, the nearest-rank 99th percentile is
   the slowest frame, so the 1% low (p99) is one frame's time.
 - **Why 1000 frames for `too_few_for_low`:** below that, both 0.1%
-  lows are the slowest frame's time.
+  lows are the slowest frame's time. At 1000 the mean still rests on
+  one frame, since 0.1% of 1000 frames is one, and that gives no
+  warning: the count says so.
 - **Why only `start` loads:** an `end` includes the run's own work.
 - **A governor, a clock or a temperature gives no warning alone.** No
   one value of them is wrong; § 4.10 warns when two sides differ.
@@ -5021,20 +5029,24 @@ breaks.
   *Test:* `tests/test_lows.py::test_lows`, a kind of 1050 frames,
   1035 of 10 ms and 15 slower ones of different lengths, where a count
   rounded down (10 and 1, not 11 and 2), a mean of rates, or a
-  percentile that is not nearest-rank gives another number; a kind of
-  41000 frames, where a floating-point rank picks the 40960th wall, not
-  the 40959th; a second kind of other walls, which must not move the
-  first's; a kind name of 32 bytes, its table within 100 columns; and
-  each mean low at or below its percentile twin.
+  percentile that is not nearest-rank gives another number, beside a
+  second kind of other walls, which must not move the first's;
+  `::test_ranks_are_counted_in_integers`, 41000 frames, where a
+  floating-point rank picks the 40960th wall, not the 40959th;
+  `::test_a_long_kind_fits`, a kind name of 32 bytes, its table within
+  100 columns; `::test_a_mean_low_is_never_above_its_twin`, each mean
+  low at or below its percentile twin from 1 to 2100 frames.
   *Breaks when:* any of those holds, a kind's lows read another kind's
   walls, two lows share a name in the text, or the schema refuses
   `lows`.
 - **INV-139** — `report` warns `too_few_for_low` once for each
   segment kind with `lows` and fewer than 1000 frames, naming the
-  kind, its frames, and how many frames each mean rests on; a kind of
-  1000 frames or more gives none. It changes no verdict or exit code.
-  *Test:* `tests/test_lows.py::test_too_few_for_low`, kinds of 999
-  and 1000 frames in one run, and `floor` on the same run.
+  kind, its frames, and how many frames each mean rests on, each with
+  its own sentence; a kind of 1000 frames or more gives none. It
+  changes no verdict or exit code.
+  *Test:* `tests/test_lows.py::test_too_few_for_low`, kinds of 999,
+  1000 and 50 frames in one run, two warnings and two sentences, and
+  `floor` on the same run.
   *Breaks when:* a kind of 999 frames is not warned, one of 1000 is,
   the warning is given per run, not per kind, or `floor` gives it.
 
@@ -5312,7 +5324,7 @@ it on each release they pin.
 | INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_control_characters`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
 | INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
-| INV-138 | `tests/test_lows.py::test_lows` |
+| INV-138 | `tests/test_lows.py::test_lows`, `tests/test_lows.py::test_a_mean_low_is_never_above_its_twin`, `tests/test_lows.py::test_ranks_are_counted_in_integers`, `tests/test_lows.py::test_a_long_kind_fits` |
 | INV-139 | `tests/test_lows.py::test_too_few_for_low` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
