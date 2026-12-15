@@ -5035,7 +5035,8 @@ breaks.
   floating-point rank picks the 40960th wall, not the 40959th;
   `::test_a_long_kind_fits`, a kind name of 32 bytes, its table within
   100 columns; `::test_a_mean_low_is_never_above_its_twin`, each mean
-  low at or below its percentile twin from 1 to 2100 frames.
+  low at or below its percentile twin at eight counts from 1 to 2100
+  frames, of walls from 1 to 97 ms.
   *Breaks when:* any of those holds, a kind's lows read another kind's
   walls, two lows share a name in the text, or the schema refuses
   `lows`.
@@ -5044,9 +5045,9 @@ breaks.
   kind, its frames, and how many frames each mean rests on, each with
   its own sentence; a kind of 1000 frames or more gives none. It
   changes no verdict or exit code.
-  *Test:* `tests/test_lows.py::test_too_few_for_low`, kinds of 999,
-  1000 and 50 frames in one run, two warnings and two sentences, and
-  `floor` on the same run.
+  *Test:* `tests/test_lows.py::test_too_few_for_low`, kinds of 999
+  and 1000 frames and 50 frames with no segment in one run, two
+  warnings and two sentences, and `floor` on the same run.
   *Breaks when:* a kind of 999 frames is not warned, one of 1000 is,
   the warning is given per run, not per kind, or `floor` gives it.
 

@@ -205,24 +205,29 @@ def _lows(costs: Costs) -> list[dict]:
         if name != "wall":
             continue
         ordered = sorted(walls)
-        entry = {"segment_kind": kind, "frames": len(ordered)}
-        for key, part, whole in (("p99", 99, 100), ("p999", 999, 1000)):
-            wall = stats.nearest_rank(ordered, part, whole)
-            entry |= {f"{key}_fps": _rate(wall, 1), f"{key}_ms": ms(wall)}
-        for key, whole in (("slowest_1pct", 100), ("slowest_0_1pct", 1000)):
-            count = -(-len(ordered) // whole)  # ceil(n / whole), in integers; at least 1
-            total = sum(ordered[-count:])
-            entry |= {f"{key}_mean_fps": _rate(total, count), f"{key}_mean_ms": _mean_ms(total, count),
-                      f"{key}_frames": count}
-        entries.append(entry)
+        p99, p999 = stats.nearest_rank(ordered, 99, 100), stats.nearest_rank(ordered, 999, 1000)
+        # The slowest ceil(n / 100) and ceil(n / 1000) walls, in integers; each at least 1.
+        count_1pct, count_0_1pct = -(-len(ordered) // 100), -(-len(ordered) // 1000)
+        total_1pct, total_0_1pct = sum(ordered[-count_1pct:]), sum(ordered[-count_0_1pct:])
+        entries.append({
+            "segment_kind": kind, "frames": len(ordered),
+            "p99_fps": _rate(p99, 1), "p99_ms": ms(p99),
+            "p999_fps": _rate(p999, 1), "p999_ms": ms(p999),
+            "slowest_1pct_mean_fps": _rate(total_1pct, count_1pct),
+            "slowest_1pct_mean_ms": _mean_ms(total_1pct, count_1pct), "slowest_1pct_frames": count_1pct,
+            "slowest_0_1pct_mean_fps": _rate(total_0_1pct, count_0_1pct),
+            "slowest_0_1pct_mean_ms": _mean_ms(total_0_1pct, count_0_1pct),
+            "slowest_0_1pct_frames": count_0_1pct,
+        })
     entries.sort(key=lambda e: kind_order(e["segment_kind"]))
     return entries
 
 
-def _rate(total: int, count: int) -> float:
-    """Frames a second at a mean wall of `total` thousandths over `count`
-    frames, to three places. A wall is above zero (§ 4.4)."""
-    return float((Decimal(1_000_000 * count) / total).quantize(THOUSANDTH, ROUND_HALF_UP))
+def _rate(total_thousandths: int, frames: int) -> float:
+    """Frames a second at the mean wall of `frames` walls totalling
+    `total_thousandths`, to three places; a percentile's wall is a mean of
+    one. A wall is above zero (§ 4.4)."""
+    return float((Decimal(1_000_000 * frames) / total_thousandths).quantize(THOUSANDTH, ROUND_HALF_UP))
 
 
 def _mean_ms(total: int, count: int) -> float:
@@ -233,12 +238,16 @@ def _mean_ms(total: int, count: int) -> float:
 def _too_few_for_low(lows: list[dict]) -> list[ledger.Notice]:
     """§ 4.9's too_few_for_low, once per kind with fewer than LOW_FRAMES frames."""
     return [ledger.Notice("too_few_for_low",
-                          f"{counted(e['frames'], 'frame')} in {kinds_phrase([e['segment_kind']])}, "
-                          f"fewer than {LOW_FRAMES}, "
+                          f"{_kind_frames(e['segment_kind'], e['frames'])}, fewer than {LOW_FRAMES}, "
                           "so both 0.1% lows are the slowest frame's time; the 1% mean rests on "
                           f"{counted(e['slowest_1pct_frames'], 'frame')} and the 0.1% mean on "
-                          f"{e['slowest_0_1pct_frames']}")
+                          f"{counted(e['slowest_0_1pct_frames'], 'frame')}")
             for e in lows if e["frames"] < LOW_FRAMES]
+
+
+def _kind_frames(kind: str | None, n: int) -> str:
+    """`999 frames in view segments`, or `50 frames have no segment`."""
+    return f"{_frames_have(n)} no segment" if kind is None else f"{counted(n, 'frame')} in {kind} segments"
 
 
 def _is_pacing_pair(before: dict | None, rows: dict) -> bool:

@@ -3301,7 +3301,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: fix.
   Source: engine-answers-2026-12-10.
 
-- 🚧 [FLED-0056] **report gives a 0.1% low and lows as the mean of the slowest frames.**
+- ✅ [FLED-0056] **report gives a 0.1% low and lows as the mean of the slowest frames.**
   Today report gives p99 and a 1% low from p99. Add a 0.1% low, and
   the x% low as the mean of the slowest x% of frames, a common
   industry definition. A 0.1% figure needs at least 1000 frames, so it
@@ -3321,6 +3321,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   too_few_for_low, INV-138 and INV-139 (amend-0056).
   2026-12-15: built; the code goes to the three engines and ExperiRays
   for review.
+  2026-12-15: shipped in 3f2ae25 and its review fold; Vestige, UT Ants
+  and DOOM Ants approved the code, ExperiRays cold-read it. Released
+  with 1.0.0.
   **Layman:** Shows how bad the rarest stutters are, not only the usual slow frames.
   Kind: feature.
   Source: competitor-research-2026-11-10.

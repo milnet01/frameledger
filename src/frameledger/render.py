@@ -234,6 +234,19 @@ def _selftest_body(result: dict) -> list[Block]:
                   text_layout=lambda t: [f"  {outcome:<4}  {name}" for outcome, name in t.rows])]
 
 
+# § 4.8's lows in the text's order: each low's name, its FPS and ms keys
+# in the result, and the key counting the frames it rests on; a
+# percentile rests on one.
+LOWS = [("1% low (p99)", "p99_fps", "p99_ms", None),
+        ("1% low (mean of slowest 1%)", "slowest_1pct_mean_fps", "slowest_1pct_mean_ms", "slowest_1pct_frames"),
+        ("0.1% low (p99.9)", "p999_fps", "p999_ms", None),
+        ("0.1% low (mean of slowest 0.1%)", "slowest_0_1pct_mean_fps", "slowest_0_1pct_mean_ms",
+         "slowest_0_1pct_frames")]
+# The empty column lines the lows up with the frame-times table above them.
+LOW_COLUMNS = [Column("low", 50), Column("FPS", 12, True), Column("ms", 12, True), Column("", 6, True),
+               Column("frames", 8, True)]
+
+
 def _report_body(result: dict) -> list[Block]:
     report = result["result"]
     if not report:  # an error: the opening sentences say why
@@ -260,24 +273,13 @@ def _report_body(result: dict) -> list[Block]:
         low = lows.get(kind)
         if low:
             blocks += [Table(f"Lows in {_frames_in(kind)}:", LOW_COLUMNS,
-                             [[name, f"{low[key + '_fps']:.3f}", f"{low[key + '_ms']:.3f}", "",
-                               str(low[frames] if frames else 1)] for name, key, frames in LOWS]), ""]
+                             [[name, f"{low[fps]:.3f}", f"{low[ms]:.3f}", "", str(low[frames] if frames else 1)]
+                              for name, fps, ms, frames in LOWS]), ""]
     if report["worst_frames"]:
         blocks += [_frame_table("Worst frames, longest first:", report["worst_frames"]), ""]
     if report["static"]:
         blocks += _static_blocks(report["static"])
     return _trimmed(blocks)
-
-
-# § 4.8's lows in the text's order: each low's name, its result keys' stem
-# and the key counting the frames it rests on; a percentile rests on one.
-LOWS = [("1% low (p99)", "p99", None),
-        ("1% low (mean of slowest 1%)", "slowest_1pct_mean", "slowest_1pct_frames"),
-        ("0.1% low (p99.9)", "p999", None),
-        ("0.1% low (mean of slowest 0.1%)", "slowest_0_1pct_mean", "slowest_0_1pct_frames")]
-# The empty column lines the lows up with the frame-times table above them.
-LOW_COLUMNS = [Column("low", 50), Column("FPS", 12, True), Column("ms", 12, True), Column("", 6, True),
-               Column("frames", 8, True)]
 
 
 def _timing_columns(name: str, share: str) -> list[Column]:

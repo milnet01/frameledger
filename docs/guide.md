@@ -82,7 +82,7 @@ start, then [Making run files](#making-run-files).
    $ frameledger report run.csv
    Warning: the header lists no inputs, so no compare can tell whether the same content was run.
    Warning: only 3 frames are measured, fewer than 100, so the 99th percentile is the slowest frame.
-   Warning: 3 frames in view segments, fewer than 1000, so both 0.1% lows are the slowest frame's time; the 1% mean rests on 1 frame and the 0.1% mean on 1.
+   Warning: 3 frames in view segments, fewer than 1000, so both 0.1% lows are the slowest frame's time; the 1% mean rests on 1 frame and the 0.1% mean on 1 frame.
    The run has 4 frames, in view segments.
    In view segments the costliest pass is cpu/cpu_remainder: median 6.000 ms, 100.0% of CPU time.
    The run does not overlap CPU and GPU work (pipelined is false), so the CPU-bound and GPU-bound share does not apply.

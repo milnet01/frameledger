@@ -197,7 +197,7 @@
               },
               "p99_ms": {
                 "type": "number",
-                "description": "The 99th-percentile wall, in ms."
+                "description": "The 99th-percentile wall, in ms, to three places."
               },
               "p999_fps": {
                 "type": "number",
@@ -205,7 +205,7 @@
               },
               "p999_ms": {
                 "type": "number",
-                "description": "The 99.9th-percentile wall, in ms."
+                "description": "The 99.9th-percentile wall, in ms, to three places."
               },
               "slowest_1pct_mean_fps": {
                 "type": "number",

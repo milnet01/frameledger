@@ -89,7 +89,8 @@ def test_lows(capsys, tmp_path):
 def test_a_mean_low_is_never_above_its_twin(capsys, tmp_path):
     """INV-138: the slowest ceil(n/100) walls all sit at or above the
     nearest-rank 99th, so the mean's rate is at most the percentile's;
-    likewise for 0.1%. Over every count from 1 to 2100 walls of 1 to n ms."""
+    likewise for 0.1%. At counts 1, 99, 100, 101, 999, 1000, 1001 and
+    2100, of walls from 1 to 97 ms."""
     frames = [("view:1", float(n % 97 + 1)) for n in range(2100)]
     for count in (1, 99, 100, 101, 999, 1000, 1001, 2100):
         out, _ = report(capsys, tmp_path, frames[:count])
@@ -108,13 +109,13 @@ def test_ranks_are_counted_in_integers(capsys, tmp_path):
 
 
 def test_a_long_kind_fits(capsys, tmp_path):
-    """INV-138: a 32-byte kind's lows table stays within 100 columns, as
-    § 4.8 holds every table; the opening sentences may be longer."""
+    """INV-138: a 32-byte kind's lows table, its title the line the kind
+    lengthens, stays within 100 columns, as § 4.8 holds every table."""
     out, text = report(capsys, tmp_path, [(f"{LONG_KIND}:1", 16.667)] * 200)
     assert by_kind(out)[LONG_KIND]["frames"] == 200
-    body = text[len(out["summary"]):]
-    assert f"Lows in {LONG_KIND} segments:" in body
-    assert all(len(line) <= 100 for line in body), max(body, key=len)
+    start = text.index(f"Lows in {LONG_KIND} segments:")
+    table = text[start:text.index("", start)]
+    assert len(table) == 6 and all(len(line) <= 100 for line in table), max(table, key=len)
 
 
 def warned(out: dict) -> list[str]:
@@ -126,16 +127,17 @@ def test_too_few_for_low(capsys, tmp_path):
     sentence each, naming the kind, its frames and what each mean rests
     on; a kind of 1000 is not. floor gives no such warning on the same
     run, and the warning changes no exit code."""
-    frames = [("view:1", 10.0)] * 999 + [("move:1-2", 10.0)] * 1000 + [("spot:a", 10.0)] * 50
+    frames = [("view:1", 10.0)] * 999 + [("move:1-2", 10.0)] * 1000 + [("", 10.0)] * 50
     out, text = report(capsys, tmp_path, frames)
     assert out["exit_code"] == 0
-    spot, view = warned(out)  # in the lows' order of kinds
+    unsegmented, view = warned(out)  # in the lows' order of kinds: no segment first  # in the lows' order of kinds
     assert "999 frames in view segments" in view
-    assert "the 1% mean rests on 10 frames and the 0.1% mean on 1" in view
-    assert "50 frames in spot segments" in spot
-    assert "the 1% mean rests on 1 frame and the 0.1% mean on 1" in spot
-    assert [line for line in text if "too_few" in line or "fewer than 1000" in line] == [
-        f"Warning: {spot}.", f"Warning: {view}."]
+    assert "the 1% mean rests on 10 frames and the 0.1% mean on 1 frame" in view
+    assert unsegmented.startswith("50 frames have no segment, fewer than 1000")
+    assert "the 1% mean rests on 1 frame and the 0.1% mean on 1 frame" in unsegmented
+    assert [line for line in text if "fewer than 1000" in line] == [
+        f"Warning: {unsegmented}.", f"Warning: {view}."]
+    assert "Lows in frames with no segment:" in text
     path = tmp_path / "run.csv"
     assert cli.main(["floor", str(path), "--fps", "60", "--json"]) == 0
     assert not warned(json.loads(capsys.readouterr().out))

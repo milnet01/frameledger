@@ -32,7 +32,8 @@ def text_of(capsys, tmp_path, *flags, name="run.csv", **header) -> str:
 
 def warning_lines(text: str) -> list[str]:
     """The text's warning lines, but too_few_for_low's, which a short run
-    always gives and whose text holds nothing from the header."""
+    always gives and whose text holds nothing from the header. It is
+    found by its wording, run_report._too_few_for_low's."""
     return [line for line in text.splitlines()
             if line.startswith("Warning: ") and "0.1% lows are the slowest frame's time" not in line]
 
