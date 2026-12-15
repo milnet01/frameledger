@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=132 -->
+<!-- ants-roadmap-id-high-water: FLED=138 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3616,3 +3616,66 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** Records the stutter the player actually sees on screen, which the game's own loop time can hide.
   Kind: feature.
   Source: doom-ants-2026-12-15.
+
+- 💭 [FLED-0133] **Other programs' GPU time during a run, in the header, warned on.**
+  Vestige, 2026-12-15: the header's gpu_busy_pct counts the run's own
+  GPU use, so another program's GPU work mid-run is invisible; it
+  spoiled DOOM-0359's timing and Vestige's before. The kit or writer
+  samples other processes' GPU engine time (drm-engine-gfx deltas over
+  /proc/*/fdinfo, every pid but the run's; works on amdgpu) and writes
+  it to the header, e.g. other_gpu_ms {total, peak_per_s} and the top
+  process names. floor and compare then warn or refuse, as they do
+  for load. Needs a spec: a new header field and a new warning.
+  **Layman:** A timing spoiled by another program using the graphics card says so, instead of looking like a slowdown.
+  Kind: feature.
+  Source: vestige-2026-12-15.
+
+- 💭 [FLED-0134] **Explain a slow frame: the rows that grew most, and its events.**
+  Vestige, 2026-12-15: finding why a frame was slow took gdb and
+  strace. For each slow frame, the rows that grew most against the
+  median of nearby frames ("gpu/shadows +6.1 ms, cpu/upload +2.0 ms")
+  and any event rows on it. With it, a documented event-name
+  convention for hitch causes (shader built, buffer reallocated,
+  texture uploaded, asset loaded), so engines name them the same.
+  **Layman:** Each slow frame names what took longer than usual, such as shadows or an upload, so finding the cause needs no debugger.
+  Kind: feature.
+  Source: vestige-2026-12-15.
+
+- 💭 [FLED-0135] **A quiet-card gate before a timed run.**
+  Vestige, 2026-12-15: today Vestige reads
+  /sys/class/drm/card1/device/gpu_busy_percent once a second for 15 s
+  by hand. `frameledger quiet [--seconds 15] [--max-gpu-busy N]` exits
+  0 only when the card is quiet, and otherwise names the processes
+  using the GPU (the same fdinfo sampling as the other-GPU-time item).
+  **Layman:** One command waits until the graphics card is idle before a timing run, and names any program keeping it busy.
+  Kind: feature.
+  Source: vestige-2026-12-15.
+
+- 💭 [FLED-0136] **floor judged per segment kind.**
+  Vestige, 2026-12-15: a flythrough has segments, and one heavy room
+  can fail while the run's other windows hide it. floor already takes
+  --kind and --segment to judge one; this item is one verdict per kind
+  in a single call. Check first whether --kind per call already
+  answers it.
+  **Layman:** One heavy room failing its frame rate is caught, even when the rest of the run hides it.
+  Kind: feature.
+  Source: vestige-2026-12-15.
+
+- 💭 [FLED-0137] **Non-frame workloads: one row per run of a phase, compared.**
+  UT Ants, 2026-12-15: a bake A/B (old/new/old/new, best of N per
+  phase: name, shadow-mask...) is timed and tabled by hand. Encode
+  it as segment kind = phase, one frame per run of it, frame/wall =
+  the phase's time; compare judges each phase's median and alternate
+  runs the builds in turn. First prove the encoding with a real file;
+  then add what is missing: a min (best of N) statistic, and docs.
+  **Layman:** Timings that are not frames, such as how long a map bake takes, can be compared between two builds.
+  Kind: feature.
+  Source: ut-ants-2026-12-15.
+
+- 💭 [FLED-0138] **A worked "A/B a change" example in the guide.**
+  UT Ants, 2026-12-15: the workflow they repeat most. Two builds,
+  alternated with `alternate`, ending in compare's verdict, written as
+  a worked example in docs/guide.md.
+  **Layman:** The guide walks through testing one change: two builds, run in turn, ending in compare's verdict.
+  Kind: doc.
+  Source: ut-ants-2026-12-15.
