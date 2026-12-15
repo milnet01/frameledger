@@ -493,9 +493,13 @@ tears, its first part, so an interval can be shorter than a refresh.
   - `none`: the writer has no source and writes no shown rows.
 
   Another word, the writer's own, is allowed. Absent is unknown.
-- **The first shown frame has no row**: no frame was shown before it.
+- **The first shown frame has no row**, even when a frame drawn
+  before recording began was shown, so every file starts its shown
+  times at one frame. It is the lowest frame with neither row.
 - **`event/not_displayed`** marks a frame never shown, its value
-  `1.000`, the name § 4.18's import writes. A writer writes it only
+  `1.000`, the name § 4.18's import writes. Any other value warns
+  `shown_rows`, and the frame is still read as not shown. A writer
+  writes it only
   where its source reports a discarded present: `presentmon` does, and
   `present_timing` where the driver reports it. `present_wait` never
   does. Under FIFO or FIFO_RELAXED no frame is dropped, so it misses
@@ -506,14 +510,22 @@ tears, its first part, so an interval can be shorter than a refresh.
 - **Every frame is accounted for.** Once `shown_clock` names a source
   other than `none`, every frame has `frame/shown_interval` or
   `event/not_displayed`, except the first shown frame and the frames
-  after the last one holding either, still in flight when the run
-  ended. The first shown frame is the lowest frame with neither, and it
-  is below every frame with a `frame/shown_interval`. `check` and
-  every report warn `shown_rows`, never a breach (FLED-0040 § 4.4), on
-  a frame breaking this, on a frame holding both, and on a frame holding
-  either under `shown_clock` `none`.
+  **in flight**: those above the highest frame holding either row,
+  still queued when the run ended. `check` and every report warn
+  `shown_rows`, never a breach (FLED-0040 § 4.4), on a frame breaking
+  this; on a lowest `frame/shown_interval` with no frame below it
+  lacking both rows, so no first shown frame; on a frame holding both,
+  whatever `shown_clock` says; on a frame holding either under
+  `shown_clock` `none`; on a `frame/shown_interval` of zero or less;
+  and on a `shown_clock` that is not a string, which is then read as
+  absent.
 - **A frame with neither row is never read as not shown.** Only
   `event/not_displayed` says a frame was dropped.
+- **Generated frames** (§ 4.20). By default an application frame's
+  interval is its own plus that of each generated frame between it and
+  the application frame before it, so it runs from that frame reaching
+  the screen; if any of those is missing, it has none. `--all-frames`
+  reads each as written.
 
 **Frame numbers** run without holes. A number missing between two
 present ones is a hole: not a breach, but `check` and every report warn
@@ -698,8 +710,9 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   unless `--budget-ms` is given and the window check is off.
 - **`--measure frame/shown_interval`** judges what reached the screen
   (FLED-0132, § 4.4); `frame/wall`, the default, judges as above. Any
-  other value is exit 3. Under it, each rule above reads
-  `frame/shown_interval` where it reads `frame/wall`, and:
+  other value is exit 3. Under it, the budget and window rules above
+  read `frame/shown_interval` where they read `frame/wall`, and these
+  rules replace the timeline and the missing-wall rule above:
   - each interval is first rounded to the nearest whole number of
     refresh periods, 1000/`refresh_hz` ms, at least one, in whole
     microseconds rounded half up. A source's
@@ -710,10 +723,12 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
     ends at 0, so a frame ends when it reaches the screen, and the
     warm-up counts from that 0;
   - a frame carrying `event/not_displayed` ends in no window and is not
-    judged by the budget; a cut on one takes effect at the next shown
-    frame;
-  - a frame with neither row, other than the first shown and those after
-    the last shown, makes both checks inconclusive, as a hole does;
+    judged by the budget; when it carries a cut, the next shown frame
+    is read as carrying the cut;
+  - a frame with neither row, other than the first shown frame and the
+    frames in flight (§ 4.4), makes both checks inconclusive, as a
+    hole does; so do no first shown frame, and an interval of zero or
+    less;
   - a file with no `frame/shown_interval` is inconclusive, its summary
     saying "no shown data";
   - `result` holds `measure`, the name judged, and `mean_ms` and
@@ -838,8 +853,8 @@ The `report` result, agreed with the three engines for FLED-0003:
   judges a low.
 - **Shown frames** (FLED-0132, § 4.4). `frame_times` gives
   `frame/shown_interval` its median and 99th percentile, as any `frame`
-  row name. Beside `pacing` and `lows`, over the same frames' shown
-  intervals:
+  row name. Beside `pacing` and `lows`, over every frame with a
+  `frame/shown_interval`, with a `frame/wall` or not:
   - `shown_pacing` is `pacing` over `frame/shown_interval`. A pair is
     a frame and the nearest earlier frame with a
     `frame/shown_interval`, every frame between them carrying
@@ -852,7 +867,8 @@ The `report` result, agreed with the three engines for FLED-0003:
 
   A kind with no `frame/shown_interval` has no entry in either. When
   `shown_clock` is in the header or a frame holds the row, the text
-  says "no shown data" for such a kind in place of its table, never
+  says "no shown data" for such a kind in place of its `Shown lows in`
+  table, never
   that its frames were dropped. Otherwise the text is as before.
 - **`bound_by`** is over frames with both spans: GPU-bound when
   `gpu_span` is greater than `cpu_span`, otherwise CPU-bound. With
@@ -1002,7 +1018,7 @@ can pass 100 columns.
 | `too_few_frames` | fewer than 100 frames are measured: for `report`, frames with a `frame/wall`; for `floor`, frames ending after the warm-up |
 | `cut_in_stretch` | an `event/cut` sits on a frame whose nearest earlier frame has the same segment; `floor` counts only frames ending after the warm-up |
 | `too_few_for_low` | `report` only, once per segment kind with `lows`, and once per kind with `shown_lows`: the kind has fewer than 1000 of those frames. The message names the kind, which lows, its frames, and how many frames each mean rests on |
-| `shown_wall_mismatch` | the shown intervals and `frame/wall` disagree over the same frames: from the first shown frame (§ 4.4) to the frame before the last with a `frame/shown_interval`, the walls' sum and the shown intervals' sum after the first shown frame differ by more than 6 times those walls' median. `report`, and `floor` under `--measure frame/shown_interval` |
+| `shown_wall_mismatch` | once per run, over every frame, generated included: the walls' sum from the first shown frame (§ 4.4) to the frame before the highest with a `frame/shown_interval`, and the shown intervals' sum over the frames after the first shown frame up to that highest one, differ by more than 6 times those walls' median, either way. `report`, and `floor` under `--measure frame/shown_interval` |
 
 - **A warning never changes a verdict or an exit code.** A Debug run
   that holds the floor passes, and says it was a Debug run.
@@ -1026,9 +1042,9 @@ can pass 100 columns.
   change in queue delay, which can grow by the swap chain's depth and
   more as a run's queue fills. More is a source on the wrong
   clock, or rows lost. It is not judged when a frame in the range has
-  no `frame/wall`, or no frame is below the lowest with a
-  `frame/shown_interval`: `wall_missing` and `frame_missing` already
-  say so.
+  no `frame/wall`, a frame number in it is missing, or there is no
+  first shown frame: `wall_missing`, `frame_missing` and `shown_rows`
+  already say so.
 - **Why only `start` loads:** an `end` includes the run's own work.
 - **A governor, a clock or a temperature gives no warning alone.** No
   one value of them is wrong; § 4.10 warns when two sides differ.
@@ -1141,7 +1157,7 @@ measure above is judged.
   compare-blocking field for that compare: runs whose sources differ are
   refused, and `--override shown_clock=REASON` lets them through. Not
   named, `shown_clock` is not compared. Every mode taking `--measure`
-  takes it so; `bisect` does not take it (§ 4.11).
+  takes it so but `bisect`, which refuses it (§ 4.11).
 
 **A measure's 99th percentile** (FLED-0076). `--measure
 CATEGORY/NAME:p99` judges the measure's 99th percentile, and
@@ -1476,8 +1492,8 @@ git bisect run sh -c 'make || exit 125; rm -f t1.csv t2.csv t3.csv; for i in 1 2
 
 - `--measure` splits at its first `/`: `frame/wall`, `frame/cpu_span`,
   `frame/gpu_span`, a `cpu` or `gpu` pass (remainders included), or a
-  `mem` name such as `mem/gpu_mb`. Any other category, or a frame
-  measure § 4.10 does not judge, is 128.
+  `mem` name such as `mem/gpu_mb`. Any other category, any other frame
+  measure, `frame/shown_interval` included, is 128.
 - **Which frames**, exactly one of: `--kind KIND`, the frames of that
   segment kind (S2); `--segment KIND:ID`, the frames of that one
   segment, so a slowdown in one camera view is not pooled away (UT
@@ -5164,75 +5180,103 @@ breaks.
   *Breaks when:* a kind of 999 frames is not warned, one of 1000 is,
   the warning is given per run, not per kind, or `floor` gives it.
   Amended by FLED-0132: `shown_lows` are warned apart from `lows`, so a
-  kind may give two; INV-141 tests that half.
+  kind may give two. *Test:* `tests/test_shown.py::test_shown_too_few_for_low`,
+  a kind of 1200 walls and 999 intervals: one warning, naming
+  `shown_lows`.
 
 - **INV-140** — `check` and `report` warn `shown_rows`, never a
-  breach, on a frame with neither `frame/shown_interval` nor
-  `event/not_displayed` once `shown_clock` names a source other than
-  `none`, but not on the first shown frame or the frames after the
-  last one holding either; on a frame holding both; and on a frame
-  holding either under `shown_clock` `none`. With `shown_clock`
-  absent, a frame with neither gives none.
-  *Test:* `tests/test_shown.py::test_shown_rows`, `shown_clock`
-  `present_wait` over frames 0 to 9, under `check` and `report`: frame
-  0 with neither, frames 1 to 4, 6 and 7 with intervals, frame 4's
-  written after frame 6's rows, frame 5 with neither, frame 8 with both, frame 9 with neither; the same rows
-  under `none`, and with `shown_clock` absent.
-  *Breaks when:* frame 0 or frame 9 is warned, frame 5 or frame 8 is
-  not, a late row is read as missing, the warning is a breach, or the
-  absent header warns.
+  breach, by § 4.4: once `shown_clock` names a source other than
+  `none`, on a frame with neither `frame/shown_interval` nor
+  `event/not_displayed`, but not on the first shown frame or the
+  frames in flight; with no first shown frame; and, whatever
+  `shown_clock` says, on a frame holding both, an
+  `event/not_displayed` of another value than `1.000`, and an
+  interval of zero or less. With `shown_clock` absent, a frame with
+  neither gives none.
+  *Test:* `tests/test_shown.py::test_shown_rows`, under `check` and
+  `report`, `shown_clock` `presentmon`, walls of 16.667 ms and
+  intervals of 16.667 ms, frames 0 to 11: frame 0 with neither; frames
+  1 to 4 and 7 with intervals, frame 4's written after frame 7's rows;
+  frame 5 with neither; frame 6 `event/not_displayed` alone; frame 8
+  with both; frame 9 `event/not_displayed` of `0.000`; frame 10 an
+  interval of `0.000`; frame 11 with neither. Then the same rows
+  under `none`, and with `shown_clock` absent, where frames 8, 9
+  and 10 alone warn. Then a file whose frame 0 has an interval.
+  *Breaks when:* frame 0, 6 or 11 is warned, frame 5, 8, 9 or 10 is
+  not, a late row is read as missing, the warning is a breach, the
+  absent header warns on frame 5, or the last file gives no warning.
 - **INV-141** — `report` gives `shown_pacing` and `shown_lows`
   per segment kind holding a `frame/shown_interval`, by § 4.8's
-  rules over the shown intervals, never over walls; a pair spans
-  frames carrying `event/not_displayed` and nothing else. Where the
-  header names `shown_clock` or a frame holds the row, a kind with
-  none says "no shown data" in the text; with neither, the text is as
-  before FLED-0132. `too_few_for_low` is given apart for `lows` and
-  `shown_lows` (INV-139).
-  *Test:* `tests/test_shown.py::test_shown_figures`, walls of 16.667
-  ms throughout and shown intervals alternating 16.667 and 33.333 ms
-  in a `view` kind, one `event/not_displayed` between two shown
-  frames, and a `move` kind with walls alone;
-  `::test_no_shown_data`, the same file with `shown_clock` absent
-  and no shown row.
+  rules over every frame with an interval, never over walls; a pair
+  spans frames carrying `event/not_displayed` and nothing else. Where
+  the header names `shown_clock` or a frame holds the row, a kind
+  with none says "no shown data" in place of its `Shown lows in`
+  table; with neither, the text is as before FLED-0132.
+  *Test:* `tests/test_shown.py::test_shown_figures`, refresh 60 Hz:
+  a `view` kind of 1200 frames, walls of 25.000 ms, intervals
+  alternating 16.667 and 33.333 ms, so both sums agree; one
+  `event/not_displayed` frame between two shown ones, the next
+  interval holding its time; one frame with neither, `shown_clock`
+  absent; and a `move` kind of 50 frames with walls alone.
+  `::test_no_shown_data`, the same file with `shown_clock`, every
+  `frame/shown_interval` and every `event/not_displayed` removed,
+  its text equal to the text of that file under the analyser before
+  FLED-0132, stored beside it.
   *Breaks when:* the shown pacing or lows equal the walls', a pair
   skips a frame with neither row, `move` gets a shown entry or loses
-  "no shown data", or an old file's text changes.
-- **INV-142** — `report` warns `shown_wall_mismatch` when the
-  walls' sum and the shown intervals' sum over § 4.9's range differ by
-  more than 6 times those walls' median, and not at 6 times; it is not
-  judged when a frame in the range has no `frame/wall`. It changes no
-  verdict or exit code.
+  "no shown data", the warning `shown_wall_mismatch` is given, or the
+  old file's text changes.
+- **INV-142** — `report`, and `floor` under
+  `--measure frame/shown_interval`, warn `shown_wall_mismatch` once
+  per run when § 4.9's two sums differ by more than 6 times those
+  walls' median, either way, and not at 6 times; it is not judged when
+  a frame in the range has no `frame/wall`, a frame number in it is
+  missing, or there is no first shown frame. `floor` without the
+  flag never gives it. It changes no verdict or exit code.
   *Test:* `tests/test_shown.py::test_shown_wall_mismatch`, 200
-  frames of 10 ms walls whose intervals sum to 60 ms over (none) and
-  60.001 ms over (warned), and the second with frame 50's wall
-  removed (not judged).
-  *Breaks when:* either edge is wrong, the sums cover different
-  frames, or a missing wall is judged.
+  frames of 10 ms walls and intervals, one interval at frame 150
+  raised so the shown sum is 60 ms over (none) and 60.001 ms over
+  (warned), and lowered 60.001 ms under (warned); the over file with
+  the extra 60.001 ms on frame 0's wall, outside the shown sum's
+  frames (warned); with frame 50's wall removed, with frame 50
+  missing, and with frame 0 given an interval (none of the three
+  judged); `floor --fps 60` on the warned file with and without the
+  flag.
+  *Breaks when:* any edge or direction is wrong, the sums cover other
+  frames, an unjudged case is judged, or plain `floor` warns.
 - **INV-143** — `compare` judges `frame/shown_interval` only when
-  `--measure` names it. Named, runs whose `shown_clock` differ are
-  refused, exit 3, unless `--override shown_clock=REASON`; not named,
-  `shown_clock` is not compared.
+  `--measure` names it. Named, runs whose `shown_clock` differ, or
+  name it in some runs and not others, are refused, exit 3, unless
+  `--override shown_clock=REASON`; not named, `shown_clock` is not
+  compared. `bisect` refuses it, 128.
   *Test:* `tests/test_shown.py::test_compare_shown`, three old and
   three new runs whose shown intervals are 2 ms slower and walls
   equal: exit 0 without `--measure`; exit 1 with it; a new run on
   `glx_oml` among `present_wait` ones, exit 3 named, exit 1 with
-  the override, exit 0 without `--measure`.
+  the override, exit 0 without `--measure`; a new run with
+  `shown_clock` absent, exit 3 with it; `compare --by-scene` with it,
+  exit 1; `bisect --measure frame/shown_interval`, 128.
   *Breaks when:* the default judges it, a named compare mixes sources
-  unrefused, or an unnamed one refuses them.
+  unrefused, an unnamed one refuses them, a mode taking `--measure`
+  refuses it, or `bisect` takes it.
 - **INV-144** — `floor --measure frame/shown_interval` judges shown
   intervals, each rounded to whole refresh periods, on a timeline of
-  them, as § 4.7 says; `event/not_displayed`
-  frames are in no window and no budget; a frame with neither row in
-  the range is inconclusive; a file with no shown row is inconclusive,
-  "no shown data"; a file without `refresh_hz` is inconclusive.
+  them from the first shown frame, as § 4.7 says; `event/not_displayed`
+  frames are in no window and no budget, and a cut on one moves to the
+  next shown frame; a frame with neither row outside the first shown
+  and in flight is inconclusive; a file with no shown row, or without
+  `refresh_hz`, is inconclusive; `result.measure` names the measure.
   *Test:* `tests/test_shown.py::test_floor_shown`, `refresh_hz` 60,
-  600 frames of 16.667 ms walls whose shown intervals alternate 16.667
-  and 33.333 ms: `floor --fps 60` passes, under the flag it fails;
-  intervals alternating 16.167 and 17.167 ms, under the flag, pass; one
-  `not_displayed` frame with a 500 ms wall, under the flag, fails no
-  budget; a frame with neither, exit 2; an old file, exit 2; the
-  first file without `refresh_hz`, exit 2.
+  600 frames of 25.000 ms walls whose intervals alternate 16.667 and
+  33.333 ms: `floor --fps 40` passes, under the flag it fails, the
+  33.333 ms frames in `slow_frames` and `measure`
+  `frame/shown_interval`. A second file, walls of 16.667 ms and
+  intervals alternating 16.167 and 17.167 ms: `--fps 60` under the
+  flag passes. In it, frame 300 `event/not_displayed` with a 500 ms
+  wall and `event/cut`, frame 301's interval 516.667 ms: exit 1, frame
+  300 in no window and not in `slow_frames`, frame 301 in
+  `slow_frames`, and a window starting at frame 301's end. Then frame 200 with neither, exit 2; no shown row, exit
+  2, "no shown data"; no `refresh_hz`, exit 2, naming it.
   *Breaks when:* any of those differs, or `--measure frame/fence_wait`
   is not exit 3.
 
@@ -5512,7 +5556,7 @@ it on each release they pin.
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
 | INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
 | INV-138 | `tests/test_lows.py::test_lows`, `tests/test_lows.py::test_a_mean_low_is_never_above_its_twin`, `tests/test_lows.py::test_ranks_are_counted_in_integers`, `tests/test_lows.py::test_a_long_kind_fits` |
-| INV-139 | `tests/test_lows.py::test_too_few_for_low`, `tests/test_shown.py::test_shown_figures` |
+| INV-139 | `tests/test_lows.py::test_too_few_for_low`, `tests/test_shown.py::test_shown_too_few_for_low` |
 | INV-140 | `tests/test_shown.py::test_shown_rows` |
 | INV-141 | `tests/test_shown.py::test_shown_figures`, `tests/test_shown.py::test_no_shown_data` |
 | INV-142 | `tests/test_shown.py::test_shown_wall_mismatch` |
