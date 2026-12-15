@@ -696,8 +696,9 @@ fault cannot bury a rarer warning. A summary gives one sentence per
 code and rule, counting every warning of them, but one per run for
 `outlier_run` and `noisy_run` (§ 4.10).
 
-Percentiles are nearest-rank: the p-th of n values is the
-⌈p·n/100⌉-th smallest.
+Percentiles are nearest-rank, counted in integers: the 99th of n
+values is the ⌈99·n/100⌉-th smallest, the 99.9th the ⌈999·n/1000⌉-th.
+In floating point ⌈99.9·n/100⌉ is one rank high at n = 41000.
 
 The `report` result, agreed with the three engines for FLED-0003:
 
@@ -729,9 +730,11 @@ The `report` result, agreed with the three engines for FLED-0003:
   `wall` in the frame-times table, its frames column holding `pairs`.
 - **`lows`** are frame rates of the slowest frames, per segment kind,
   over the same `frame/wall` values as the kind's `wall` entry in
-  `frame_times`; `frames` is how many. Each is 1000 divided by a time
-  in ms. Its name in the text says how it is taken, so no two are
-  quoted as one:
+  `frame_times`; `frames` is how many. So they hold the application's
+  frames unless `--all-frames` (§ 4.20), with no warm-up, and keep a
+  frame after `event/cut`: one load frame can set a 0.1% low. Each is
+  1000 divided by a time in ms, which is above zero (§ 4.4). Its name
+  in the text says how it is taken, so no two are quoted as one:
   - `p99_fps`, **1% low (p99)**: from the 99th-percentile wall.
   - `p999_fps`, **0.1% low (p99.9)**: from the 99.9th-percentile wall.
   - `slowest_1pct_mean_fps`, **1% low (mean of slowest 1%)**: from the
@@ -745,7 +748,8 @@ The `report` result, agreed with the three engines for FLED-0003:
   kind with no `frame/wall` has no entry. The text gives a `Lows in
   <kind> segments` table after the frame times: one row per low, by
   the names above, with its FPS, the ms it is taken from, and the
-  frames it rests on, 1 for a percentile. `floor` and `compare` judge
+  frames it rests on, 1 for a percentile. FPS and ms are given to
+  three places, in the text and in JSON. `floor` and `compare` judge
   no low.
 - **`bound_by`** is over frames with both spans: GPU-bound when
   `gpu_span` is greater than `cpu_span`, otherwise CPU-bound. With
@@ -5010,15 +5014,21 @@ breaks.
   `frame/wall` the four `lows` of § 4.8, over the same walls as the
   kind's `frame_times` `wall` entry. A mean takes the slowest
   ⌈frames/100⌉ or ⌈frames/1000⌉ walls, and is made a rate after it is
-  taken. The text's `Lows in <kind> segments` table names each low
-  as § 4.8 does.
+  taken, so a mean low is never above its percentile twin. The text's
+  `Lows in <kind> segments` table names each low as § 4.8 does, and
+  `report.schema.json` names `lows` (FLED-0041 INV-1 holds the output
+  to it).
   *Test:* `tests/test_lows.py::test_lows`, a kind of 1050 frames,
   1035 of 10 ms and 15 slower ones of different lengths, where a count
   rounded down (10 and 1, not 11 and 2), a mean of rates, or a
-  percentile that is not nearest-rank gives another number; and a
-  second kind of other walls, which must not move the first's.
+  percentile that is not nearest-rank gives another number; a kind of
+  41000 frames, where a floating-point rank picks the 40960th wall, not
+  the 40959th; a second kind of other walls, which must not move the
+  first's; a kind name of 32 bytes, its table within 100 columns; and
+  each mean low at or below its percentile twin.
   *Breaks when:* any of those holds, a kind's lows read another kind's
-  walls, or two lows share a name in the text.
+  walls, two lows share a name in the text, or the schema refuses
+  `lows`.
 - **INV-139** — `report` warns `too_few_for_low` once for each
   segment kind with `lows` and fewer than 1000 frames, naming the
   kind, its frames, and how many frames each mean rests on; a kind of
