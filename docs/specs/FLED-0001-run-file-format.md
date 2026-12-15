@@ -313,7 +313,10 @@ strings: each sanitizer the build was compiled with, such as
 (`{"start": n, "end": n}`), `cpu_temp_c` and `gpu_temp_c`
 (`{"start": n, "end": n}`, degrees Celsius, `peak` optional),
 `throttled` (boolean), `shown_clock` (string: the source of
-`frame/shown_interval`, § 4.4), `unknown` (array: the fields holding a
+`frame/shown_interval`, § 4.4), `present_mode` (string: `fifo`,
+`fifo_relaxed`, `mailbox`, `immediate`, or the writer's own word),
+`refresh_hz` (number above 0: the display's fixed refresh rate; absent
+under a variable one), `unknown` (array: the fields holding a
 stand-in, § 4.18.1), `extra` (object, the engine's own).
 
 `resolution` is two whole numbers, each 1 or more. `render_scale`
@@ -470,14 +473,22 @@ the previous shown frame reaching the screen to this frame reaching it,
 as the header's `shown_clock` source reports it. Under pacing,
 `frame/wall`, the CPU loop, can hold steady while the screen shows
 frames for 2, 3, then 2 refreshes; this row shows that. It is not
-`frame/present_wait`, the CPU time blocked handing a frame over.
+`frame/present_wait`, the CPU time blocked handing a frame over. A
+frame reaches the screen when scanout of it starts; under a mode that
+tears, its first part, so an interval can be shorter than a refresh.
 
 - **`shown_clock`** names the source:
   - `present_wait`: `vkWaitForPresentKHR` (VK_KHR_present_wait)
-    returning. It wakes the CPU later than scanout, so each interval
-    carries that delay's jitter.
-  - `present_timing`: the present times VK_EXT_present_timing reports.
-  - `glx_oml`: the swap times GLX_OML_sync_control reports.
+    returning. The driver completes it on the window system's
+    present-complete event: just after scanout on a direct flip, and
+    under a compositor perhaps a refresh before the compositor's own
+    scanout. The CPU wakes later still, so each interval carries that
+    jitter.
+  - `present_timing`: the first-pixel-out time VK_EXT_present_timing
+    reports for each present. A writer reading another stage writes
+    `present_timing:<stage>`, the stage in its own words, so two
+    stages are two sources.
+  - `glx_oml`: the UST `glXWaitForSbcOML` returns for each swap's SBC.
   - `presentmon`: PresentMon's display times.
   - `none`: the writer has no source and writes no shown rows.
 
@@ -485,7 +496,11 @@ frames for 2, 3, then 2 refreshes; this row shows that. It is not
 - **The first shown frame has no row**: no frame was shown before it.
 - **`event/not_displayed`** marks a frame never shown, its value
   `1.000`, the name § 4.18's import writes. A writer writes it only
-  where its source sees it: under FIFO it can, under MAILBOX it cannot.
+  where its source reports a discarded present: `presentmon` does, and
+  `present_timing` where the driver reports it. `present_wait` never
+  does. Under FIFO or FIFO_RELAXED no frame is dropped, so it misses
+  none. Under MAILBOX or IMMEDIATE a replaced frame reads as shown, so
+  a `present_wait` writer there writes `shown_clock` `none`.
 - **A source reports a frame some frames late**, so its shown row may
   follow later frames' rows (§ 4.1).
 - **Every frame is accounted for.** Once `shown_clock` names a source
@@ -685,8 +700,15 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   (FLED-0132, § 4.4); `frame/wall`, the default, judges as above. Any
   other value is exit 3. Under it, each rule above reads
   `frame/shown_interval` where it reads `frame/wall`, and:
-  - the timeline sums shown intervals from the first shown frame, which
-    ends at 0, so a frame ends when it reaches the screen;
+  - each interval is first rounded to the nearest whole number of
+    refresh periods, 1000/`refresh_hz` ms, at least one, in whole
+    microseconds rounded half up. A source's
+    wake jitter would otherwise fail a frame held one refresh: 17.2 ms
+    against 16.667. So a file without `refresh_hz` is inconclusive,
+    its summary naming the field;
+  - the timeline sums those intervals from the first shown frame, which
+    ends at 0, so a frame ends when it reaches the screen, and the
+    warm-up counts from that 0;
   - a frame carrying `event/not_displayed` ends in no window and is not
     judged by the budget; a cut on one takes effect at the next shown
     frame;
@@ -980,7 +1002,7 @@ can pass 100 columns.
 | `too_few_frames` | fewer than 100 frames are measured: for `report`, frames with a `frame/wall`; for `floor`, frames ending after the warm-up |
 | `cut_in_stretch` | an `event/cut` sits on a frame whose nearest earlier frame has the same segment; `floor` counts only frames ending after the warm-up |
 | `too_few_for_low` | `report` only, once per segment kind with `lows`, and once per kind with `shown_lows`: the kind has fewer than 1000 of those frames. The message names the kind, which lows, its frames, and how many frames each mean rests on |
-| `shown_wall_mismatch` | the shown intervals and `frame/wall` disagree over the same frames: from the first shown frame (§ 4.4) to the frame before the last with a `frame/shown_interval`, the walls' sum and the shown intervals' sum after the first shown frame differ by more than 3 times those walls' median. `report`, and `floor` under `--measure frame/shown_interval` |
+| `shown_wall_mismatch` | the shown intervals and `frame/wall` disagree over the same frames: from the first shown frame (§ 4.4) to the frame before the last with a `frame/shown_interval`, the walls' sum and the shown intervals' sum after the first shown frame differ by more than 6 times those walls' median. `report`, and `floor` under `--measure frame/shown_interval` |
 
 - **A warning never changes a verdict or an exit code.** A Debug run
   that holds the floor passes, and says it was a Debug run.
@@ -1001,7 +1023,8 @@ can pass 100 columns.
   warning: the count says so.
 - **Why `shown_wall_mismatch`:** the two sums span the same frames, one
   from screen to screen and one from start to start. They differ by the
-  change in queue delay, a frame or two. More is a source on the wrong
+  change in queue delay, which can grow by the swap chain's depth and
+  more as a run's queue fills. More is a source on the wrong
   clock, or rows lost. It is not judged when a frame in the range has
   no `frame/wall`, or no frame is below the lowest with a
   `frame/shown_interval`: `wall_missing` and `frame_missing` already
@@ -5177,12 +5200,12 @@ breaks.
   "no shown data", or an old file's text changes.
 - **INV-142** — `report` warns `shown_wall_mismatch` when the
   walls' sum and the shown intervals' sum over § 4.9's range differ by
-  more than 3 times those walls' median, and not at 3 times; it is not
+  more than 6 times those walls' median, and not at 6 times; it is not
   judged when a frame in the range has no `frame/wall`. It changes no
   verdict or exit code.
   *Test:* `tests/test_shown.py::test_shown_wall_mismatch`, 200
-  frames of 10 ms walls whose intervals sum to 30 ms over (none) and
-  30.001 ms over (warned), and the second with frame 50's wall
+  frames of 10 ms walls whose intervals sum to 60 ms over (none) and
+  60.001 ms over (warned), and the second with frame 50's wall
   removed (not judged).
   *Breaks when:* either edge is wrong, the sums cover different
   frames, or a missing wall is judged.
@@ -5198,15 +5221,18 @@ breaks.
   *Breaks when:* the default judges it, a named compare mixes sources
   unrefused, or an unnamed one refuses them.
 - **INV-144** — `floor --measure frame/shown_interval` judges shown
-  intervals on a timeline of them, as § 4.7 says; `event/not_displayed`
+  intervals, each rounded to whole refresh periods, on a timeline of
+  them, as § 4.7 says; `event/not_displayed`
   frames are in no window and no budget; a frame with neither row in
   the range is inconclusive; a file with no shown row is inconclusive,
-  "no shown data".
-  *Test:* `tests/test_shown.py::test_floor_shown`, 600 frames of
-  16.667 ms walls whose shown intervals alternate 16.667 and 33.333
-  ms: `floor --fps 60` passes, under the flag it fails; one
+  "no shown data"; a file without `refresh_hz` is inconclusive.
+  *Test:* `tests/test_shown.py::test_floor_shown`, `refresh_hz` 60,
+  600 frames of 16.667 ms walls whose shown intervals alternate 16.667
+  and 33.333 ms: `floor --fps 60` passes, under the flag it fails;
+  intervals alternating 16.167 and 17.167 ms, under the flag, pass; one
   `not_displayed` frame with a 500 ms wall, under the flag, fails no
-  budget; a frame with neither, exit 2; an old file, exit 2.
+  budget; a frame with neither, exit 2; an old file, exit 2; the
+  first file without `refresh_hz`, exit 2.
   *Breaks when:* any of those differs, or `--measure frame/fence_wait`
   is not exit 3.
 
