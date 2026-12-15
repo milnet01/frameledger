@@ -76,8 +76,8 @@
    "version": "0.1.76"
   },
   "vsync": false,
-  "shown_clock": "present_wait",
-  "present_mode": "fifo",
+  "shown_clock": "presentmon",
+  "present_mode": "mailbox",
   "refresh_hz": 60
  },
  "static": null,

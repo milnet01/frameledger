@@ -214,8 +214,8 @@ def _rank_measure(base_runs: list[ledger.Run], named_measures: tuple[str, ...]) 
     in the segment kind with the most base frames carrying it there; ties
     by kind as text. None when no base run has it.
 
-    This counts any frame row, where compare.run_values keeps only
-    compare.FRAME_MEASURES' rows. A named frame row compare does not judge
+    This counts any frame row, where compare.run_values keeps only the rows
+    compare.FRAME_MEASURES and compare.NAMED_FRAME_MEASURES judge. A named frame row compare does not judge
     is in no run's values, so § 4.16's step 2 has stopped the command
     before `_rank_sentence` looks for this measure's values and finds none."""
     category, name, statistic = compare.split_named(named_measures[0] if named_measures else DEFAULT_RANK_MEASURE)

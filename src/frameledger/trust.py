@@ -101,23 +101,23 @@ def shown_wall_mismatch(run: ledger.Run) -> list[ledger.Notice]:
     missing or has no wall: other warnings already say so."""
     frames = run.frames if run.written_frames is None else run.written_frames
     first = ledger.first_shown(frames)
-    last = max((n for n, rows in frames.items() if ledger.SHOWN in rows), default=None)
-    if first is None or last is None:
+    last_interval = max((n for n, rows in frames.items() if ledger.SHOWN in rows), default=None)
+    if first is None or last_interval is None:
         return []
     walls = []
-    for number in range(first, last):
+    for number in range(first, last_interval):
         rows = frames.get(number)
         if rows is None or WALL not in rows:
             return []
         walls.append(rows[WALL].thousandths)
     wall_sum = sum(walls)
-    shown_sum = sum(frames[n][ledger.SHOWN].thousandths for n in range(first + 1, last + 1)
+    shown_sum = sum(frames[n][ledger.SHOWN].thousandths for n in range(first + 1, last_interval + 1)
                     if ledger.SHOWN in frames[n])
     median = stats.median(walls)
     if abs(shown_sum - wall_sum) <= MISMATCH_WALLS * median:
         return []
-    return [ledger.Notice("shown_wall_mismatch", f"from frame {first} to frame {last} the shown intervals sum to "
-                          f"{_ms(shown_sum)} ms and the walls to {_ms(wall_sum)} ms, more than {MISMATCH_WALLS} "
+    return [ledger.Notice("shown_wall_mismatch", f"from frame {first} to frame {last_interval} the shown intervals "
+                          f"sum to {_ms(shown_sum)} ms and the walls to {_ms(wall_sum)} ms, more than {MISMATCH_WALLS} "
                           f"times the walls' median of {_ms(median)} ms apart, so the shown_clock source may "
                           "be on another clock, or rows were lost")]
 

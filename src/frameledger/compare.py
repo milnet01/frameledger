@@ -334,11 +334,9 @@ def refusals(runs: list[Named], overrides: dict[str, str],
     frame/shown_interval; one that is not a string reads as absent."""
     refused, unused = [], []
     shown_named = any(split_named(n)[:2] == ("frame", "shown_interval") for n in named_measures)
-    for field in (*BLOCKING, SHOWN_BLOCKING) if shown_named else BLOCKING:
-        if field == SHOWN_BLOCKING:
-            keys = {match_key(field, ledger.shown_clock(r.run.header) or ABSENT) for r in runs}
-        else:
-            keys = {match_key(field, r.run.header.get(field, ABSENT)) for r in runs}
+    fields = (*BLOCKING, SHOWN_BLOCKING) if shown_named else BLOCKING
+    for field in fields:
+        keys = {match_key(field, _header_value(r.run, field)) for r in runs}
         # Two empty input lists are unknown, not equal (§ 4.2), and so is a
         # field any run lists in `unknown` (§ 4.18.1).
         blocked = (len(keys) > 1 or (field == "inputs" and None in keys)
@@ -347,10 +345,22 @@ def refusals(runs: list[Named], overrides: dict[str, str],
             if not blocked:
                 unused.append(field)
         elif blocked:
-            refused.append({"field": field, "values": {r.name: known(r.run, field) for r in runs}})
+            shown = {r.name: _header_value(r.run, field) for r in runs} if field == SHOWN_BLOCKING else None
+            refused.append({"field": field, "values": {r.name: known(r.run, field) if shown is None else
+                                                       (None if shown[r.name] is ABSENT else shown[r.name])
+                                                       for r in runs}})
     if SHOWN_BLOCKING in overrides and not shown_named:
         unused.append(SHOWN_BLOCKING)
     return refused, unused
+
+
+def _header_value(run: ledger.Run, field: str):
+    """A run's header `field`, or ABSENT; a shown_clock that is not a
+    string reads as absent (§ 4.4)."""
+    if field == SHOWN_BLOCKING:
+        clock = ledger.shown_clock(run.header)
+        return ABSENT if clock is None else clock
+    return run.header.get(field, ABSENT)
 
 
 def match_key(field: str, value) -> str | None:
@@ -650,7 +660,7 @@ def run_values(run: ledger.Run, by_segment: bool = False,
                                                                                 *NAMED_FRAME_MEASURES)
                                                   if wanted == name),
                                                 *(["p99"] if ("frame", name) in p99_of else [])]))
-        if not wanted_statistics:  # a frame row FRAME_MEASURES does not judge
+        if not wanted_statistics:  # a frame row neither FRAME_MEASURES nor NAMED_FRAME_MEASURES judges
             continue
         ranks = [stats.RANKS[statistic] for statistic in wanted_statistics]
         for statistic, value in zip(wanted_statistics, stats.percentiles(times, *ranks), strict=True):

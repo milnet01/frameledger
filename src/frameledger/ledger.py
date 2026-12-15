@@ -119,7 +119,7 @@ class Stop(NamedTuple):
     "frame 70 is missing", for a sentence to quote."""
 
     frame: int  # the first frame that cannot be placed in time
-    why: str  # MISSING or NO_WALL
+    why: str  # MISSING, NO_WALL, or one of floor_check's reasons on the shown timeline
 
     def __str__(self) -> str:
         return f"frame {self.frame} {self.why}"
@@ -531,11 +531,19 @@ def shown_clock(header: dict | None) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def positive_interval(rows: dict) -> int | None:
+    """A frame's frame/shown_interval in thousandths, or None: one of zero
+    or less is no time a screen took, so it is warned shown_rows and left
+    out of every shown figure (§ 4.8)."""
+    row = rows.get(SHOWN)
+    return row.thousandths if row is not None and row.thousandths > 0 else None
+
+
 def first_shown(frames: dict) -> int | None:
     """§ 4.4's first shown frame: the lowest frame with neither
     frame/shown_interval nor event/not_displayed, below every frame with
-    an interval. None when a frame with an interval comes first, or no
-    frame has one."""
+    an interval; None when a frame with an interval comes before any such
+    frame. With no interval at all, the lowest frame with neither row."""
     for number in sorted(frames):
         rows = frames[number]
         if SHOWN in rows:
@@ -568,7 +576,8 @@ class _ShownRules:
         interval, dropped = rows.get(SHOWN), rows.get(NOT_DISPLAYED)
         has_interval, has_dropped = interval is not None, dropped is not None
         sourced = self.clock not in (None, "none")
-        if sourced and frame == self.lowest_interval and self.first is None:
+        # Whatever shown_clock says but none, under which every row warns below.
+        if self.clock != "none" and frame == self.lowest_interval and self.first is None:
             return (f"frame {frame} has the lowest frame/shown_interval, but no frame below it lacks both "
                     "shown rows, so the run has no first shown frame")
         if has_interval and has_dropped:
@@ -860,7 +869,7 @@ HEADER_FIELDS = {
     "gpu_temp_c": (False, _is_peaked_span, '{"start": number, "end": number}, and an optional "peak": number'),
     "throttled": (False, _is_bool, "true or false"),
     # Any value: one that is not a string warns shown_rows and reads as absent (§ 4.4).
-    "shown_clock": (False, lambda value: True, "a string"),
+    "shown_clock": (False, lambda value: True, "any value; only a string names a source"),
     "present_mode": (False, _is_string, "a string"),
     "refresh_hz": (False, _is_rate, "a number above 0"),
     "unknown": (False, _is_unknown, "a list of field names, none twice, from: " + ", ".join(UNKNOWABLE)),

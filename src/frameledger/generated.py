@@ -21,7 +21,7 @@ import ledger
 
 MARK = ("event", "generated")
 WALL = ("frame", "wall")
-SHOWN = ledger.SHOWN
+SHOWN, NOT_DISPLAYED = ledger.SHOWN, ledger.NOT_DISPLAYED
 
 
 def read(path: str, all_frames: bool) -> ledger.Run:
@@ -53,22 +53,26 @@ def application_frames(run: ledger.Run) -> ledger.Run:
     start_us, start_unknown = _before_first(run, [number for number in order if number < first], first)
     kept: dict[int, dict] = {}
     owner, previous = first, None  # owner: the application frame the generated frames since belong to
-    # The intervals of the generated frames since the owner, which the next
-    # application frame's interval takes in; None once one is missing.
+    # The intervals of the generated frames since the last shown application
+    # frame, which the next one's interval takes in; None once one is unknown.
     shown_since: int | None = 0
     for number in order[order.index(first):]:
         if previous is not None and number != previous + 1:
             kept[owner].pop(WALL, None)
             shown_since = None
         previous = number
+        rows = run.frames[number]
         if number in left_out:
-            _add_wall(kept[owner], run.frames[number].get(WALL))
-            interval = run.frames[number].get(SHOWN)
-            shown_since = None if interval is None or shown_since is None else shown_since + interval.thousandths
+            _add_wall(kept[owner], rows.get(WALL))
+            shown_since = _shown_since(shown_since, rows)
         else:
-            kept[number], owner = dict(run.frames[number]), number
-            _add_shown(kept[number], shown_since)
-            shown_since = 0
+            kept[number], owner = dict(rows), number
+            if SHOWN in rows:
+                _add_shown(kept[number], shown_since)
+                shown_since = 0
+            elif NOT_DISPLAYED not in rows:  # neither row: the next interval runs from this frame
+                shown_since = 0
+            # A frame never shown passes the time since the last shown frame on.
     return dataclasses.replace(run, frames=kept, left_out=left_out, start_us=start_us,
                                start_unknown=start_unknown, written_frames=run.frames)
 
@@ -102,6 +106,16 @@ def _add_wall(rows: dict, wall: ledger.Row | None) -> None:
         del rows[WALL]
     else:
         rows[WALL] = dataclasses.replace(own, thousandths=own.thousandths + wall.thousandths)
+
+
+def _shown_since(since: int | None, rows: dict) -> int | None:
+    """The generated frames' time since the last shown application frame,
+    after the generated frame of `rows`: its interval added, nothing for
+    one never shown, and None, unknown, for one with neither row (§ 4.4)."""
+    interval = rows.get(SHOWN)
+    if since is None or (interval is None and NOT_DISPLAYED not in rows):
+        return None
+    return since if interval is None else since + interval.thousandths
 
 
 def _add_shown(rows: dict, generated: int | None) -> None:

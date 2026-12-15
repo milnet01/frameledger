@@ -514,7 +514,8 @@ tears, its first part, so an interval can be shorter than a refresh.
   still queued when the run ended. `check` and every report warn
   `shown_rows`, never a breach (FLED-0040 § 4.4), on a frame breaking
   this; on a lowest `frame/shown_interval` with no frame below it
-  lacking both rows, so no first shown frame; on a frame holding both,
+  lacking both rows, so no first shown frame, whatever `shown_clock`
+  says; on a frame holding both,
   whatever `shown_clock` says; on a frame holding either under
   `shown_clock` `none`; on a `frame/shown_interval` of zero or less;
   and on a `shown_clock` that is not a string, which is then read as
@@ -523,9 +524,12 @@ tears, its first part, so an interval can be shorter than a refresh.
   `event/not_displayed` says a frame was dropped.
 - **Generated frames** (§ 4.20). By default an application frame's
   interval is its own plus that of each generated frame between it and
-  the application frame before it, so it runs from that frame reaching
-  the screen; if any of those is missing, it has none. `--all-frames`
-  reads each as written.
+  the shown application frame before it, so it runs from that frame
+  reaching the screen. A generated frame carrying `event/not_displayed`
+  adds nothing. If one has neither row, or a frame number between them
+  is missing, the application frame has no interval. The first
+  application frame keeps its own interval, and the first shown frame
+  may be a generated one. `--all-frames` reads each as written.
 
 **Frame numbers** run without holes. A number missing between two
 present ones is a hole: not a breach, but `check` and every report warn
@@ -713,9 +717,10 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   other value is exit 3. Under it, the budget and window rules above
   read `frame/shown_interval` where they read `frame/wall`, and these
   rules replace the timeline and the missing-wall rule above:
-  - each interval is first rounded to the nearest whole number of
-    refresh periods, 1000/`refresh_hz` ms, at least one, in whole
-    microseconds rounded half up. A source's
+  - each interval is first rounded to the nearest whole number n of
+    refresh periods, half up, at least one, and read as n × 1000/
+    `refresh_hz` ms in whole microseconds, rounded half up once. A
+    source's
     wake jitter would otherwise fail a frame held one refresh: 17.2 ms
     against 16.667. So a file without `refresh_hz` is inconclusive,
     its summary naming the field;
@@ -732,8 +737,8 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   - a file with no `frame/shown_interval` is inconclusive, its summary
     saying "no shown data";
   - `result` holds `measure`, the name judged, and `mean_ms` and
-    `wall_ms` hold shown intervals. Without the flag `measure` is
-    `frame/wall`.
+    `wall_ms` hold shown intervals as judged, rounded to whole
+    refreshes. Without the flag `measure` is `frame/wall`.
 
 ### 4.8 Text and JSON results
 
@@ -769,7 +774,7 @@ than 100 columns. No meaning is carried by colour.
 keys of "lows" ],
 "bound_by": {"cpu", "gpu", "applies"},
 "worst_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
-"missing_gpu_frames", "static"}`. For `check`: `{"files": [{"path",
+"missing_gpu_frames", "static", "shown_clock"}`. For `check`: `{"files": [{"path",
 "breaches": [{"line", "rule", "message"}]}]}`. For `compare`: § 4.10.
 For `bisect`, whose verdicts are the last four: § 4.11. For `budget`:
 § 4.12. Each key's type, and whether it is always written and may be
@@ -851,9 +856,11 @@ The `report` result, agreed with the three engines for FLED-0003:
   frames it rests on, 1 for a percentile. FPS and ms are given to
   three places, in the text and in JSON. No other command gives or
   judges a low.
-- **Shown frames** (FLED-0132, § 4.4). `frame_times` gives
-  `frame/shown_interval` its median and 99th percentile, as any `frame`
-  row name. Beside `pacing` and `lows`, over every frame with a
+- **Shown frames** (FLED-0132, § 4.4). An interval of zero or less is
+  in no shown figure here or under `compare`: § 4.4 warns it. `frame_times`
+  gives `frame/shown_interval` its median and 99th percentile, as any
+  `frame` row name. `shown_clock` is the header's, or null when it
+  names no source. Beside `pacing` and `lows`, over every frame with a
   `frame/shown_interval`, with a `frame/wall` or not:
   - `shown_pacing` is `pacing` over `frame/shown_interval`. A pair is
     a frame and the nearest earlier frame with a
@@ -866,7 +873,7 @@ The `report` result, agreed with the three engines for FLED-0003:
     `Shown lows in` table after the kind's `Lows in` table.
 
   A kind with no `frame/shown_interval` has no entry in either. When
-  `shown_clock` is in the header or a frame holds the row, the text
+  `shown_clock` names a source or a frame holds the row, the text
   says "no shown data" for such a kind in place of its `Shown lows in`
   table, never
   that its frames were dropped. Otherwise the text is as before.
@@ -5219,8 +5226,9 @@ breaks.
   `event/not_displayed` frame between two shown ones, the next
   interval holding its time; one frame with neither, `shown_clock`
   absent; and a `move` kind of 50 frames with walls alone.
-  `::test_no_shown_data`, the same file with `shown_clock`, every
-  `frame/shown_interval` and every `event/not_displayed` removed,
+  `::test_no_shown_data`, the same file with `shown_clock`,
+  `refresh_hz`, every `frame/shown_interval` and every
+  `event/not_displayed` removed,
   its text equal to the text of that file under the analyser before
   FLED-0132, stored beside it.
   *Breaks when:* the shown pacing or lows equal the walls', a pair
@@ -5277,9 +5285,29 @@ breaks.
   wall and `event/cut`, frame 301's interval 516.667 ms: exit 1, frame
   300 in no window and not in `slow_frames`, frame 301 in
   `slow_frames`, and a window starting at frame 301's end. Then frame 200 with neither, exit 2; no shown row, exit
-  2, "no shown data"; no `refresh_hz`, exit 2, naming it.
+  2, "no shown data"; no `refresh_hz`, exit 2, naming it, and still
+  warning `debug_build` on a Debug build; no first shown frame, exit 2;
+  frame 200's interval `0.000`, exit 2; frames 590 to 599 with neither,
+  in flight, exit 0; `refresh_hz` 3000000, judged, exit 1.
   *Breaks when:* any of those differs, or `--measure frame/fence_wait`
   is not exit 3.
+- **INV-145** — By default an application frame's `frame/shown_interval`
+  holds those of the generated frames between it and the shown
+  application frame before it, by § 4.4; a generated frame never shown
+  adds nothing; an application frame never shown passes its generated
+  frames' time to the next; a generated frame with neither row leaves
+  the next application frame none, and `floor --measure
+  frame/shown_interval` names it; a generated first shown frame starts
+  the shown timeline.
+  *Test:* `tests/test_shown.py::test_generated_shown`, `refresh_hz` 60,
+  600 frames of 16.667 ms walls and intervals, the even ones generated,
+  frame 0 the first shown: `floor --fps 30` under the flag passes and
+  `report` gives 300 intervals of 33.334 ms and no
+  `shown_wall_mismatch`; frame 10 generated and not shown passes; frame
+  401 an application frame not shown fails, frame 403 alone slow at
+  50.000 ms; frame 30 generated with neither row, exit 2, naming frame
+  31.
+  *Breaks when:* any of those differs.
 
 ## 6. Failure modes
 
@@ -5355,7 +5383,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0108: INV-136.
 - FLED-0128: INV-137.
 - FLED-0056: INV-138 and INV-139.
-- FLED-0132: INV-140 to INV-144, and INV-139 as amended.
+- FLED-0132: INV-140 to INV-145, and INV-139 as amended.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5563,6 +5591,7 @@ it on each release they pin.
 | INV-142 | `tests/test_shown.py::test_shown_wall_mismatch` |
 | INV-143 | `tests/test_shown.py::test_compare_shown` |
 | INV-144 | `tests/test_shown.py::test_floor_shown` |
+| INV-145 | `tests/test_shown.py::test_generated_shown` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

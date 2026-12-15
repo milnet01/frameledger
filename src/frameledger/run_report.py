@@ -131,6 +131,8 @@ class Costs:
             kind = (segment or None) if by_segment else segment_kind(segment)
             self.missing_gpu += ("frame", "gpu_span") not in rows
             for (category, name), row in rows.items():
+                if (category, name) == ledger.SHOWN and row.thousandths <= 0:
+                    continue  # no time a screen took (§ 4.8)
                 if category == "frame":
                     self.frame_values[(kind, name)].append(row.thousandths)
                 elif category == "mem":
@@ -214,7 +216,7 @@ def _shown_pacing(run: ledger.Run) -> list[dict]:
     breaks the pair: nothing says how long the screen held it."""
     changes: dict[str | None, list[int]] = defaultdict(list)
     for number, rows in run.frames.items():
-        interval = _interval(rows)
+        interval = ledger.positive_interval(rows)
         if interval is None:
             continue
         before = run.before(number)
@@ -222,34 +224,23 @@ def _shown_pacing(run: ledger.Run) -> list[dict]:
                 and ledger.NOT_DISPLAYED in run.frames[before]:
             before = run.before(before)
         earlier = run.frames.get(before)
-        earlier_interval = None if earlier is None else _interval(earlier)
+        earlier_interval = None if earlier is None else ledger.positive_interval(earlier)
         if (earlier_interval is not None and ledger.frame_segment(earlier) == ledger.frame_segment(rows)
                 and all(("event", "cut") not in r for r in (earlier, rows))):
             changes[segment_kind(ledger.frame_segment(rows))].append(abs(interval - earlier_interval))
     return _pacing_entries(changes)
 
 
-def _interval(rows: dict) -> int | None:
-    """A frame's frame/shown_interval in thousandths, or None. One of zero
-    or less is left out of the shown figures, as no time a screen took:
-    § 4.4 warns it shown_rows."""
-    row = rows.get(ledger.SHOWN)
-    return row.thousandths if row is not None and row.thousandths > 0 else None
-
-
 def _lows(costs: Costs, name: str) -> list[dict]:
     """§ 4.8's lows over frame/wall, or its shown_lows over
     frame/shown_interval: frame rates of each kind's slowest times, over
-    the times its frame_times entry counts, an interval of zero or less
-    left out (_interval). A mean is of the times, made a rate after it is
-    taken."""
+    the times its frame_times entry counts, which holds no interval of
+    zero or less. A mean is of the times, made a rate after it is taken."""
     entries = []
     for (kind, frame_name), times in costs.frame_values.items():
         if frame_name != name:
             continue
-        ordered = sorted(t for t in times if t > 0)
-        if not ordered:
-            continue
+        ordered = sorted(times)
         p99, p999 = stats.nearest_rank(ordered, 99, 100), stats.nearest_rank(ordered, 999, 1000)
         # The slowest ceil(n / 100) and ceil(n / 1000) times, in integers; each at least 1.
         count_1pct, count_0_1pct = -(-len(ordered) // 100), -(-len(ordered) // 1000)

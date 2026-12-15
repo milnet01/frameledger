@@ -134,7 +134,7 @@ def _parser() -> _Parser:
     floor.add_argument("--allow-frames", type=_whole, default=0, metavar="K",
                        help="frames over the budget to tolerate (default 0)")
     _add_all_frames(floor)
-    floor.add_argument("--measure", default=floor_check.WALL, metavar="frame/wall|frame/shown_interval",
+    floor.add_argument("--measure", default=floor_check.WALL_MEASURE, metavar="frame/wall|frame/shown_interval",
                        help="judge the CPU loop's frame/wall (the default), or what reached the screen")
     _add_output_flags(floor)
     compare_cmd = commands.add_parser("compare", help="did the new runs get slower than the old, "
@@ -1026,7 +1026,8 @@ def _parse_name(measure: str, given: str,
                 frame_names: tuple[str, ...] = compare.JUDGED_FRAME_NAMES) -> tuple[str, str]:
     """A measure's category and name from `measure`, CATEGORY/NAME; errors
     quote `given`, the --measure as typed. A frame measure is one of
-    `frame_names`: bisect's are compare's but frame/shown_interval (§ 4.11)."""
+    `frame_names`; bisect passes compare.JUDGED_FRAME_NAMES alone, so it
+    refuses frame/shown_interval (§ 4.11)."""
     category, slash, name = measure.partition("/")
     if not (slash and name) or category not in bisecting.CATEGORIES:
         raise ledger.LedgerError(f"--measure {given} must be frame/NAME, cpu/NAME, gpu/NAME or mem/NAME")

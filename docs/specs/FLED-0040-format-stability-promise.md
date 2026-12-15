@@ -348,8 +348,8 @@ it. The run, budget or baseline file itself still does not change.
   `frame/gpu_span`, which every finished Vestige run ends with; frame
   numbers that do not start at 0.
 - `run-schema-1-shown.csv` (FLED-0132), frozen in the first release
-  defining it: `shown_clock` `present_wait`, `present_mode` `fifo` and
-  `refresh_hz`; `frame/shown_interval`
+  defining it: `shown_clock` `presentmon`, which reports a dropped
+  frame, `present_mode` `mailbox`, which drops some, and `refresh_hz`; `frame/shown_interval`
   rows, one written after a later frame's rows; `event/not_displayed`;
   a first shown frame with neither; and frames after the last shown,
   still in flight. A release from before it warns `unknown_field` and

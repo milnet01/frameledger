@@ -23,7 +23,7 @@ def header(**fields) -> str:
 
 
 def rows(number: int, segment: str = "view:1", wall: float | None = None, shown: float | None = None,
-         not_displayed: float | None = None, cut: bool = False) -> list[str]:
+         not_displayed: float | None = None, cut: bool = False, generated: bool = False) -> list[str]:
     """One frame's rows: a cpu_span always, and each other row given."""
     found = [f"f1,{segment},{number},frame,cpu_span,0,1.000"]
     if wall is not None:
@@ -34,6 +34,8 @@ def rows(number: int, segment: str = "view:1", wall: float | None = None, shown:
         found.append(f"f1,{segment},{number},event,not_displayed,0,{not_displayed:.3f}")
     if cut:
         found.append(f"f1,{segment},{number},event,cut,0,1.000")
+    if generated:
+        found.append(f"f1,{segment},{number},event,generated,0,1.000")
     return found
 
 
@@ -114,6 +116,9 @@ def test_shown_rows(capsys, tmp_path):
     named = shown_rows_warning(capsys, write(tmp_path, run_text(header(shown_clock="presentmon"), lines)))
     assert len(named) == 1 and named[0]["count"] == 4, named
     assert named[0]["message"].startswith("frame 5 has neither frame/shown_interval nor event/not_displayed")
+    times = run_json(capsys, "report", write(tmp_path, run_text(header(shown_clock="presentmon"), lines)))
+    shown_times = [t for t in times["result"]["frame_times"] if t["name"] == "shown_interval"]
+    assert shown_times[0]["frames"] == 6  # frames 1 to 4, 7 and 8; frame 10's 0.000 is left out (§ 4.8)
 
     none = shown_rows_warning(capsys, write(tmp_path, run_text(header(shown_clock="none"), lines)))
     assert len(none) == 1 and none[0]["count"] == 9, none
@@ -126,9 +131,9 @@ def test_shown_rows(capsys, tmp_path):
     first = [line for line in lines if ",0,frame,wall," in line or ",0,frame,cpu_span," in line]
     first.append("f1,view:1,0,frame,shown_interval,0,16.667")
     rest = [line for line in lines if line.split(",")[2] != "0"]
-    no_first = shown_rows_warning(capsys, write(tmp_path, run_text(header(shown_clock="presentmon"),
-                                                                   first + rest)))
-    assert any("first shown frame" in w["message"] for w in no_first), no_first
+    for clock in ("presentmon", None):  # warned whatever shown_clock says but none
+        no_first = shown_rows_warning(capsys, write(tmp_path, run_text(header(shown_clock=clock), first + rest)))
+        assert no_first[0]["message"].startswith("frame 0 has the lowest frame/shown_interval"), (clock, no_first)
 
 
 def test_a_shown_clock_that_is_not_a_string(capsys, tmp_path):
@@ -205,8 +210,11 @@ def test_shown_figures(capsys, tmp_path):
 
 
 def test_no_shown_data(capsys, tmp_path):
-    """INV-141: a file with no shown row and no shown_clock reports as the
-    analyser before FLED-0132 reported it, byte for byte."""
+    """INV-141: test_shown_figures' file without shown_clock, refresh_hz,
+    any interval or any event/not_displayed reports as the analyser before
+    FLED-0132 reported it, byte for byte. The stored text was written by
+    932a928's analyser; refresh_hz goes too, since that analyser warns
+    unknown_field on it."""
     path = write(tmp_path, run_text(header(), figures_lines(shown=False)))
     assert cli.main(["report", path]) == 0
     expected = (FIXTURES / "no-shown-data-report.txt").read_text(encoding="utf-8")
@@ -271,6 +279,10 @@ def test_shown_wall_mismatch(capsys, tmp_path):
         assert mismatched(capsys, tmp_path, mismatch_lines(**edits), "report") is warns, edits
     warned = mismatch_lines(changes=over)
     assert mismatched(capsys, tmp_path, warned, "floor", "--fps", "60", "--measure", "frame/shown_interval")
+    for argv in (("report",), ("floor", "--fps", "60", "--measure", "frame/shown_interval")):
+        codes = {run_json(capsys, *argv, write(tmp_path, run_text(header(refresh_hz=100), lines)))["exit_code"]
+                 for lines in (warned, mismatch_lines())}
+        assert len(codes) == 1, argv  # the warning changes no exit code
     assert not mismatched(capsys, tmp_path, warned, "floor", "--fps", "60")
 
 
@@ -305,6 +317,12 @@ def test_compare_shown(capsys, tmp_path):
     unnamed = [*new[:2], write(tmp_path, compare_run(12.0, None), "new-absent.csv")]
     assert code("--old", *old, "--new", *unnamed, *measure) == 3
     assert code("--by-scene", "--old", *old, "--new", *new, *measure) == 1
+    empty = [*new[:2], write(tmp_path, compare_run(12.0, ""), "new-empty.csv")]
+    assert code("--old", *old, "--new", *empty, *measure) == 3  # "" is a word, not absence
+    seven = run_json(capsys, "compare", "--old", *old, "--new", *new[:2],
+                     write(tmp_path, compare_run(12.0, 7), "new-seven.csv"), *measure)
+    assert seven["exit_code"] == 3
+    assert any('absent in new-3' in s or 'null in new-3' in s for s in seven["summary"]), seven["summary"]
     bisected = cli.main(["bisect", "--measure", "frame/shown_interval", "--kind", "view",
                          "--good", *old, "--bad", *new, "--tested", *new, "--json"])
     capsys.readouterr()
@@ -351,7 +369,8 @@ def test_floor_shown(capsys, tmp_path):
     assert failed["exit_code"] == 1
     assert failed["result"]["measure"] == "frame/shown_interval"
     slow = {f["frame"] for f in failed["result"]["slow_frames"]}
-    assert slow and all(frame % 2 == 0 for frame in slow), sorted(slow)[:5]
+    # Every two-refresh frame ending after the 2 s warm-up: each pair of frames takes 50 ms.
+    assert slow == set(range(80, 600, 2)), sorted(slow)[:5]
     plain = floor_out(capsys, tmp_path, paced, "--fps", "40")
     assert plain["result"]["measure"] == "frame/wall"
 
@@ -363,16 +382,76 @@ def test_floor_shown(capsys, tmp_path):
     assert out["exit_code"] == 1, out["summary"]
     slow = [f["frame"] for f in out["result"]["slow_frames"]]
     assert 301 in slow and 300 not in slow
-    # Frames 1 to 299 of one refresh each, then frame 301 of 31.
-    assert any(w["start_s"] == (299 + 31) * 16667 / 1_000_000 for w in out["result"]["windows"])
+    # Frames 1 to 299 of one refresh each, 16.667 ms, then frame 301 of 31,
+    # 31000/60 ms rounded once: 516.667 ms.
+    assert any(w["start_s"] == (299 * 16667 + 516667) / 1_000_000 for w in out["result"]["windows"])
 
     hole = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": None}}), "--fps", "60", *SHOWN)
     assert hole["exit_code"] == 2, hole["summary"]
+    # The stop says frame 200 once, so its shown_rows sentence is not said again.
+    assert sum("frame 200 has neither" in s.lower() for s in hole["summary"]) == 1, hole["summary"]
+    # Under the shown measure a missing wall stops nothing, so its warning is said.
+    walls = floor_out(capsys, tmp_path, jittered_lines({50: {"wall": None}}), "--fps", "60", *SHOWN)
+    assert walls["exit_code"] == 0 and any("frame 50 has no frame/wall" in s for s in walls["summary"])
     no_data = floor_out(capsys, tmp_path, jittered_lines({n: {"shown": None} for n in range(600)}),
                         "--fps", "60", *SHOWN)
     assert no_data["exit_code"] == 2 and any("no shown data" in s for s in no_data["summary"]), no_data["summary"]
-    no_rate = floor_out(capsys, tmp_path, jittered_lines(), "--fps", "60", *SHOWN, refresh_hz=None)
+    no_rate = floor_out(capsys, tmp_path, jittered_lines(), "--fps", "60", *SHOWN, refresh_hz=None,
+                        build_type="Debug")
     assert no_rate["exit_code"] == 2 and any("refresh_hz" in s for s in no_rate["summary"]), no_rate["summary"]
+    assert [w for w in no_rate["warnings"] if w["code"] == "debug_build"]  # § 4.9's warnings still given
+    no_first = floor_out(capsys, tmp_path, jittered_lines({0: {"shown": 16.667}}), "--fps", "60", *SHOWN)
+    assert no_first["exit_code"] == 2, no_first["summary"]
+    zero = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": 0.0}}), "--fps", "60", *SHOWN)
+    assert zero["exit_code"] == 2, zero["summary"]
+    in_flight = floor_out(capsys, tmp_path, jittered_lines({n: {"shown": None} for n in range(590, 600)}),
+                          "--fps", "60", *SHOWN)
+    assert in_flight["exit_code"] == 0, in_flight["summary"]
+    # Wake jitter at a refresh rate past 2 000 000 Hz: judged, never an analyser fault.
+    fast = floor_out(capsys, tmp_path, jittered_lines(), "--fps", "60", *SHOWN, refresh_hz=3_000_000)
+    assert fast["exit_code"] == 1, fast["summary"]
     assert cli.main(["floor", write(tmp_path, run_text(header(), paced)), "--fps", "60",
                      "--measure", "frame/fence_wait", "--json"]) == 3
     capsys.readouterr()
+
+
+# INV-145 ------------------------------------------------------------------
+
+def generated_lines(edits: dict | None = None) -> list[str]:
+    """600 frames of 16.667 ms walls and intervals, the even ones generated:
+    frame 0, generated, is the first shown frame. `edits` maps a frame to
+    the keyword arguments of its rows."""
+    lines = []
+    for n in range(600):
+        kwargs = {"wall": 16.667 if n < 599 else None, "shown": 16.667 if n else None, "generated": n % 2 == 0}
+        kwargs.update((edits or {}).get(n, {}))
+        lines += rows(n, **kwargs)
+    return lines
+
+
+def test_generated_shown(capsys, tmp_path):
+    """INV-145: an application frame's interval holds the generated frames'
+    before it; a generated first shown frame starts the timeline; a
+    generated frame never shown adds nothing; an application frame never
+    shown passes its generated frames' time on; a generated frame with
+    neither row leaves the next application frame none."""
+    plain = floor_out(capsys, tmp_path, generated_lines(), "--fps", "30", *SHOWN)
+    assert plain["exit_code"] == 0, plain["summary"]  # each application interval 33.334: two refreshes
+    report = run_json(capsys, "report", write(tmp_path, run_text(header(refresh_hz=60), generated_lines())))
+    shown = [t for t in report["result"]["frame_times"] if t["name"] == "shown_interval"]
+    assert shown[0]["median_ms"] == 33.334 and shown[0]["frames"] == 300, shown
+    assert not warnings_of(report, "shown_wall_mismatch")
+
+    dropped = floor_out(capsys, tmp_path, generated_lines({10: {"shown": None, "not_displayed": 1.0}}),
+                        "--fps", "30", *SHOWN)
+    assert dropped["exit_code"] == 0, dropped["summary"]  # frame 11 keeps its own 16.667
+
+    unshown = floor_out(capsys, tmp_path, generated_lines({401: {"shown": None, "not_displayed": 1.0}}),
+                        "--fps", "30", *SHOWN)
+    assert unshown["exit_code"] == 1, unshown["summary"]
+    # Frame 403 holds generated frames 400 and 402 and its own: three refreshes.
+    assert [(f["frame"], f["wall_ms"]) for f in unshown["result"]["slow_frames"]] == [(403, 50.0)]
+
+    unknown = floor_out(capsys, tmp_path, generated_lines({30: {"shown": None}}), "--fps", "30", *SHOWN)
+    assert unknown["exit_code"] == 2, unknown["summary"]
+    assert any("frame 31 " in s.lower() and "event/generated" in s for s in unknown["summary"]), unknown["summary"]
