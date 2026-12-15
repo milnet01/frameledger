@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=131 -->
+<!-- ants-roadmap-id-high-water: FLED=132 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3301,6 +3301,26 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: fix.
   Source: engine-answers-2026-12-10.
 
+- 📋 [FLED-0056] **report gives a 0.1% low and lows as the mean of the slowest frames.**
+  Today report gives p99 and a 1% low from p99. Add a 0.1% low, and
+  the x% low as the mean of the slowest x% of frames, a common
+  industry definition. A 0.1% figure needs at least 1000 frames, so it
+  needs a too-few-frames warning like § 4.9's. Rare hitches such as
+  shader compiles hide below p99. Seen in MangoHud's summary:
+  https://github.com/flightlessmango/MangoHud
+  Needs the engines' agreement and a spec amendment.
+  2026-11-10, engines: later from all three.
+  2026-11-17: moved from 0.5.0, which shipped without it, to After 1.0;
+  no engine needs it now (owner).
+  2026-12-15: DOOM Ants needs it for DOOM-0359 (1500-frame runs), so the
+  2026-11-17 reason no longer holds. Vestige, UT Ants and DOOM Ants
+  agreed: moved to 1.0.0. Labels name both lows, "1% low (p99)" and "1%
+  low (mean of slowest 1%)" (Vestige). The three review the § 4.8/§ 4.9
+  amendment.
+  **Layman:** Shows how bad the rarest stutters are, not only the usual slow frames.
+  Kind: feature.
+  Source: competitor-research-2026-11-10.
+
 ## After 1.0 — plugins and more
 
 After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026-10-24: build it for our own requirements first).
@@ -3349,21 +3369,6 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   stays the verdict.
   2026-11-10, engines: later from all three, after 1.0 as planned.
   **Layman:** Adds a figure for how strongly the new build differs, alongside the existing verdict.
-  Kind: feature.
-  Source: competitor-research-2026-11-10.
-
-- 💭 [FLED-0056] **report gives a 0.1% low and lows as the mean of the slowest frames.**
-  Today report gives p99 and a 1% low from p99. Add a 0.1% low, and
-  the x% low as the mean of the slowest x% of frames, a common
-  industry definition. A 0.1% figure needs at least 1000 frames, so it
-  needs a too-few-frames warning like § 4.9's. Rare hitches such as
-  shader compiles hide below p99. Seen in MangoHud's summary:
-  https://github.com/flightlessmango/MangoHud
-  Needs the engines' agreement and a spec amendment.
-  2026-11-10, engines: later from all three.
-  2026-11-17: moved from 0.5.0, which shipped without it, to After 1.0;
-  no engine needs it now (owner).
-  **Layman:** Shows how bad the rarest stutters are, not only the usual slow frames.
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
@@ -3463,7 +3468,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 💭 [FLED-0058] **report counts hitches against the local median.**
+- 📋 [FLED-0058] **report counts hitches against the local median.**
   Count frames longer than k times the rolling median of nearby frames,
   per segment kind. One number for judder that pacing (S14) and the
   worst-10 list do not give. A common practice; no authoritative
@@ -3483,6 +3488,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   count; wanted later for stutter below 16.667 ms at higher refresh
   rates. Outcome: stays an idea, since the other two answers were
   conditional on Vestige's gate. When planned: k set per call (UT Ants).
+  2026-12-15: planned. DOOM Ants now yes for DOOM-0359; Vestige yes as a
+  report and compare figure, never in floor's verdict unless named; UT
+  Ants' answer stands, k set per call. Order: after FLED-0056 and
+  FLED-0132's design. Release not chosen.
   **Layman:** Counts sudden stutters: frames much slower than the frames around them.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3565,3 +3574,34 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
   Kind: feature.
   Source: experirays-2026-12-14.
+
+- 📋 [FLED-0132] **A writer can record when each frame reached the screen.**
+  An optional frame row, frame/shown_interval: the ms between the
+  previous shown frame reaching the screen and this one reaching it,
+  as the writer's API reports it. Under pacing, frame/wall (the CPU
+  loop) hides the 2-3-2 refresh stutter the player sees. DOOM Ants
+  needs it for DOOM-0359; it writes the row now as an unknown frame
+  name, with the unknown_frame_name warning.
+  Design agreed 2026-12-15 by DOOM Ants, Vestige and UT Ants:
+  - A header field names the source and clock (present_wait,
+    present_timing, glx_oml, presentmon or none); compare refuses or
+    warns when two files' sources differ. The spec names the clock and
+    says present_wait wakes the CPU later than scanout.
+  - No row on the first frame shown; event/not_shown marks a frame
+    never shown, only where the source can see that (FIFO, not
+    MAILBOX). Once the header names a source, every frame but the
+    first shown has one or the other (a § 4.4 rule check enforces). With no source, report
+    says "no shown data", never "all dropped".
+  - A trust warning when the shown intervals and frame/wall disagree
+    over the same frames, beyond a frame or two of queue depth.
+  - report shows its lows and pacing beside wall's; floor and compare
+    use it only when it is named.
+  - § 4.4 says in one sentence how it differs from frame/present_wait,
+    the CPU time blocked handing a frame over.
+  Writers: DOOM Ants now (VK_KHR_present_wait, RADV); Vestige after its
+  Vulkan backend; UT Ants not soon. A § 4.4 and FLED-0040 amendment,
+  reviewed by the three engines. Order: after FLED-0056, before
+  FLED-0058. Release not chosen.
+  **Layman:** Records the stutter the player actually sees on screen, which the game's own loop time can hide.
+  Kind: feature.
+  Source: doom-ants-2026-12-15.
