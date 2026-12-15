@@ -18,6 +18,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import cli
+
 from compare_runs import run_text
 
 ROOT = Path(__file__).parent.parent
@@ -48,7 +50,8 @@ def files() -> dict[str, str]:
     found = {}
     for lang, body in blocks():
         if body.startswith("# frameledger {"):
-            found["run.csv"] = body
+            # The quick start's run first, then the phase workload's.
+            found["phases.csv" if "run.csv" in found else "run.csv"] = body
         elif body.startswith("Application,"):
             found["capture.csv"] = body
         elif lang == "c":
@@ -70,7 +73,14 @@ def commands() -> list[tuple[str, str]]:
 
 
 def test_the_guide_gives_every_file_its_commands_use():
-    assert sorted(files()) == ["capture.csv", "fake_engine.c", "fake_engine.cpp", "run.csv"]
+    assert sorted(files()) == ["capture.csv", "fake_engine.c", "fake_engine.cpp", "phases.csv", "run.csv"]
+
+
+def test_the_phase_example_meets_the_format(tmp_path, capsys):
+    """The guide's phase workload file, saved as it stands, is a run file."""
+    path = tmp_path / "phases.csv"
+    path.write_text(files()["phases.csv"], encoding="utf-8")
+    assert cli.main(["check", str(path)]) == 0, capsys.readouterr().out
 
 
 def test_every_command_prints_what_the_guide_shows(tmp_path):

@@ -406,7 +406,7 @@ def _per_run_table(compared: dict) -> Table:
         counted = _suffixed_p99(measure)
         frames = measure["old_frames"] + measure["new_frames"]
         # A min shows its run's median beside it, so a broken repeat is seen (Vestige, FLED-0137).
-        medians = measure.get("old_medians", []) + measure.get("new_medians", []) or [None] * len(frames)
+        medians = (measure.get("old_medians", []) + measure.get("new_medians", [])) or [None] * len(frames)
         for row, value, held, median in zip(rows, measure["old"] + measure["new"], frames, medians, strict=True):
             row.append(f"{value:.3f} ({held})" if counted else
                        f"{value:.3f} (median {median:.3f})" if median is not None else f"{value:.3f}")

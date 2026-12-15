@@ -45,6 +45,11 @@ NAMED_FRAME_NAMES = ("shown_interval",)
 # a pass's or shown_interval's 99th percentile (FLED-0076), and any
 # measure's minimum, the best of N repeats (FLED-0137).
 EXTRA_STATISTICS = ("p99", "min")
+# § 4.10's min_far_below_median: a min under 1/MIN_FAR_BELOW of its run's
+# own median warns, as when a repeat skipped its work (FLED-0137).
+MIN_FAR_BELOW = 2
+# _rank's order of a frame measure's statistics (§ 4.10).
+FRAME_STATISTIC_ORDER = {"median": 0, "p99": 1, "min": 2}
 # Compare-blocking only when frame/shown_interval is named: two sources
 # time two different moments (§ 4.10).
 SHOWN_BLOCKING = "shown_clock"
@@ -133,7 +138,7 @@ class Measure(NamedTuple):
     category: str
     name: str
     depth: int
-    statistic: str  # "median" or "p99"
+    statistic: str  # "median", "p99" or "min"
 
 
 class Taken(NamedTuple):
@@ -174,6 +179,19 @@ def wall_statistic(asked: set[tuple[str, str, str]]) -> str:
     judged on its best repeat can be noisy (FLED-0137); else its median."""
     kept = {statistic for category, name, statistic in asked if (category, name) == ("frame", "wall")}
     return "min" if "min" in kept and "median" not in kept else "median"
+
+
+def suffix_named(named_measures: tuple[str, ...]) -> set[tuple[str, str, str]]:
+    """Each (category, name, statistic) a --measure named with a suffix,
+    whose entry's `suffixed` is true (§ 4.10)."""
+    return {(category, name, statistic) for category, name, statistic in map(split_named, named_measures)
+            if statistic is not None}
+
+
+def is_judged_wall(category: str, name: str, statistic: str, step3_statistic: str) -> bool:
+    """Whether a measure is the frame/wall statistic step 3 and outlier_run
+    judge: `step3_statistic` is wall_statistic's."""
+    return (category, name, statistic) == ("frame", "wall", step3_statistic)
 
 
 def p99_by_suffix(named_measures: tuple[str, ...]) -> set[tuple[str, str]]:
@@ -238,26 +256,30 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     incomplete = _incomplete_sentences(runs)
     loaded = load_sentences(runs, limits)
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
-    wall = wall_statistic(asked)
-    measures, unmatched, absent, run_warnings = _judge_all(runs, floors, called, named_measures, asked, suffixed, wall)
+    step3_statistic = wall_statistic(asked)
+    measures, unmatched, absent, run_warnings = _judge_all(runs, floors, called, named_measures, asked, suffixed,
+                                                           step3_statistic, suffix_named(named_measures))
     notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + run_warnings
     shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
     short, every_kind_short = _short_kinds(runs)
-    skipped = [] if every_kind_short else short  # step 3 skips a short kind only beside a judged one (FLED-0137)
+    # Step 3 skips a short kind only beside a kind with enough frames (FLED-0137).
+    skipped = [] if every_kind_short else short
     verdict, sentences, reason = _verdict(incomplete, loaded, measures, skipped, bool(named_measures), unmatched,
-                                          _starved(suffixed, measures), wall)
+                                          _starved(suffixed, measures), step3_statistic)
     summary += sentences + _too_few_sentences(measures)
-    if short and (not named_measures or ("frame", "wall", wall) in asked):
-        # Straight after the verdict, which it explains (Vestige); without
-        # frame/wall judged, step 3 skips nothing, so nothing to explain.
-        phrase = run_report.kinds_phrase(short)
-        summary.append(f"Every segment kind is short: some run has fewer than {trust.FEWEST_FRAMES} frame/wall "
-                       f"values in {phrase}, so none is skipped, and a noisy frame time there makes the compare "
-                       "inconclusive." if every_kind_short else
-                       f"Some run has fewer than {trust.FEWEST_FRAMES} frame/wall values in {phrase}, so a noisy "
-                       "frame time there cannot make the compare inconclusive.")
+    if short and (not named_measures or ("frame", "wall", step3_statistic) in asked):
+        # Straight after the verdict, which it explains (Vestige): which
+        # short kinds step 3 skipped, or that it skipped none. Without
+        # frame/wall judged, step 3 judges nothing, so there is nothing to say.
+        counted = f"some run has fewer than {trust.FEWEST_FRAMES} frame/wall values in {run_report.kinds_phrase(short)}"
+        if every_kind_short:
+            summary.append(f"Every segment kind is short: {counted}, so none is skipped, and a noisy frame time "
+                           "there makes the compare inconclusive.")
+        else:
+            summary.append(f"{counted[0].upper()}{counted[1:]}, so a noisy frame time there cannot make the "
+                           "compare inconclusive.")
     summary += _wall_sentences(measures)
     result = {
         "runs": run_list,
@@ -677,14 +699,16 @@ def run_values(run: ledger.Run, by_segment: bool = False,
     value is in MB, the others' in ms. With by_segment, a Measure's kind is the whole segment (`view:3`),
     and its value is over that segment's frames alone."""
     costs = run_report.costs(run, by_segment)
+    extra_of: dict[tuple[str, str], list[str]] = {}  # (category, name) -> its extra statistics
+    for category, name, statistic in sorted(extra):
+        extra_of.setdefault((category, name), []).append(statistic)
     values = {}
     for (kind, name), times in costs.frame_values.items():
         # dict.fromkeys: frame/wall has its p99 already, so asking again adds nothing.
         wanted_statistics = list(dict.fromkeys([*(judged for wanted, judged in (*FRAME_MEASURES,
                                                                                 *NAMED_FRAME_MEASURES)
                                                   if wanted == name),
-                                                *(statistic for category, wanted, statistic in sorted(extra)
-                                                  if (category, wanted) == ("frame", name))]))
+                                                *extra_of.get(("frame", name), [])]))
         if not wanted_statistics:  # a frame row neither FRAME_MEASURES nor NAMED_FRAME_MEASURES judges
             continue
         ranks = [stats.RANKS[statistic] for statistic in wanted_statistics]
@@ -692,31 +716,31 @@ def run_values(run: ledger.Run, by_segment: bool = False,
             values[Measure(kind, "frame", name, 0, statistic)] = Taken(value, len(times))
     for (kind, category, name, depth), times in (*costs.pass_values.items(), *costs.mem_values.items()):
         values[Measure(kind, category, name, depth, "median")] = Taken(stats.median(times), len(times))
-        for extra_category, extra_name, statistic in sorted(extra):
-            if (extra_category, extra_name) == (category, name):
-                value = stats.percentile(times, stats.RANKS[statistic])
-                values[Measure(kind, category, name, depth, statistic)] = Taken(value, len(times))
+        for statistic in extra_of.get((category, name), []):
+            value = stats.percentile(times, stats.RANKS[statistic])
+            values[Measure(kind, category, name, depth, statistic)] = Taken(value, len(times))
     return values
 
 
 def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_measures: tuple[str, ...] = (),
                asked: set[tuple[str, str, str]] = frozenset(), suffixed: set[tuple[str, str]] = frozenset(),
-               wall: str = "median") -> tuple[list[dict], list[dict], list[str], list[ledger.Notice]]:
+               step3_statistic: str = "median", named_with_suffix: set[tuple[str, str, str]] = frozenset()
+               ) -> tuple[list[dict], list[dict], list[str], list[ledger.Notice]]:
     """Every measure all runs share, judged; those only some runs have;
     the names in `named_measures` no run has; and the warnings: an
     `outlier_run` for each run that stands apart where the frame/wall
-    statistic step 3 judges, `wall`, is noisy, and a
+    statistic step 3 judges, `step3_statistic`, is noisy, and a
     `min_far_below_median` for each run's min under half its median.
     With `named_measures`, only the statistics `asked` holds count, at
     every depth and kind, the names matched exactly. A p99 named with a
     suffix, in `suffixed`, that any run holds in fewer than
-    P99_NEEDS_FRAMES frames is `too_few`. `called` is each set's name in a
-    warning."""
+    P99_NEEDS_FRAMES frames is `too_few`. An entry in `named_with_suffix`
+    has `suffixed` true. `called` is each set's name in a warning."""
     per_run = [run_values(r.run, extra=extra_to_compute(asked)) for r in runs]
     absent = _absent(per_run, named_measures)
     tick = largest_tick(runs)
-    measures, unmatched, outliers = [], [], []
-    # In kind order, which a set does not keep, so the outlier warnings come in it.
+    measures, unmatched, run_warnings = [], [], []
+    # In kind order, which a set does not keep, so the run warnings come in it.
     for measure in sorted(set().union(*per_run), key=lambda m: run_report.kind_order(m.kind)):
         if not named_measures and (measure.category, measure.name) in {("frame", n) for n in NAMED_FRAME_NAMES}:
             continue  # judged only when named
@@ -733,7 +757,8 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
         floor = change_floor(measure.category, measure.name, centre(old), floors.minimum(measure.category),
                              floors.min_pct, tick)
         by_suffix = measure.statistic == "p99" and (measure.category, measure.name) in suffixed
-        judged = _judge(measure, old, new, frames["old"], frames["new"], floor, by_suffix)
+        named = (measure.category, measure.name, measure.statistic) in named_with_suffix
+        judged = _judge(measure, old, new, frames["old"], frames["new"], floor, named)
         if by_suffix and min(frames["old"] + frames["new"]) < P99_NEEDS_FRAMES:
             judged["verdict"] = "too_few"
         if measure.statistic == "min":
@@ -741,32 +766,34 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
             medians = [values[median].value for values in per_run]
             judged["old_medians"], judged["new_medians"] = ([v / 1000 for v, r in zip(medians, runs, strict=True)
                                                              if r.set == label] for label in ("old", "new"))
-            outliers += [_min_notice(measure, r.name, values[measure].value, value)
-                         for r, values, value in zip(runs, per_run, medians, strict=True)
-                         if 2 * values[measure].value < value]
+            run_warnings += [_min_notice(measure, r.name, values[measure].value, median)
+                             for r, values, median in zip(runs, per_run, medians, strict=True)
+                             if MIN_FAR_BELOW * values[measure].value < median]
         measures.append(judged)
-        is_judged_wall = (measure.category, measure.name, measure.depth, measure.statistic) == \
-            ("frame", "wall", 0, wall)
-        if is_judged_wall and judged["verdict"] == "noisy":
-            outliers += [_outlier_notice(judged, called[label], [(name, taken.value) for name, taken in sets[label]],
-                                         floor) for label in ("old", "new")]
+        if (is_judged_wall(measure.category, measure.name, measure.statistic, step3_statistic)
+                and judged["verdict"] == "noisy"):
+            run_warnings += [_outlier_notice(judged, called[label],
+                                             [(name, taken.value) for name, taken in sets[label]], floor)
+                             for label in ("old", "new")]
     return (sorted(measures, key=_rank), sorted(unmatched, key=_rank), absent,
-            [notice for notice in outliers if notice is not None])
+            [notice for notice in run_warnings if notice is not None])
 
 
 def _min_notice(measure: Measure, run: str, least: int, median: int) -> ledger.Notice:
     """§ 4.10's `min_far_below_median`: a run's min under half its own
     median, as when one repeat skipped its work (Vestige, FLED-0137)."""
     unit = unit_of(measure.category)
+    depth = f" at depth {measure.depth}" if measure.depth else ""
     return ledger.Notice("min_far_below_median",
-                         f"{run} has a {measure.category}/{measure.name} min in "
+                         f"{run} has a {measure.category}/{measure.name}{depth} min in "
                          f"{run_report.kinds_phrase([measure.kind])} of {least / 1000:.3f} {unit}, under half its "
                          f"own median of {median / 1000:.3f} {unit}, so a repeat may have skipped its work")
 
 
 def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]],
                     floor: Fraction) -> ledger.Notice | None:
-    """§ 4.10's `outlier_run` for one set of a noisy frame/wall median, or
+    """§ 4.10's `outlier_run` for one set of a noisy frame/wall statistic,
+    the one step 3 judges, or
     None: the set's highest or lowest run, when the set's range is at
     least the floor and under half as wide without that run. `wall` is the
     judged measure; `named_values` holds each run's name and value, in
@@ -889,10 +916,12 @@ def _rank(entry: dict) -> tuple:
     """§ 4.10's order: segment kind, then frame measures in FRAME_MEASURES'
     order, then cpu, gpu and mem by old centre, largest first. An
     unmatched entry has no centre, so ranks by name."""
-    # A frame measure ranks by JUDGED_FRAME_NAMES' order, its median before its
-    # 99th percentile, so a :p99 FRAME_MEASURES does not list ranks too.
-    frame_rank = (((*JUDGED_FRAME_NAMES, *NAMED_FRAME_NAMES).index(entry["name"]), entry["statistic"] == "p99")
-                  if entry["category"] == "frame" else (0, False))
+    # A frame measure ranks by JUDGED_FRAME_NAMES' order, its median, then its
+    # 99th percentile, then its min, so a :p99 or :min FRAME_MEASURES does not
+    # list ranks too.
+    frame_names = (*JUDGED_FRAME_NAMES, *NAMED_FRAME_NAMES)
+    frame_rank = ((frame_names.index(entry["name"]), FRAME_STATISTIC_ORDER[entry["statistic"]])
+                  if entry["category"] == "frame" else (0, 0))
     return (run_report.kind_order(entry["segment_kind"]), CATEGORY_ORDER[entry["category"]], frame_rank,
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])
 
@@ -910,21 +939,22 @@ def _short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
     return short, bool(short) and len(short) == len(kinds)
 
 
-def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], short: list,
+def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], skipped: list,
              named: bool = False, unmatched: list[dict] | None = None,
-             starved: list[str] | None = None, wall: str = "median") -> tuple[str, list[str], str | None]:
+             starved: list[str] | None = None, step3_statistic: str = "median"
+             ) -> tuple[str, list[str], str | None]:
     """§ 4.10's verdict, first match wins, the sentences saying it, and why
     it is inconclusive, or None. ms and MB never rank against each other,
     so slower passes and larger memory each get a sentence. `named` says
     --measure was given: then a compare that judged nothing cannot pass.
     `starved` names each :p99 measure with no entry judged (FLED-0076),
-    and whether some entry of it was too_few. `wall` is the frame/wall
-    statistic step 3 judges; `short` the kinds it skips."""
+    and whether some entry of it was too_few. `step3_statistic` is the
+    frame/wall statistic step 3 judges; `skipped` the kinds it skips."""
     moved = {word: [m for m in measures if m["verdict"] == word]
              for word in ("slower", "larger", "faster", "smaller")}
-    noisy_walls = [m for m in measures if (m["category"], m["name"], m["statistic"]) ==
-                   ("frame", "wall", wall) and m["verdict"] == "noisy"
-                   and m["segment_kind"] not in short]
+    noisy_walls = [m for m in measures
+                   if is_judged_wall(m["category"], m["name"], m["statistic"], step3_statistic)
+                   and m["verdict"] == "noisy" and m["segment_kind"] not in skipped]
     if incomplete or loaded:
         # One reason only; the sentences before this name every run of
         # both kinds. Incomplete comes first because a missing frame
@@ -940,9 +970,9 @@ def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], sho
             sentences.append(_worse_sentence("The new runs use more memory", "larger", moved["larger"]))
         return "fail", sentences, None
     if noisy_walls:
-        wall = noisy_walls[0]
-        reason = (f"{_label(wall)} moved {wall['change']:+.3f} ms, within the runs' spread of "
-                  f"{wall['spread']:.3f} ms; re-run with more runs a set")
+        noisy = noisy_walls[0]
+        reason = (f"{_label(noisy)} moved {noisy['change']:+.3f} ms, within the runs' spread of "
+                  f"{noisy['spread']:.3f} ms; re-run with more runs a set")
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     if not measures:  # step 3's second half (UT Ants): never pass by judging nothing
         # Each name once, though unmatched lists it per kind, depth and statistic.
@@ -976,7 +1006,7 @@ def _starved(suffixed: set[tuple[str, str]], measures: list[dict]) -> list[tuple
     """Each --measure NAME:p99 with no entry judged, each being too_few or
     in `unmatched` (§ 4.10), and whether some entry was too_few: only that
     a longer run cures."""
-    entries = [m for m in measures if m["suffixed"]]
+    entries = [m for m in measures if m["suffixed"] and m["statistic"] == "p99"]
     starved = []
     for category, name in sorted(suffixed):
         own = [m for m in entries if (m["category"], m["name"]) == (category, name)]

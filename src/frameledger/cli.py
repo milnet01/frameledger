@@ -333,7 +333,7 @@ def _add_bisect(commands) -> None:
     frames.add_argument("--kind", metavar="KIND", help="judge the frames of this segment kind")
     frames.add_argument("--segment", metavar="KIND:ID", help="judge the frames of this one segment")
     frames.add_argument("--unsegmented", action="store_true", help="judge the frames with no segment")
-    bisect.add_argument("--statistic", choices=("median", "p99", "min"), default="median",
+    bisect.add_argument("--statistic", choices=tuple(stats.RANKS), default="median",
                         help="min is the smallest value; p99 and min are not for a mem measure (default median)")
     bisect.add_argument("--depth", type=_whole, metavar="D", help="the depth, where a name has two")
     bisect.add_argument("--bad-above", type=_value, metavar="X", help="bad when the value is above X")

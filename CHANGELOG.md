@@ -55,6 +55,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- A `compare` measure named with `:median` has `suffixed` true in the
+  JSON, as the spec says; only a `:p99` one did (FLED-0137, found by
+  ExperiRays).
 - `check --expect` on a run file with a line that is not UTF-8 lists
   that line as a breach and names the differences, exit 1, where it
   stopped with exit 3. The line is compared with each invalid byte
@@ -185,12 +188,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 - **Breaking:** `statistic` in `compare`'s, `alternate`'s and
   `bisect`'s JSON result may be `min`, a new value in a closed set
   (FLED-0137). Only a run asked for with `:min` or `--statistic min`
-  gives it.
+  gives it. The schemas share one `statistic`, so `budget`'s gains
+  `min` too, though a budget line still takes only median or p99.
 - **Breaking:** a compare in which every segment kind has fewer than
   100 frames with a `frame/wall` in some run judges each kind's frame
-  time, so a noisy one makes it inconclusive, where it passed. A short
-  kind beside a longer one is still skipped (FLED-0137, agreed by
-  Vestige, UT Ants and DOOM Ants).
+  time, so a noisy one makes it inconclusive, where it passed. Frames
+  in no segment count as one kind, so a short run with no segments is
+  one such compare. Its summary sentence says every kind is short,
+  where it said a noisy frame time there could not make the compare
+  inconclusive. A short kind beside a longer one is still skipped
+  (FLED-0137, agreed by Vestige, UT Ants and DOOM Ants).
 - `compare --variants`' table title says its "measure" column holds the
   verdict of the measure the variants are ranked by, not that measure's
   name (FLED-0115, decided by Vestige, UT Ants and DOOM Ants).

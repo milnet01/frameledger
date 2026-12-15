@@ -1361,8 +1361,8 @@ weighs one `slower` among them.
   not show the machine is (UT Ants).
 - `min_far_below_median` — a run's value of a `:min` entry is under
   half its own median of the measure there, as when a repeat skipped
-  its work (Vestige, FLED-0137). Each run has its own sentence, and
-  under § 4.16 a base run's is given once.
+  its work (Vestige, FLED-0137). Each run and kind has its own
+  sentence, and under § 4.16 a base run's is given once.
 - `load_differs` — the two sets' medians of `load.start` differ by more
   than 0.1.
 - `gpu_busy_differs` — the two sets' medians of `gpu_busy_pct.start`
@@ -5359,14 +5359,17 @@ breaks.
   `--statistic min` on one is 128, and a budget line's `min` is
   refused.
   *Test:* `tests/test_phases.py::test_min_is_the_best_repeat`, three
-  old and three new runs of three phases, five repeats each, the new
-  shadow-mask phase 10% faster: under `frame/wall:min` exit 0, its
-  entry `faster` with each old run's best repeat and its median, the
-  text naming `frame/wall min` and `(median 5100.000)`; without the
-  suffix no `min` entry. `tests/test_phases.py::test_min_in_every_mode`:
-  `--by-scene`, variants, `--baseline` and `alternate` give `min`
-  entries; `bisect --statistic min` is bad on the old runs and good on
-  the new. `tests/test_phases.py::test_min_refusals`: the three
+  old and three new runs of three phases, five repeats each, the best
+  not first in every run, the new shadow-mask phase 10% faster: under
+  `frame/wall:min` exit 0, its entry `faster` and `suffixed`, with each
+  old run's best repeat and its median, the text naming `frame/wall
+  min` and `(median 5100.000)`; without the suffix no `min` entry.
+  `tests/test_phases.py::test_min_in_every_mode`: `--by-scene`,
+  variants and `--baseline` give the shadow-mask min's old centre,
+  5001.000, and `alternate` a `min` entry; with good and bad runs whose
+  medians are equal and whose best repeats differ by 10%, `bisect
+  --statistic min` is bad on the bad runs and good on the good, where
+  the median is not bad. `tests/test_phases.py::test_min_refusals`: the three
   refusals.
   *Breaks when:* a run's value is not its smallest, a mode drops the
   suffix, or a refusal goes.
@@ -5382,13 +5385,14 @@ breaks.
   summary naming the skipped kinds.
   *Breaks when:* an all-short compare passes on noise, or a short kind
   beside a long one is judged.
-- **INV-148** — Step 3 judges `frame/wall`'s min when `frame/wall:min`
+- **INV-148** — Step 3 and `outlier_run` judge `frame/wall`'s min when `frame/wall:min`
   is kept and its median is not; with both kept, the median; a `:min`
   on a pass never makes the compare inconclusive.
   *Test:* `tests/test_phases.py::test_step_3_follows_the_kept_statistic`,
   new runs whose best lighting repeat scatters and whose medians do
-  not: `frame/wall:min` exit 2; `frame/wall` with `frame/wall:min`
-  exit 0, the min `noisy`; `cpu/bake:min` exit 0, `noisy`.
+  not: `frame/wall:min` exit 2, and `outlier_run` names new-1;
+  `frame/wall` with `frame/wall:min` exit 0, the min `noisy`;
+  `cpu/bake:min` exit 0, `noisy`.
   *Breaks when:* any of those differs.
 - **INV-149** — Where a `:min` entry is judged, a run whose min is
   under half its own median warns `min_far_below_median`, naming the
@@ -5396,8 +5400,8 @@ breaks.
   once.
   *Test:* `tests/test_phases.py::test_min_far_below_median_warns`, old-1's
   best lighting repeat 5000 ms against a median of 12240 ms: one
-  warning, its message whole; none without `:min`; with two variants,
-  one.
+  warning, its message whole; none without `:min`; none at exactly
+  half, 6120 ms; with two variants, one.
   *Breaks when:* it is missed, given where no min is judged, or given
   once per variant.
 

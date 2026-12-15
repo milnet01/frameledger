@@ -23,11 +23,13 @@ PHASES = {"name": 2000.0, "shadow-mask": 5000.0, "lighting": 12000.0}
 SPREAD = (1.0, 1.01, 1.02, 1.03, 1.05)  # each phase's repeats over its best: the median is 1.02 times it
 
 
-def repeats(best: float, first: float | None = None) -> list[float]:
-    """Five repeats, the best `best`; `first` replaces the best repeat."""
+def repeats(best: float, first: float | None = None, turn: int = 0) -> list[float]:
+    """Five repeats, the best `best`; `first` replaces the best repeat.
+    The best is repeat `turn` (counted round), so no rule taking the
+    first repeat passes for the min."""
     times = [best * share for share in SPREAD]
     times[0] = best if first is None else first
-    return times
+    return times[-turn % len(times):] + times[:-turn % len(times)]
 
 
 def run_text(run_id: str, phases: dict[str, list[float]], started: int, long_view: int = 0) -> str:
@@ -55,7 +57,8 @@ def phase_set(tmp_path, side: str, scales=(1.0, 1.0, 1.0), phase: str = "shadow-
     `phase` scaled by scales[i] and its best repeat there firsts[i]."""
     paths = []
     for i, (scale, first) in enumerate(zip(scales, firsts, strict=True)):
-        phases = {name: repeats((best + i) * (scale if name == phase else 1.0), first if name == phase else None)
+        phases = {name: repeats((best + i) * (scale if name == phase else 1.0), first if name == phase else None,
+                                turn=2 * i + 1)
                   for name, best in PHASES.items()}
         path = tmp_path / f"{side}{i + 1}.csv"
         started = 2 * i + (side != "old")
@@ -73,6 +76,17 @@ def run(capsys, *args: str, json_out: bool = True) -> tuple[int, dict | str]:
 def entry(out: dict, kind: str, statistic: str = "min", name: str = "wall") -> dict:
     return next(m for m in out["result"]["measures"]
                 if (m["segment_kind"], m["name"], m["statistic"]) == (kind, name, statistic))
+
+
+def min_entries(value) -> list[dict]:
+    """Every shadow-mask frame/wall min entry anywhere in a result."""
+    if isinstance(value, dict):
+        own = [value] if (value.get("statistic"), value.get("segment_kind"), value.get("name")) == \
+            ("min", "shadow-mask", "wall") else []
+        return own + [e for v in value.values() for e in min_entries(v)]
+    if isinstance(value, list):
+        return [e for v in value for e in min_entries(v)]
+    return []
 
 
 def statistics(value) -> set[str]:
@@ -93,6 +107,7 @@ def test_min_is_the_best_repeat(capsys, tmp_path):
     code, out = run(capsys, "compare", "--old", *old, "--new", *new, "--measure", "frame/wall:min")
     assert code == 0
     shadow = entry(out, "shadow-mask")
+    assert shadow["suffixed"]  # named with a suffix (§ 4.10)
     assert (shadow["old"], shadow["old_centre"], shadow["verdict"]) == ([5000.0, 5001.0, 5002.0], 5001.0, "faster")
     assert shadow["old_medians"] == [5100.0, 5101.02, 5102.04]  # each run's median, 1.02 times its best
     assert entry(out, "lighting")["verdict"] == "unchanged"
@@ -117,17 +132,22 @@ def test_min_in_every_mode(capsys, tmp_path):
         code, out = run(capsys, "compare", *args, *asked)
         assert code == 0, args
         assert statistics(out) == {"min"}, args
+        entries = min_entries(out)
+        assert entries and all(e["old_centre"] == 5001.0 for e in entries), args  # the best repeats' median
 
     bench = Bench(tmp_path)
     done = analyser(bench.args("--measure", "gpu/opaque:min", "--json"))
     assert statistics(json.loads(done.stdout)) == {"min"}
 
-    bisect = ["bisect", "--measure", "frame/wall", "--kind", "shadow-mask", "--statistic", "min",
-              "--good", *new, "--bad", *old]
-    assert run(capsys, *bisect, "--tested", *old)[0] == 1  # bad
-    code, out = run(capsys, *bisect, "--tested", *new)
+    # The best repeats differ by 10% and the medians not at all, so only the min tells good from bad.
+    good = phase_set(tmp_path, "good", firsts=(4500.0, 4501.0, 4502.0))
+    bad = phase_set(tmp_path, "bad", firsts=(5000.0, 5001.0, 5002.0))
+    bisect = ["bisect", "--measure", "frame/wall", "--kind", "shadow-mask", "--good", *good, "--bad", *bad]
+    assert run(capsys, *bisect, "--statistic", "min", "--tested", *bad)[0] == 1  # bad
+    code, out = run(capsys, *bisect, "--statistic", "min", "--tested", *good)
     assert code == 0
     assert out["result"]["measure"]["statistic"] == "min"
+    assert run(capsys, *bisect, "--tested", *bad)[0] != 1  # the median cannot tell them apart
 
 
 def test_min_refusals(capsys, tmp_path):
@@ -176,10 +196,12 @@ def test_step_3_follows_the_kept_statistic(capsys, tmp_path):
     not: step 3 judges frame/wall:min when only it is kept, the median
     when both are, and never a pass's min."""
     old = phase_set(tmp_path, "old", phase="lighting", firsts=(12000.0, 12001.0, 12002.0))
-    new = phase_set(tmp_path, "new", phase="lighting", firsts=(10800.0, 11400.0, 12000.0))
+    new = phase_set(tmp_path, "new", phase="lighting", firsts=(10800.0, 11800.0, 12000.0))
     code, out = run(capsys, "compare", "--old", *old, "--new", *new, "--measure", "frame/wall:min")
     assert code == 2
     assert "The compare is inconclusive: frame/wall min in lighting segments moved" in " ".join(out["summary"])
+    outliers = [w["message"] for w in out["warnings"] if w["code"] == "outlier_run"]
+    assert len(outliers) == 1 and outliers[0].startswith("new-1")  # outlier_run follows the min
     code, out = run(capsys, "compare", "--old", *old, "--new", *new,
                     "--measure", "frame/wall", "--measure", "frame/wall:min")
     assert code == 0
@@ -204,6 +226,9 @@ def test_min_far_below_median_warns(capsys, tmp_path):
         "12240.000 ms, so a repeat may have skipped its work"]
     code, out = run(capsys, "compare", "--old", *old, "--new", *new, "--measure", "frame/wall")
     assert not [w for w in out["warnings"] if w["code"] == "min_far_below_median"]  # only where min is judged
+    half = phase_set(tmp_path, "half", phase="lighting", firsts=(6120.0, None, None))  # exactly half of 12240
+    code, out = run(capsys, "compare", "--old", *half, "--new", *new, "--measure", "frame/wall:min")
+    assert not [w for w in out["warnings"] if w["code"] == "min_far_below_median"]  # under half, not at it
 
     code, out = run(capsys, "compare", "--base", *old, "--variant", "a", *new, "--variant", "b", *new,
                     "--measure", "frame/wall:min")

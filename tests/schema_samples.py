@@ -1075,6 +1075,8 @@ BISECTS = [
     Sample("bisect-good", "bisect", "judged", "good against references; references, bad_above, value",
            _bisect([10.0, 10.01, 10.02])),
     Sample("bisect-bad", "bisect", "judged", "bad against references", _bisect([14.0, 14.01, 14.02])),
+    Sample("bisect-min", "bisect", "judged", "--statistic min: measure.statistic min",
+           _bisect([14.0, 14.01, 14.02], flags=(*OPAQUE, "--statistic", "min"))),
     Sample("bisect-threshold-bad", "bisect", "judged", "--bad-above: references null, bad_above set",
            _threshold([14.0, 14.01, 14.02])),
     Sample("bisect-threshold-good", "bisect", "judged", "--bad-above: good", _threshold([10.0])),

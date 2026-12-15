@@ -412,7 +412,7 @@
         "p99",
         "min"
       ],
-      "description": "How a run's frames become one value: the median, the 99th percentile, nearest-rank, or the smallest. A closed set; a budget line takes only median or p99."
+      "description": "How a run's frames become one value: the median, the 99th percentile, nearest-rank, or the smallest. A closed set, one definition shared by every command's schema; a budget line takes only median or p99."
     },
     "bisect_set": {
       "enum": [

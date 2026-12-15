@@ -66,6 +66,8 @@ FIRST_FROZEN = (0, 8, 0)  # § 4.7: from this release, every release freezes its
 # `$defs/NAME` for a set no longer closed, or `sample NAME` for a sample
 # that is gone. Only the listed failure is let off (§ 4.7).
 DELIBERATE_BREAKS: list[tuple[str, str, str, str]] = [
+    ("0.8.0", "bisect", "result.measure.statistic", "a new value in a closed set (FLED-0137)"),
+    ("0.9.0", "bisect", "result.measure.statistic", "a new value in a closed set (FLED-0137)"),
     ("0.8.0", "alternate", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
     ("0.8.0", "compare", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),
     ("0.9.0", "alternate", "result.measures[].statistic", "a new value in a closed set (FLED-0137)"),

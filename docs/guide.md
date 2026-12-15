@@ -703,40 +703,75 @@ appear, or when you accept a build's new times as the normal.
 
 Work that is not frames, such as a map bake, can be compared too. Give
 each phase a segment kind of its own, and write one frame per repeat
-of the phase:
+of the phase. A whole file, two phases of two repeats each:
 
 ```text
-bake1,lighting:1,10,frame,wall,0,12014.168
-bake1,lighting:1,10,frame,cpu_span,0,12014.168
-bake1,lighting:1,11,frame,wall,0,12046.405
-bake1,lighting:1,11,frame,cpu_span,0,12046.405
+# frameledger {"schema":1,"run_id":"bake-1","engine":"my-baker","tool":{"name":"my-baker","version":"1"},"build_type":"release","commit":"abc1234","dirty":false,"device":"My GPU","renderer":"My GPU","driver":"1.0","api":"vulkan-1.3","resolution":[1920,1080],"render_scale":1.0,"vsync":false,"pipelined":false,"display":"offscreen","scene":"deck","inputs":[],"started_utc":"2026-12-15T12:00:00Z"}
+run_id,segment,frame,category,name,depth,value
+bake-1,shadow-mask:1,0,frame,wall,0,5091.533
+bake-1,shadow-mask:1,0,frame,cpu_span,0,5091.533
+bake-1,shadow-mask:1,1,frame,wall,0,5007.456
+bake-1,shadow-mask:1,1,frame,cpu_span,0,5007.456
+bake-1,lighting:1,2,frame,wall,0,12046.405
+bake-1,lighting:1,2,frame,cpu_span,0,12046.405
+bake-1,lighting:1,3,frame,wall,0,12014.168
+bake-1,lighting:1,3,frame,cpu_span,0,12014.168
+# frameledger-close {"rows_dropped":0,"frames":4}
 ```
 
-A frame's `frame/wall` is the repeat's own time, without the time
-between phases. Every frame needs a `frame/cpu_span`, so a phase run
-on the CPU writes the same time there; the repeat is not a mistake.
+[What a run file holds](#what-a-run-file-holds) explains each line and
+column; the sixth column is the depth, 0 on a `frame` row. For a bake:
 
-Compare each phase on its best repeat:
+- **The header** needs every field the quick start's has. Give the
+  frame fields what the bake ran at, such as `vsync` false and
+  `display` `offscreen`: `compare` refuses two runs that differ in
+  them. List the map in `inputs`.
+- **Frame numbers** run on across the phases, one a repeat.
+- **`frame/wall`** is the repeat's own time, without the time between
+  phases, so the last repeat has one too. No `settling_frames` is
+  needed.
+- **`frame/cpu_span`** is on every frame, so a phase run on the CPU
+  writes the same time there; the repeat is not a mistake.
+
+Compare each phase on its best repeat, running the builds in turn:
 
 ```sh
 frameledger alternate --old './old/bake --repeats 5 --log={run}' --new './new/bake --repeats 5 --log={run}' --out ab --measure frame/wall:min
 ```
 
-`:min` judges each run's smallest `frame/wall` in each phase, and the
-set's centre is the median of those. Without `--measure`, the
-`cpu_span` copy is judged as well, and the 99th percentile of five
-repeats is the slowest one. Each run's min is shown beside its median.
-A run whose min is under half its median warns
-`min_far_below_median`: a repeat may have skipped its work.
+`--repeats 5` and `--log=` are the bake program's own flags; `{run}`
+is `alternate`'s, as in [An A/B](#an-ab). Files already taken compare
+the same way, and `bisect` takes the min too:
 
-A phase has too few frames to skip as a loading stretch is skipped.
-When no segment kind has 100 frames in every run, a noisy phase makes
-the compare inconclusive; that is by design. Views of a game written
-as `view:1`, `view:2` and so on are one kind, `view`, so twenty
-60-frame views make 1200 frames and are judged as before.
+```sh
+frameledger compare --old ab/old-*.csv --new ab/new-*.csv --measure frame/wall:min
+frameledger bisect --tested t1.csv t2.csv t3.csv --good g1.csv g2.csv g3.csv --bad b1.csv b2.csv b3.csv --measure frame/wall --kind lighting --statistic min
+```
 
-`:min` of `frame/shown_interval` on a paced run is a whole number of
-refreshes, so it says little.
+Reading it:
+
+- `:min` judges each run's smallest `frame/wall` in each phase, and
+  the set's centre is the median of those. Without `--measure`, the
+  `cpu_span` copy is judged as well, and the 99th percentile of five
+  repeats is the slowest one.
+- With only `frame/wall:min` named, a noisy min makes the compare
+  inconclusive, exit 2: give each build more runs. Name bare
+  `frame/wall` as well, and its median decides that instead.
+- Each run's value shows its median beside its min: a run whose best
+  repeat took 5000 ms and whose middle one 5100 ms shows
+  `5000.000 (median 5100.000)`. A run whose min is under half its
+  median warns `min_far_below_median`: a repeat may have skipped its
+  work, so check that run and take it again.
+- Each run warns that fewer than 100 frames are measured, so its 99th
+  percentile is its slowest frame. That is true of every bake, and
+  `:min` does not use the 99th percentile.
+- A phase has too few frames to be skipped as a loading stretch is.
+  When no segment kind has 100 frames in every run, a noisy phase makes
+  the compare inconclusive, by design. Views of a game written as
+  `view:1`, `view:2` and so on are one kind, `view`, so twenty
+  60-frame views make 1200 frames and are judged as before.
+- `:min` of `frame/shown_interval` on a paced run is a whole number of
+  refreshes, so it says little.
 
 ### Reading a compare
 
