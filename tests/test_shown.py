@@ -219,6 +219,10 @@ def test_no_shown_data(capsys, tmp_path):
     assert cli.main(["report", path]) == 0
     expected = (FIXTURES / "no-shown-data-report.txt").read_text(encoding="utf-8")
     assert capsys.readouterr().out == expected
+    # shown_clock none names no source, so the text says nothing of shown data either.
+    sourceless = write(tmp_path, run_text(header(shown_clock="none"), figures_lines(shown=False)), "none.csv")
+    assert cli.main(["report", sourceless]) == 0
+    assert "No shown data" not in capsys.readouterr().out
 
 
 # INV-139, as amended -------------------------------------------------------
@@ -410,6 +414,13 @@ def test_floor_shown(capsys, tmp_path):
     # Wake jitter at a refresh rate past 2 000 000 Hz: judged, never an analyser fault.
     fast = floor_out(capsys, tmp_path, jittered_lines(), "--fps", "60", *SHOWN, refresh_hz=3_000_000)
     assert fast["exit_code"] == 1, fast["summary"]
+    # Inconclusive for want of refresh_hz, no frame is judged, so no cut is said to sit inside a stretch.
+    cut = floor_out(capsys, tmp_path, jittered_lines({300: {"cut": True}}), "--fps", "60", *SHOWN, refresh_hz=None)
+    assert not [w for w in cut["warnings"] if w["code"] == "cut_in_stretch"], cut["warnings"]
+    # A stop at frame 200 leaves frame 100's own shown_rows sentence said.
+    both = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": None}, 100: {"not_displayed": 1.0}}),
+                     "--fps", "60", *SHOWN)
+    assert any("frame 100 " in s.lower() for s in both["summary"]), both["summary"]
     assert cli.main(["floor", write(tmp_path, run_text(header(), paced)), "--fps", "60",
                      "--measure", "frame/fence_wait", "--json"]) == 3
     capsys.readouterr()
@@ -455,3 +466,28 @@ def test_generated_shown(capsys, tmp_path):
     unknown = floor_out(capsys, tmp_path, generated_lines({30: {"shown": None}}), "--fps", "30", *SHOWN)
     assert unknown["exit_code"] == 2, unknown["summary"]
     assert any("frame 31 " in s.lower() and "event/generated" in s for s in unknown["summary"]), unknown["summary"]
+
+    # The first shown frame, generated with neither row, after an application frame never shown.
+    late_first = floor_out(capsys, tmp_path, generated_lines({0: {"generated": False, "not_displayed": 1.0},
+                                                              1: {"generated": True, "shown": None}}),
+                           "--fps", "30", *SHOWN)
+    assert late_first["exit_code"] == 0, late_first["summary"]
+    # Generated frames 1 and 2 before the first application frame, 3: their intervals, each
+    # rounded (36.0 ms to two refreshes), start the timeline 50.001 ms late, and 240 frames
+    # end after the warm-up. Not added, 239 do; added unrounded, 241.
+    leading = floor_out(capsys, tmp_path, generated_lines({1: {"generated": True, "shown": 36.0}}),
+                        "--fps", "30", *SHOWN)
+    assert leading["exit_code"] == 0, leading["summary"]
+    assert any("none of the 240 after the warm-up" in s for s in leading["summary"]), leading["summary"]
+    gap = floor_out(capsys, tmp_path, generated_lines({1: {"generated": True, "shown": None}}),
+                    "--fps", "30", *SHOWN)
+    assert gap["exit_code"] == 2, gap["summary"]  # a leading generated frame with neither row
+    # A generated frame holding both rows was never shown: frame 401 keeps its own 16.667.
+    both = floor_out(capsys, tmp_path, generated_lines({400: {"shown": 50.0, "not_displayed": 1.0}}),
+                     "--fps", "30", *SHOWN)
+    assert both["exit_code"] == 0, both["summary"]
+    # Every application frame unshown: the written frames still hold shown data.
+    unshown_all = floor_out(capsys, tmp_path,
+                            generated_lines({n: {"shown": None, "not_displayed": 1.0} for n in range(1, 600, 2)}),
+                            "--fps", "30", *SHOWN)
+    assert not any("no shown data" in s for s in unshown_all["summary"]), unshown_all["summary"]

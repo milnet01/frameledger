@@ -56,6 +56,7 @@ def application_frames(run: ledger.Run) -> ledger.Run:
     # The intervals of the generated frames since the last shown application
     # frame, which the next one's interval takes in; None once one is unknown.
     shown_since: int | None = 0
+    first_shown = ledger.first_shown(run.frames)  # the time since it starts at 0, generated or not
     for number in order[order.index(first):]:
         if previous is not None and number != previous + 1:
             kept[owner].pop(WALL, None)
@@ -64,7 +65,7 @@ def application_frames(run: ledger.Run) -> ledger.Run:
         rows = run.frames[number]
         if number in left_out:
             _add_wall(kept[owner], rows.get(WALL))
-            shown_since = _shown_since(shown_since, rows)
+            shown_since = 0 if number == first_shown else _shown_since(shown_since, rows)
         else:
             kept[number], owner = dict(rows), number
             if SHOWN in rows:
@@ -111,11 +112,12 @@ def _add_wall(rows: dict, wall: ledger.Row | None) -> None:
 def _shown_since(since: int | None, rows: dict) -> int | None:
     """The generated frames' time since the last shown application frame,
     after the generated frame of `rows`: its interval added, nothing for
-    one never shown, and None, unknown, for one with neither row (§ 4.4)."""
+    one never shown, even holding an interval too, and None, unknown, for
+    one with neither row (§ 4.4)."""
+    if since is None or NOT_DISPLAYED in rows:
+        return since
     interval = rows.get(SHOWN)
-    if since is None or (interval is None and NOT_DISPLAYED not in rows):
-        return None
-    return since if interval is None else since + interval.thousandths
+    return None if interval is None else since + interval.thousandths
 
 
 def _add_shown(rows: dict, generated: int | None) -> None:

@@ -526,8 +526,9 @@ tears, its first part, so an interval can be shorter than a refresh.
   interval is its own plus that of each generated frame between it and
   the shown application frame before it, so it runs from that frame
   reaching the screen. A generated frame carrying `event/not_displayed`
-  adds nothing. If one has neither row, or a frame number between them
-  is missing, the application frame has no interval. The first
+  adds nothing, even holding an interval too. If one other than the
+  first shown frame has neither row, or a frame number between them is
+  missing, the application frame has no interval. The first
   application frame keeps its own interval, and the first shown frame
   may be a generated one. `--all-frames` reads each as written.
 
@@ -860,7 +861,7 @@ The `report` result, agreed with the three engines for FLED-0003:
   in no shown figure here or under `compare`: § 4.4 warns it. `frame_times`
   gives `frame/shown_interval` its median and 99th percentile, as any
   `frame` row name. `shown_clock` is the header's, or null when it
-  names no source. Beside `pacing` and `lows`, over every frame with a
+  is absent or not a string. Beside `pacing` and `lows`, over every frame with a
   `frame/shown_interval`, with a `frame/wall` or not:
   - `shown_pacing` is `pacing` over `frame/shown_interval`. A pair is
     a frame and the nearest earlier frame with a
@@ -5306,7 +5307,11 @@ breaks.
   `shown_wall_mismatch`; frame 10 generated and not shown passes; frame
   401 an application frame not shown fails, frame 403 alone slow at
   50.000 ms; frame 30 generated with neither row, exit 2, naming frame
-  31.
+  31. Then: frame 0 an application frame not shown and frame 1 a
+  generated first shown frame, passes; frame 1 generated with a 36.0 ms
+  interval, 240 frames judged after the warm-up; frame 1 generated
+  with neither row, exit 2; frame 400 holding both rows passes; every
+  application frame not shown, no "no shown data".
   *Breaks when:* any of those differs.
 
 ## 6. Failure modes

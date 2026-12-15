@@ -345,10 +345,7 @@ def refusals(runs: list[Named], overrides: dict[str, str],
             if not blocked:
                 unused.append(field)
         elif blocked:
-            shown = {r.name: _header_value(r.run, field) for r in runs} if field == SHOWN_BLOCKING else None
-            refused.append({"field": field, "values": {r.name: known(r.run, field) if shown is None else
-                                                       (None if shown[r.name] is ABSENT else shown[r.name])
-                                                       for r in runs}})
+            refused.append({"field": field, "values": {r.name: _refused_value(r.run, field) for r in runs}})
     if SHOWN_BLOCKING in overrides and not shown_named:
         unused.append(SHOWN_BLOCKING)
     return refused, unused
@@ -361,6 +358,15 @@ def _header_value(run: ledger.Run, field: str):
         clock = ledger.shown_clock(run.header)
         return ABSENT if clock is None else clock
     return run.header.get(field, ABSENT)
+
+
+def _refused_value(run: ledger.Run, field: str):
+    """A run's `field` as a refusal shows it: known()'s reading, or for
+    shown_clock the source it names, null when it names none."""
+    if field != SHOWN_BLOCKING:
+        return known(run, field)
+    value = _header_value(run, field)
+    return None if value is ABSENT else value
 
 
 def match_key(field: str, value) -> str | None:

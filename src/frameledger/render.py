@@ -264,7 +264,7 @@ def _report_body(result: dict) -> list[Block]:
     lows = {low["segment_kind"]: low for low in report["lows"]}
     shown_lows = {low["segment_kind"]: low for low in report["shown_lows"]}
     # A run with no word of shown frames reads as before FLED-0132 (INV-141).
-    shown_known = report["shown_clock"] is not None or any(
+    shown_known = report["shown_clock"] not in (None, "none") or any(
         t["name"] == "shown_interval" for t in report["frame_times"])
     for (kind,), times in _groups(report["frame_times"], ("segment_kind",)):
         rows = []

@@ -113,7 +113,8 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     verdict, opening, said = _verdict(fps, bool(reasons), window_check, single_frame_check)
 
     notices = judged_notices(run, judged) + (trust.shown_wall_mismatch(run) if shown else [])
-    said_here = [n for n in notices if n.code not in (_said_by_stop(stop) if shown else FLOOR_REASONS)]
+    said_by_reasons = _said_by_stop(stop) if shown else (lambda notice: notice.code in FLOOR_REASONS)
+    said_here = [n for n in notices if not said_by_reasons(n)]
     summary = reasons + run_report.warning_sentences(said_here) + [opening]
     if shown:
         summary.append(f"Judged on frame/shown_interval, each interval rounded to whole refreshes at "
@@ -169,7 +170,8 @@ def _unshowable(run: ledger.Run) -> str | None:
     """Why `floor --measure frame/shown_interval` cannot judge `run` at
     all, as a clause, or None: no shown data, or no refresh rate to count
     intervals in (§ 4.7)."""
-    if not any(ledger.SHOWN in rows for rows in run.frames.values()):
+    written = run.frames if run.written_frames is None else run.written_frames
+    if not any(ledger.SHOWN in rows for rows in written.values()):
         return "the run has no shown data: no frame has a frame/shown_interval"
     if "refresh_hz" not in run.header:
         return ("the header has no refresh_hz, which --measure frame/shown_interval needs to count "
@@ -177,21 +179,29 @@ def _unshowable(run: ledger.Run) -> str | None:
     return None
 
 
-def _said_by_stop(stop: ledger.Stop | None) -> tuple[str, ...]:
-    """The warning codes floor's reasons say in place of their own sentence
-    on the shown timeline: an incomplete run's always, and the stop's own.
-    A missing wall stops nothing there, so wall_missing keeps its sentence."""
-    if stop is None:
-        return INCOMPLETE_CODES
-    said = "frame_missing" if stop.why == ledger.MISSING else "shown_rows" if stop.why in SHOWN_ROWS_STOPS else None
-    return INCOMPLETE_CODES + ((said,) if said else ())
+def _said_by_stop(stop: ledger.Stop | None):
+    """Whether floor's reasons say a notice in place of its own sentence on
+    the shown timeline: an incomplete run's always; frame_missing when the
+    stop is a missing frame; and the stop frame's own shown_rows warning,
+    not another frame's. A missing wall stops nothing there, so
+    wall_missing keeps its sentence."""
+    def said(notice: ledger.Notice) -> bool:
+        if notice.code in INCOMPLETE_CODES:
+            return True
+        if stop is None:
+            return False
+        if stop.why == ledger.MISSING:
+            return notice.code == "frame_missing"
+        return (stop.why in SHOWN_ROWS_STOPS and notice.code == "shown_rows"
+                and notice.message.startswith(f"frame {stop.frame} "))
+    return said
 
 
 def _unjudged(run: ledger.Run, why: str, allowed: int) -> dict:
     """floor's inconclusive result when neither check can run, for `why`:
     the file's warnings and § 4.9's, but too_few_frames, as no frame was
     measured for a reason the summary gives."""
-    notices = ([*run.notices, *(n for n in trust.warnings(run, 0) if n.code != "too_few_frames"),
+    notices = ([*run.notices, *(n for n in trust.warnings(run, 0, set()) if n.code != "too_few_frames"),
                 *trust.shown_wall_mismatch(run)])
     summary = run_report.warning_sentences(notices) + [f"The floor check is inconclusive: {why}."]
     result = {"windows": [], "windows_skipped": 0, "slow_frames": [], "frames_over_budget": 0, "allowed": allowed,
@@ -384,10 +394,18 @@ def shown_timeline(run: ledger.Run, refresh_hz: float) -> tuple[list[Timed], lis
     if first is None:
         lowest = min(n for n, rows in written.items() if ledger.SHOWN in rows)
         return [], [], ledger.Stop(lowest, NO_FIRST_SHOWN), 0
-    now = sum(written[n][ledger.SHOWN].thousandths for n in range(first + 1, min(frames))
-              if n in written and ledger.SHOWN in written[n])
-    timed, cuts = [], []
+    timed, cuts, now = [], [], 0
     stop, stopped_at, cut_waiting, previous = None, None, False, first
+    for frame in range(first + 1, min(frames)):  # generated, shown before the first application frame
+        rows = written.get(frame)
+        interval = None if rows is None else rows.get(ledger.SHOWN)
+        if rows is not None and ledger.NOT_DISPLAYED in rows:
+            continue
+        if interval is None or interval.thousandths <= 0:
+            why = ledger.MISSING if rows is None else NO_SHOWN_ROW if interval is None else NOT_ABOVE_ZERO
+            stop, stopped_at = ledger.Stop(frame, why), now
+            break
+        now += in_refreshes(interval.thousandths, refresh_hz)
     for frame in sorted(n for n in frames if first < n <= last_held):
         rows = frames[frame]
         if stop is None and frame != run.after(previous):
