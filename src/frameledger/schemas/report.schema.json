@@ -175,6 +175,41 @@
           },
           "description": "The frame-to-frame change in frame/wall, per segment kind; a kind with no pair of neighbouring frames has no entry."
         },
+        "shown_pacing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "median_ms": {
+                "type": "number",
+                "description": "The median change, in ms."
+              },
+              "p99_ms": {
+                "type": "number",
+                "description": "The 99th percentile change, in ms."
+              },
+              "pairs": {
+                "type": "integer",
+                "description": "The pairs of frames counted."
+              }
+            },
+            "required": [
+              "median_ms",
+              "p99_ms",
+              "pairs",
+              "segment_kind"
+            ],
+            "description": "One segment kind's shown pacing."
+          },
+          "description": "The change in frame/shown_interval from the nearest earlier frame with one, across frames carrying event/not_displayed alone, per segment kind (FLED-0132); a kind with no such pair has no entry."
+        },
         "lows": {
           "type": "array",
           "items": {
@@ -249,6 +284,81 @@
             "description": "One segment kind's lows."
           },
           "description": "Frame rates of each segment kind's slowest frames; a kind with no frame/wall has no entry."
+        },
+        "shown_lows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "frames": {
+                "type": "integer",
+                "description": "The kind's frames with a frame/shown_interval above zero, as its frame_times shown_interval entry counts them."
+              },
+              "p99_fps": {
+                "type": "number",
+                "description": "The 1% low (p99): 1000 over the 99th-percentile interval, in frames a second, to three places."
+              },
+              "p99_ms": {
+                "type": "number",
+                "description": "The 99th-percentile interval, in ms, to three places."
+              },
+              "p999_fps": {
+                "type": "number",
+                "description": "The 0.1% low (p99.9): 1000 over the 99.9th-percentile interval, in frames a second, to three places."
+              },
+              "p999_ms": {
+                "type": "number",
+                "description": "The 99.9th-percentile interval, in ms, to three places."
+              },
+              "slowest_1pct_mean_fps": {
+                "type": "number",
+                "description": "The 1% low (mean of slowest 1%): 1000 over the mean of the slowest intervals, in frames a second, to three places."
+              },
+              "slowest_1pct_mean_ms": {
+                "type": "number",
+                "description": "The mean of the slowest 1% of intervals, in ms, to three places."
+              },
+              "slowest_1pct_frames": {
+                "type": "integer",
+                "description": "How many intervals that mean is over: the frames divided by 100, rounded up."
+              },
+              "slowest_0_1pct_mean_fps": {
+                "type": "number",
+                "description": "The 0.1% low (mean of slowest 0.1%): 1000 over the mean of the slowest intervals, in frames a second, to three places."
+              },
+              "slowest_0_1pct_mean_ms": {
+                "type": "number",
+                "description": "The mean of the slowest 0.1% of intervals, in ms, to three places."
+              },
+              "slowest_0_1pct_frames": {
+                "type": "integer",
+                "description": "How many intervals that mean is over: the frames divided by 1000, rounded up."
+              }
+            },
+            "required": [
+              "frames",
+              "p999_fps",
+              "p999_ms",
+              "p99_fps",
+              "p99_ms",
+              "segment_kind",
+              "slowest_0_1pct_frames",
+              "slowest_0_1pct_mean_fps",
+              "slowest_0_1pct_mean_ms",
+              "slowest_1pct_frames",
+              "slowest_1pct_mean_fps",
+              "slowest_1pct_mean_ms"
+            ],
+            "description": "One segment kind's lows."
+          },
+          "description": "The lows over frame/shown_interval, with the same keys as lows, per segment kind holding one above zero (FLED-0132); an interval of zero or less is left out."
         },
         "bound_by": {
           "type": "object",
@@ -328,6 +438,13 @@
           },
           "description": "The static line exactly as the engine wrote it, or null when the run has none. Any JSON object."
         },
+        "shown_clock": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The header's shown_clock, the source of frame/shown_interval; null when it is absent or not a string (FLED-0132)."
+        },
         "generated_frames": {
           "type": "integer",
           "description": "How many of the run's frames a frame generator made."
@@ -373,6 +490,9 @@
               "missing_gpu_frames",
               "pacing",
               "passes",
+              "shown_clock",
+              "shown_lows",
+              "shown_pacing",
               "static",
               "worst_frames"
             ]

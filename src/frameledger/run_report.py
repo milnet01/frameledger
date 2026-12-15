@@ -21,7 +21,7 @@ import trust
 WORST_FRAMES = 10
 SPAN = {"cpu": "cpu_span", "gpu": "gpu_span"}  # the span each category's passes are shares of
 REMAINDER = {"cpu": "cpu_remainder", "gpu": "gpu_remainder"}
-FRAME_ORDER = ["cpu_span", "gpu_span", "wall", "fence_wait", "present_wait"]
+FRAME_ORDER = ["cpu_span", "gpu_span", "wall", "fence_wait", "present_wait", "shown_interval"]
 # § 4.8: dropped rows and an unfinished run open the sentences, before other warnings.
 FIRST_WARNINGS = ("rows_dropped", "unfinished")
 # Warnings that tell the reader to act on the run each names, so every one
@@ -31,6 +31,7 @@ EACH_SAID = ("outlier_run", "noisy_run", "too_few_for_low")
 # § 4.9: below this many frames in a kind, both 0.1% lows are its slowest frame's time.
 LOW_FRAMES = 1000
 THOUSANDTH = Decimal("0.001")
+SHOWN_LOWS = "shown_lows: "  # opens too_few_for_low's message on the shown lows
 
 
 def report(run: ledger.Run) -> dict:
@@ -45,14 +46,18 @@ def report(run: ledger.Run) -> dict:
         "passes": passes,
         "frame_times": costs.frame_times(),
         "pacing": _pacing(run),
-        "lows": _lows(costs),
+        "shown_pacing": _shown_pacing(run),
+        "lows": _lows(costs, "wall"),
+        "shown_lows": _lows(costs, "shown_interval"),
         "bound_by": _bound_by(run),
         "worst_frames": _worst_frames(run),
         "missing_gpu_frames": costs.missing_gpu,
         "static": run.static,
+        "shown_clock": ledger.shown_clock(run.header),
     }
-    # too_few_for_low is report's alone and last in § 4.9's table, so it follows trust's.
-    notices = run.notices + trust.warnings(run, walled_frames(run)) + _too_few_for_low(result["lows"])
+    # too_few_for_low and shown_wall_mismatch are last in § 4.9's table, so they follow trust's.
+    notices = (run.notices + trust.warnings(run, walled_frames(run)) + _too_few_for_low(result["lows"])
+               + _too_few_for_low(result["shown_lows"], SHOWN_LOWS) + trust.shown_wall_mismatch(run))
     warnings = warning_entries(notices)
     summary = warning_sentences(notices)
     if costs.missing_gpu:
@@ -188,6 +193,11 @@ def _pacing(run: ledger.Run) -> list[dict]:
         if _is_pacing_pair(before, rows):
             change = abs(rows[("frame", "wall")].thousandths - before[("frame", "wall")].thousandths)
             changes[segment_kind(ledger.frame_segment(rows))].append(change)
+    return _pacing_entries(changes)
+
+
+def _pacing_entries(changes: dict[str | None, list[int]]) -> list[dict]:
+    """`pacing` or `shown_pacing`: each kind's changes as a median and a 99th percentile."""
     entries = []
     for kind in sorted(changes, key=kind_order):
         median, p99 = stats.percentiles(changes[kind], 50, 99)
@@ -196,17 +206,52 @@ def _pacing(run: ledger.Run) -> list[dict]:
     return entries
 
 
-def _lows(costs: Costs) -> list[dict]:
-    """§ 4.8's lows: frame rates of each kind's slowest walls, over the
-    walls its frame_times wall entry counts. A mean is of the walls, made
-    a rate after it is taken."""
-    entries = []
-    for (kind, name), walls in costs.frame_values.items():
-        if name != "wall":
+def _shown_pacing(run: ledger.Run) -> list[dict]:
+    """§ 4.8's shown_pacing: the change in frame/shown_interval from the
+    nearest earlier frame with one, across frames carrying
+    event/not_displayed alone, in one segment, neither frame carrying
+    event/cut. A frame with neither row, or a missing frame number,
+    breaks the pair: nothing says how long the screen held it."""
+    changes: dict[str | None, list[int]] = defaultdict(list)
+    for number, rows in run.frames.items():
+        interval = _interval(rows)
+        if interval is None:
             continue
-        ordered = sorted(walls)
+        before = run.before(number)
+        while before in run.frames and ledger.SHOWN not in run.frames[before] \
+                and ledger.NOT_DISPLAYED in run.frames[before]:
+            before = run.before(before)
+        earlier = run.frames.get(before)
+        earlier_interval = None if earlier is None else _interval(earlier)
+        if (earlier_interval is not None and ledger.frame_segment(earlier) == ledger.frame_segment(rows)
+                and all(("event", "cut") not in r for r in (earlier, rows))):
+            changes[segment_kind(ledger.frame_segment(rows))].append(abs(interval - earlier_interval))
+    return _pacing_entries(changes)
+
+
+def _interval(rows: dict) -> int | None:
+    """A frame's frame/shown_interval in thousandths, or None. One of zero
+    or less is left out of the shown figures, as no time a screen took:
+    § 4.4 warns it shown_rows."""
+    row = rows.get(ledger.SHOWN)
+    return row.thousandths if row is not None and row.thousandths > 0 else None
+
+
+def _lows(costs: Costs, name: str) -> list[dict]:
+    """§ 4.8's lows over frame/wall, or its shown_lows over
+    frame/shown_interval: frame rates of each kind's slowest times, over
+    the times its frame_times entry counts, an interval of zero or less
+    left out (_interval). A mean is of the times, made a rate after it is
+    taken."""
+    entries = []
+    for (kind, frame_name), times in costs.frame_values.items():
+        if frame_name != name:
+            continue
+        ordered = sorted(t for t in times if t > 0)
+        if not ordered:
+            continue
         p99, p999 = stats.nearest_rank(ordered, 99, 100), stats.nearest_rank(ordered, 999, 1000)
-        # The slowest ceil(n / 100) and ceil(n / 1000) walls, in integers; each at least 1.
+        # The slowest ceil(n / 100) and ceil(n / 1000) times, in integers; each at least 1.
         count_1pct, count_0_1pct = -(-len(ordered) // 100), -(-len(ordered) // 1000)
         total_1pct, total_0_1pct = sum(ordered[-count_1pct:]), sum(ordered[-count_0_1pct:])
         entries.append({
@@ -235,10 +280,12 @@ def _mean_ms(total: int, count: int) -> float:
     return float((Decimal(total) / (1000 * count)).quantize(THOUSANDTH, ROUND_HALF_UP))
 
 
-def _too_few_for_low(lows: list[dict]) -> list[ledger.Notice]:
-    """§ 4.9's too_few_for_low, once per kind with fewer than LOW_FRAMES frames."""
+def _too_few_for_low(lows: list[dict], which: str = "") -> list[ledger.Notice]:
+    """§ 4.9's too_few_for_low, once per kind with fewer than LOW_FRAMES
+    frames in `lows`; `which` opens the message, naming shown lows, so
+    the lows' own message stays as it was before FLED-0132."""
     return [ledger.Notice("too_few_for_low",
-                          f"{_kind_frames(e['segment_kind'], e['frames'])}, fewer than {LOW_FRAMES}, "
+                          f"{which}{_kind_frames(e['segment_kind'], e['frames'])}, fewer than {LOW_FRAMES}, "
                           "so both 0.1% lows are the slowest frame's time; the 1% mean rests on "
                           f"{counted(e['slowest_1pct_frames'], 'frame')} and the 0.1% mean on "
                           f"{counted(e['slowest_0_1pct_frames'], 'frame')}")

@@ -1,0 +1,53 @@
+Warning: 49 frames in move segments, fewer than 1000, so both 0.1% lows are the slowest frame's time; the 1% mean rests on 1 frame and the 0.1% mean on 1 frame.
+1250 frames have no GPU result; they are left out of the GPU figures, not counted as zero.
+The run has 1250 frames, in move, view segments.
+In move segments the costliest pass is cpu/cpu_remainder: median 1.000 ms, 100.0% of CPU time.
+In view segments the costliest pass is cpu/cpu_remainder: median 1.000 ms, 100.0% of CPU time.
+No frame has both a CPU and a GPU span, so no CPU-bound or GPU-bound share can be given.
+
+CPU passes in move segments, by time spent:
+  pass                                                   median ms        p99 ms   share    frames
+  cpu_remainder                                              1.000         1.000  100.0%        50
+
+CPU passes in view segments, by time spent:
+  pass                                                   median ms        p99 ms   share    frames
+  cpu_remainder                                              1.000         1.000  100.0%      1200
+
+Frame times in move segments:
+  measure                                                median ms        p99 ms            frames
+  cpu_span                                                   1.000         1.000                50
+  wall                                                      25.000        25.000                49
+  wall change (pairs)                                        0.000         0.000                48
+
+Lows in move segments:
+  low                                                          FPS            ms            frames
+  1% low (p99)                                              40.000        25.000                 1
+  1% low (mean of slowest 1%)                               40.000        25.000                 1
+  0.1% low (p99.9)                                          40.000        25.000                 1
+  0.1% low (mean of slowest 0.1%)                           40.000        25.000                 1
+
+Frame times in view segments:
+  measure                                                median ms        p99 ms            frames
+  cpu_span                                                   1.000         1.000              1200
+  wall                                                      25.000        25.000              1200
+  wall change (pairs)                                        0.000         0.000              1199
+
+Lows in view segments:
+  low                                                          FPS            ms            frames
+  1% low (p99)                                              40.000        25.000                 1
+  1% low (mean of slowest 1%)                               40.000        25.000                12
+  0.1% low (p99.9)                                          40.000        25.000                 1
+  0.1% low (mean of slowest 0.1%)                           40.000        25.000                 2
+
+Worst frames, longest first:
+       frame  segment                              wall ms  top pass
+           0  view:1                                25.000  cpu/cpu_remainder
+           1  view:1                                25.000  cpu/cpu_remainder
+           2  view:1                                25.000  cpu/cpu_remainder
+           3  view:1                                25.000  cpu/cpu_remainder
+           4  view:1                                25.000  cpu/cpu_remainder
+           5  view:1                                25.000  cpu/cpu_remainder
+           6  view:1                                25.000  cpu/cpu_remainder
+           7  view:1                                25.000  cpu/cpu_remainder
+           8  view:1                                25.000  cpu/cpu_remainder
+           9  view:1                                25.000  cpu/cpu_remainder

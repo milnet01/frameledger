@@ -21,6 +21,7 @@ import ledger
 
 MARK = ("event", "generated")
 WALL = ("frame", "wall")
+SHOWN = ledger.SHOWN
 
 
 def read(path: str, all_frames: bool) -> ledger.Run:
@@ -52,16 +53,24 @@ def application_frames(run: ledger.Run) -> ledger.Run:
     start_us, start_unknown = _before_first(run, [number for number in order if number < first], first)
     kept: dict[int, dict] = {}
     owner, previous = first, None  # owner: the application frame the generated frames since belong to
+    # The intervals of the generated frames since the owner, which the next
+    # application frame's interval takes in; None once one is missing.
+    shown_since: int | None = 0
     for number in order[order.index(first):]:
         if previous is not None and number != previous + 1:
             kept[owner].pop(WALL, None)
+            shown_since = None
         previous = number
         if number in left_out:
             _add_wall(kept[owner], run.frames[number].get(WALL))
+            interval = run.frames[number].get(SHOWN)
+            shown_since = None if interval is None or shown_since is None else shown_since + interval.thousandths
         else:
             kept[number], owner = dict(run.frames[number]), number
+            _add_shown(kept[number], shown_since)
+            shown_since = 0
     return dataclasses.replace(run, frames=kept, left_out=left_out, start_us=start_us,
-                               start_unknown=start_unknown)
+                               start_unknown=start_unknown, written_frames=run.frames)
 
 
 def _before_first(run: ledger.Run, leading: list[int], first: int) -> tuple[int, ledger.Stop | None]:
@@ -93,6 +102,20 @@ def _add_wall(rows: dict, wall: ledger.Row | None) -> None:
         del rows[WALL]
     else:
         rows[WALL] = dataclasses.replace(own, thousandths=own.thousandths + wall.thousandths)
+
+
+def _add_shown(rows: dict, generated: int | None) -> None:
+    """Add the intervals of the generated frames before an application
+    frame to its own `rows`' frame/shown_interval, so it runs from the
+    application frame before it reaching the screen (§ 4.4). It keeps none
+    when one of theirs was missing (`generated` None)."""
+    own = rows.get(SHOWN)
+    if own is None or generated == 0:
+        return
+    if generated is None:
+        del rows[SHOWN]
+    else:
+        rows[SHOWN] = dataclasses.replace(own, thousandths=own.thousandths + generated)
 
 
 def count(run: ledger.Run) -> int:

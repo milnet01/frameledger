@@ -37,6 +37,14 @@ FRAME_MEASURES = (("cpu_span", "median"), ("gpu_span", "median"), ("wall", "medi
 # FRAME_MEASURES' names in its order, each once; a test holds them. Not
 # ledger.FRAME_NAMES, which is every frame row a file may hold.
 JUDGED_FRAME_NAMES = ("cpu_span", "gpu_span", "wall")
+# Frame measures judged only when --measure names them, each with its
+# median and 99th percentile, as frame/wall (§ 4.10, FLED-0132).
+NAMED_FRAME_MEASURES = (("shown_interval", "median"), ("shown_interval", "p99"))
+NAMED_FRAME_NAMES = ("shown_interval",)
+# Compare-blocking only when frame/shown_interval is named: two sources
+# time two different moments (§ 4.10).
+SHOWN_BLOCKING = "shown_clock"
+OVERRIDABLE = (*BLOCKING, SHOWN_BLOCKING)
 # A 99th percentile asked for with :p99 needs this many frames holding the
 # measure in every run; below it, it is one of a run's ten slowest frames,
 # so it is not judged (FLED-0076). Not trust.FEWEST_FRAMES, the 100 below
@@ -145,7 +153,8 @@ def statistics_of(category: str, name: str, statistic: str | None) -> tuple[str,
     if statistic is not None:
         return (statistic,)
     if category == "frame":
-        return tuple(judged for frame_name, judged in FRAME_MEASURES if frame_name == name)
+        return tuple(judged for frame_name, judged in (*FRAME_MEASURES, *NAMED_FRAME_MEASURES)
+                     if frame_name == name)
     return ("median",)
 
 
@@ -202,7 +211,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
         summary.append(f"Judging only {joined(named_measures)}.")
     said = generated_sentences(runs, all_frames)
     summary += said
-    refused, unused = refusals(runs, overrides)
+    refused, unused = refusals(runs, overrides, named_measures)
     notices = unused_override_notices(unused)
     noise = [(r, noise_of(r.run)) for r in runs]
     run_list = [{**run_entry(r, limits), "noise": kinds} for r, kinds in noise]
@@ -317,12 +326,19 @@ def overrides_sentences(overrides: list[dict]) -> list[str]:
     return [f"Overrides given: {listed}."]
 
 
-def refusals(runs: list[Named], overrides: dict[str, str]) -> tuple[list[dict], list[str]]:
+def refusals(runs: list[Named], overrides: dict[str, str],
+             named_measures: tuple[str, ...] = ()) -> tuple[list[dict], list[str]]:
     """The compare-blocking fields that refuse the compare, each with every
-    run's value; and the overridden fields that did not differ."""
+    run's value; and the overridden fields that did not differ.
+    shown_clock blocks only where `named_measures` names
+    frame/shown_interval; one that is not a string reads as absent."""
     refused, unused = [], []
-    for field in BLOCKING:
-        keys = {match_key(field, r.run.header.get(field, ABSENT)) for r in runs}
+    shown_named = any(split_named(n)[:2] == ("frame", "shown_interval") for n in named_measures)
+    for field in (*BLOCKING, SHOWN_BLOCKING) if shown_named else BLOCKING:
+        if field == SHOWN_BLOCKING:
+            keys = {match_key(field, ledger.shown_clock(r.run.header) or ABSENT) for r in runs}
+        else:
+            keys = {match_key(field, r.run.header.get(field, ABSENT)) for r in runs}
         # Two empty input lists are unknown, not equal (§ 4.2), and so is a
         # field any run lists in `unknown` (§ 4.18.1).
         blocked = (len(keys) > 1 or (field == "inputs" and None in keys)
@@ -332,6 +348,8 @@ def refusals(runs: list[Named], overrides: dict[str, str]) -> tuple[list[dict], 
                 unused.append(field)
         elif blocked:
             refused.append({"field": field, "values": {r.name: known(r.run, field) for r in runs}})
+    if SHOWN_BLOCKING in overrides and not shown_named:
+        unused.append(SHOWN_BLOCKING)
     return refused, unused
 
 
@@ -628,7 +646,9 @@ def run_values(run: ledger.Run, by_segment: bool = False,
     values = {}
     for (kind, name), times in costs.frame_values.items():
         # dict.fromkeys: frame/wall has its p99 already, so asking again adds nothing.
-        wanted_statistics = list(dict.fromkeys([*(judged for wanted, judged in FRAME_MEASURES if wanted == name),
+        wanted_statistics = list(dict.fromkeys([*(judged for wanted, judged in (*FRAME_MEASURES,
+                                                                                *NAMED_FRAME_MEASURES)
+                                                  if wanted == name),
                                                 *(["p99"] if ("frame", name) in p99_of else [])]))
         if not wanted_statistics:  # a frame row FRAME_MEASURES does not judge
             continue
@@ -660,6 +680,8 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
     measures, unmatched, outliers = [], [], []
     # In kind order, which a set does not keep, so the outlier warnings come in it.
     for measure in sorted(set().union(*per_run), key=lambda m: run_report.kind_order(m.kind)):
+        if not named_measures and (measure.category, measure.name) in {("frame", n) for n in NAMED_FRAME_NAMES}:
+            continue  # judged only when named
         if named_measures and (measure.category, measure.name, measure.statistic) not in asked:
             continue
         present = [r.name for r, values in zip(runs, per_run, strict=True) if measure in values]
@@ -813,7 +835,7 @@ def _rank(entry: dict) -> tuple:
     unmatched entry has no centre, so ranks by name."""
     # A frame measure ranks by JUDGED_FRAME_NAMES' order, its median before its
     # 99th percentile, so a :p99 FRAME_MEASURES does not list ranks too.
-    frame_rank = ((JUDGED_FRAME_NAMES.index(entry["name"]), entry["statistic"] == "p99")
+    frame_rank = (((*JUDGED_FRAME_NAMES, *NAMED_FRAME_NAMES).index(entry["name"]), entry["statistic"] == "p99")
                   if entry["category"] == "frame" else (0, False))
     return (run_report.kind_order(entry["segment_kind"]), CATEGORY_ORDER[entry["category"]], frame_rank,
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])

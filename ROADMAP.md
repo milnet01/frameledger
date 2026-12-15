@@ -3582,7 +3582,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: experirays-2026-12-14.
 
-- 📋 [FLED-0132] **A writer can record when each frame reached the screen.**
+- 🚧 [FLED-0132] **A writer can record when each frame reached the screen.**
   An optional frame row, frame/shown_interval: the ms between the
   previous shown frame reaching the screen and this one reaching it,
   as the writer's API reports it. Under pacing, frame/wall (the CPU

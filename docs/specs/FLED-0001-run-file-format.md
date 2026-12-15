@@ -5200,8 +5200,9 @@ breaks.
   frame 5 with neither; frame 6 `event/not_displayed` alone; frame 8
   with both; frame 9 `event/not_displayed` of `0.000`; frame 10 an
   interval of `0.000`; frame 11 with neither. Then the same rows
-  under `none`, and with `shown_clock` absent, where frames 8, 9
-  and 10 alone warn. Then a file whose frame 0 has an interval.
+  under `none`, where frames 1 to 4 and 6 to 10 warn, and with
+  `shown_clock` absent, where frames 8, 9 and 10 alone warn. Then a
+  file whose frame 0 has an interval.
   *Breaks when:* frame 0, 6 or 11 is warned, frame 5, 8, 9 or 10 is
   not, a late row is read as missing, the warning is a breach, the
   absent header warns on frame 5, or the last file gives no warning.
@@ -5236,8 +5237,8 @@ breaks.
   *Test:* `tests/test_shown.py::test_shown_wall_mismatch`, 200
   frames of 10 ms walls and intervals, one interval at frame 150
   raised so the shown sum is 60 ms over (none) and 60.001 ms over
-  (warned), and lowered 60.001 ms under (warned); the over file with
-  the extra 60.001 ms on frame 0's wall, outside the shown sum's
+  (warned), and lowered 60.001 ms under (warned); the 10 ms file with
+  an extra 60.001 ms on frame 0's wall, outside the shown sum's
   frames (warned); with frame 50's wall removed, with frame 50
   missing, and with frame 0 given an interval (none of the three
   judged); `floor --fps 60` on the warned file with and without the
@@ -5557,7 +5558,7 @@ it on each release they pin.
 | INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
 | INV-138 | `tests/test_lows.py::test_lows`, `tests/test_lows.py::test_a_mean_low_is_never_above_its_twin`, `tests/test_lows.py::test_ranks_are_counted_in_integers`, `tests/test_lows.py::test_a_long_kind_fits` |
 | INV-139 | `tests/test_lows.py::test_too_few_for_low`, `tests/test_shown.py::test_shown_too_few_for_low` |
-| INV-140 | `tests/test_shown.py::test_shown_rows` |
+| INV-140 | `tests/test_shown.py::test_shown_rows`, `tests/test_shown.py::test_a_shown_clock_that_is_not_a_string` |
 | INV-141 | `tests/test_shown.py::test_shown_figures`, `tests/test_shown.py::test_no_shown_data` |
 | INV-142 | `tests/test_shown.py::test_shown_wall_mismatch` |
 | INV-143 | `tests/test_shown.py::test_compare_shown` |

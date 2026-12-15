@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left, bisect_right
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import NamedTuple
 
 import ledger
@@ -44,10 +44,17 @@ def seconds(microseconds: int) -> str:
 INCOMPLETE_CODES = ("rows_dropped", "unfinished")
 STOP_CODES = ("wall_missing", "frame_missing")
 FLOOR_REASONS = INCOMPLETE_CODES + STOP_CODES
+# --measure's two names (§ 4.7): the CPU loop, or what reached the screen.
+WALL, SHOWN = "frame/wall", "frame/shown_interval"
+MEASURES = (WALL, SHOWN)
+# Why a shown timeline stops, after "frame N" (ledger.Stop).
+NO_SHOWN_ROW = "has neither frame/shown_interval nor event/not_displayed"
+NOT_ABOVE_ZERO = "has a frame/shown_interval of zero or less"
+NO_FIRST_SHOWN = "has the lowest frame/shown_interval, and no frame below it is the first shown frame"
 
 
 def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: bool = True,
-          frames: bool = True, allowed: int = 0) -> dict:
+          frames: bool = True, allowed: int = 0, measure: str = WALL) -> dict:
     """{"verdict", "summary", "warnings", "result"} for S8's two checks,
     each judged apart; `budget` is in microseconds. With the window check
     off, `fps` only names the floor, so it need not give a frame time in
@@ -59,9 +66,20 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     after the warm-up (INV-134). A frame over the budget still fails,
     since its own wall row is real and missing rows only shorten the
     timeline, so a frame placed after the warm-up truly ended after it
-    (the three engines' review)."""
-    check = frame_check(run, warmup_us, budget, allowed)  # refuses a file that breaks the format
-    timed, cuts, _stop, end = timeline(run)
+    (the three engines' review).
+
+    `measure` SHOWN judges frame/shown_interval where WALL judges
+    frame/wall, on shown_timeline's timeline (FLED-0132)."""
+    run_report.refuse_breaches(run)
+    period = None
+    if measure == SHOWN:
+        unjudged = _unshowable(run)
+        if unjudged:
+            return _unjudged(run, unjudged, allowed)
+        period = refresh_period_us(run.header["refresh_hz"])
+    built = timeline(run) if period is None else shown_timeline(run, period)
+    check = frame_check(run, warmup_us, budget, allowed, built)
+    timed, cuts, _stop, end = built
     judged, reasons = check.judged, check.reasons
     too_long = windows and end - warmup_us > LONGEST_WINDOWED_HOURS * HOUR  # never with --no-windows
     stepped = windows and not too_long
@@ -90,9 +108,12 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
         f"({allowed} allowed)", no_frame)
     verdict, opening, said = _verdict(fps, bool(reasons), window_check, single_frame_check)
 
-    notices = judged_notices(run, judged)
-    shown = [n for n in notices if n.code not in FLOOR_REASONS]
-    summary = reasons + run_report.warning_sentences(shown) + [opening]
+    notices = judged_notices(run, judged) + (trust.shown_wall_mismatch(run) if period else [])
+    said_here = [n for n in notices if n.code not in FLOOR_REASONS]
+    summary = reasons + run_report.warning_sentences(said_here) + [opening]
+    if period:
+        summary.append(f"Judged on frame/shown_interval, each interval rounded to whole refreshes of "
+                       f"{run_report.ms(period):.3f} ms.")
     if not windows:
         summary.append("The window check is off (--no-windows).")
     elif full:
@@ -134,9 +155,44 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
         "allowed": allowed,
         "rows_dropped": dropped,
         "finished": run.close is not None,
+        "measure": measure,
     }
     return {"verdict": verdict, "summary": summary,
             "warnings": run_report.warning_entries(notices), "result": result}
+
+
+def _unshowable(run: ledger.Run) -> str | None:
+    """Why `floor --measure frame/shown_interval` cannot judge `run` at
+    all, as a clause, or None: no shown data, or no refresh rate to count
+    intervals in (§ 4.7)."""
+    if not any(ledger.SHOWN in rows for rows in run.frames.values()):
+        return "the run has no shown data: no frame has a frame/shown_interval"
+    if "refresh_hz" not in run.header:
+        return ("the header has no refresh_hz, which --measure frame/shown_interval needs to count "
+                "intervals in refreshes")
+    return None
+
+
+def _unjudged(run: ledger.Run, why: str, allowed: int) -> dict:
+    """floor's inconclusive result when neither check can run, for `why`."""
+    summary = run_report.warning_sentences(run.notices) + [f"The floor check is inconclusive: {why}."]
+    result = {"windows": [], "windows_skipped": 0, "slow_frames": [], "frames_over_budget": 0, "allowed": allowed,
+              "rows_dropped": run.close["rows_dropped"] if run.close else None,
+              "finished": run.close is not None, "measure": SHOWN}
+    return {"verdict": "inconclusive", "summary": summary,
+            "warnings": run_report.warning_entries(run.notices), "result": result}
+
+
+def refresh_period_us(refresh_hz: float) -> int:
+    """1000/refresh_hz ms in whole microseconds, rounded half up: 16_667 at 60."""
+    return int((Decimal(SECOND) / Decimal(repr(refresh_hz))).to_integral_value(ROUND_HALF_UP))
+
+
+def in_refreshes(interval_us: int, period_us: int) -> int:
+    """An interval rounded to the nearest whole number of refresh periods,
+    half up, at least one, in microseconds: so 17.2 ms of a source's wake
+    jitter on a frame held one refresh at 60 Hz reads as 16.667 (§ 4.7)."""
+    return max((2 * interval_us + period_us) // (2 * period_us), 1) * period_us
 
 
 class CheckState(NamedTuple):
@@ -178,13 +234,15 @@ class FrameCheck(NamedTuple):
     reasons: list[str]  # why the run is incomplete, as sentences
 
 
-def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int) -> FrameCheck:
+def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int,
+                built: tuple | None = None) -> FrameCheck:
     """More judged frames over `budget` microseconds than `allowed` fail
     the run, whatever else is wrong with it: each such frame's own wall is
     real. Otherwise dropped rows, no close line, a stop in the timeline or
-    no frame after the warm-up make it inconclusive."""
+    no frame after the warm-up make it inconclusive. `built` is the
+    timeline to judge, timeline(run)'s when None."""
     run_report.refuse_breaches(run)
-    timed, _cuts, stop, _end = timeline(run)
+    timed, _cuts, stop, _end = timeline(run) if built is None else built
     judged = [t for t in timed if t.end >= warmup_us]
     slow = [t for t in judged if t.wall > budget]
     reasons = [f"{reason[0].upper()}{reason[1:]}." for reason in incomplete(run, stop)]
@@ -283,6 +341,44 @@ def timeline(run: ledger.Run) -> tuple[list[Timed], list[tuple[int, int]], ledge
             cuts.append((now, now + wall.thousandths))
         now += wall.thousandths
         timed.append(Timed(frame, rows, now, wall.thousandths))
+    return timed, cuts, stop, now if stopped_at is None else stopped_at
+
+
+def shown_timeline(run: ledger.Run, period_us: int) -> tuple[list[Timed], list[tuple[int, int]],
+                                                               ledger.Stop | None, int]:
+    """timeline()'s four, from frame/shown_interval (§ 4.7, FLED-0132):
+    each Timed's `wall` is its interval in whole refreshes, and its end
+    the sum of those from the first shown frame, which ends at 0. A frame
+    never shown ends nowhere; a cut on it moves to the next shown frame.
+    The frames in flight end the timeline, as a last frame does. It stops
+    at no first shown frame, a missing frame number, a frame with neither
+    row, or an interval of zero or less."""
+    frames = run.frames
+    first, last_held = ledger.first_shown(frames), ledger.last_shown_row(frames)
+    if first is None:
+        lowest = min(n for n, rows in frames.items() if ledger.SHOWN in rows)
+        return [], [], ledger.Stop(lowest, NO_FIRST_SHOWN), 0
+    timed, cuts, now = [], [], 0
+    stop, stopped_at, cut_waiting, previous = None, None, False, first
+    for frame in sorted(n for n in frames if first < n <= last_held):
+        rows = frames[frame]
+        if stop is None and frame != run.after(previous):
+            stop, stopped_at = ledger.Stop(run.after(previous), ledger.MISSING), now
+        previous = frame
+        interval = rows.get(ledger.SHOWN)
+        if interval is None and ledger.NOT_DISPLAYED in rows:
+            cut_waiting = cut_waiting or ("event", "cut") in rows
+            continue
+        if interval is None or interval.thousandths <= 0:
+            if stop is None:
+                stop, stopped_at = ledger.Stop(frame, NO_SHOWN_ROW if interval is None else NOT_ABOVE_ZERO), now
+            continue
+        shown = in_refreshes(interval.thousandths, period_us)
+        if ("event", "cut") in rows or cut_waiting:
+            cuts.append((now, now + shown))
+            cut_waiting = False
+        now += shown
+        timed.append(Timed(frame, rows, now, shown))
     return timed, cuts, stop, now if stopped_at is None else stopped_at
 
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ledger
 import quoting
+import stats
 
 # Matched anywhere in `renderer` or `device`, in any case.
 SOFTWARE_RENDERERS = ("llvmpipe", "lavapipe", "softpipe", "swrast", "swiftshader",
@@ -23,6 +24,11 @@ GPU_BUSY_LIMIT = 10
 # Below 100 frames the nearest-rank 99th percentile is the slowest frame,
 # so the 1% low is one frame's time.
 FEWEST_FRAMES = 100
+# § 4.9's shown_wall_mismatch: the two sums may differ by this many walls'
+# medians. They differ by the change in queue delay, which can grow by the
+# swap chain's depth and more as the queue fills (the three engines).
+MISMATCH_WALLS = 6
+WALL = ("frame", "wall")
 
 
 def warnings(run: ledger.Run, measured: int, cut_frames: set[int] | None = None) -> list[ledger.Notice]:
@@ -84,3 +90,37 @@ def warnings(run: ledger.Run, measured: int, cut_frames: set[int] | None = None)
                  "more than the segment's own")
         previous = rows
     return found
+
+
+def shown_wall_mismatch(run: ledger.Run) -> list[ledger.Notice]:
+    """§ 4.9's shown_wall_mismatch, once per run, over every frame as
+    written, generated included: the walls from the first shown frame to
+    the frame before the highest with a frame/shown_interval, against the
+    intervals after the first shown frame up to that highest one. Not
+    judged without a first shown frame, or where a frame in the range is
+    missing or has no wall: other warnings already say so."""
+    frames = run.frames if run.written_frames is None else run.written_frames
+    first = ledger.first_shown(frames)
+    last = max((n for n, rows in frames.items() if ledger.SHOWN in rows), default=None)
+    if first is None or last is None:
+        return []
+    walls = []
+    for number in range(first, last):
+        rows = frames.get(number)
+        if rows is None or WALL not in rows:
+            return []
+        walls.append(rows[WALL].thousandths)
+    wall_sum = sum(walls)
+    shown_sum = sum(frames[n][ledger.SHOWN].thousandths for n in range(first + 1, last + 1)
+                    if ledger.SHOWN in frames[n])
+    median = stats.median(walls)
+    if abs(shown_sum - wall_sum) <= MISMATCH_WALLS * median:
+        return []
+    return [ledger.Notice("shown_wall_mismatch", f"from frame {first} to frame {last} the shown intervals sum to "
+                          f"{_ms(shown_sum)} ms and the walls to {_ms(wall_sum)} ms, more than {MISMATCH_WALLS} "
+                          f"times the walls' median of {_ms(median)} ms apart, so the shown_clock source may "
+                          "be on another clock, or rows were lost")]
+
+
+def _ms(thousandths: int) -> str:
+    return f"{thousandths / 1000:.3f}"

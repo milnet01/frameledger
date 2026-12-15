@@ -39,7 +39,11 @@ PART_MAX = 32  # category; segment kind; segment id
 VALUE_LIMIT = 1_000_000_000_000  # 1 000 000 000, in thousandths
 DIGITS_MAX = 20  # any 64-bit counter fits, and int() raises past 4300 digits
 
-FRAME_NAMES = {"cpu_span", "gpu_span", "wall", "fence_wait", "present_wait"}
+FRAME_NAMES = {"cpu_span", "gpu_span", "wall", "fence_wait", "present_wait", "shown_interval"}
+# § 4.4's shown frames (FLED-0132): a frame reached the screen with an
+# interval, or was never shown.
+SHOWN = ("frame", "shown_interval")
+NOT_DISPLAYED = ("event", "not_displayed")
 SIGNED_CATEGORIES = {"frame", "cpu", "gpu"}  # milliseconds, where a negative is a clock fault
 
 NAME_RE = re.compile(r"[A-Za-z0-9_./-]+")
@@ -154,6 +158,10 @@ class Run:
     left_out: frozenset[int] = frozenset()
     start_us: int = 0
     start_unknown: Stop | None = None
+    # The frames as written, where generated.application_frames left some
+    # out; None when `frames` are them. § 4.9's shown_wall_mismatch reads
+    # every frame, generated included.
+    written_frames: dict[int, dict[tuple[str, str], Row]] | None = None
     # Figures worked out from the frames, kept so each is worked out once:
     # run_report.costs() keeps {"costs": {by_segment: Costs}} here. Nothing
     # changes a run's frames once read; code that ever does must clear this.
@@ -358,6 +366,9 @@ class _Reader:
         for name in sorted(header.keys() - HEADER_FIELDS.keys()):
             self.notice("unknown_field", f"the header has a field this format does not define: "
                         f"'{quoting.quoted(name)}'", number)
+        if "shown_clock" in header and not _is_string(header["shown_clock"]):
+            self.row_notice("shown_rows", "the header's shown_clock is not a string, so it is read as absent",
+                            number)
         listed = unknown_fields(header)
         if listed:
             self.notice("facts_unknown", _facts_unknown_message(listed), number)
@@ -469,6 +480,7 @@ class _Reader:
         # A full buffer may drop a frame's CPU rows while its late GPU rows
         # still land, so with drops counted a missing cpu_span is expected.
         dropped = bool(self.run.close and self.run.close["rows_dropped"])
+        shown = _ShownRules(self.run)
         previous = None
         for frame, rows in sorted(self.run.frames.items()):
             first_line = min(row.line for row in rows.values())
@@ -487,6 +499,9 @@ class _Reader:
             if ("frame", "wall") not in rows and frame != last:
                 self.row_notice("wall_missing", f"frame {frame} has no frame/wall row, so the timeline "
                                 "stops there", first_line)
+            broken = shown.broken(frame, rows)
+            if broken:
+                self.row_notice("shown_rows", broken, first_line)
         if not self.close_line:
             self.notice("unfinished", "the file has no close line: the run did not finish, so the "
                         "engine crashed or was killed")
@@ -507,6 +522,77 @@ class _Reader:
         if close["frames"] < named or (close["frames"] > named and not close["rows_dropped"]):
             self.notice("frame_count", f"the close line counts {close['frames']} frames but rows name "
                         f"{named} frames", self.close_line)
+
+
+def shown_clock(header: dict | None) -> str | None:
+    """The header's shown_clock, or None when it is absent or not a string,
+    which § 4.4 reads as absent."""
+    value = (header or {}).get("shown_clock")
+    return value if isinstance(value, str) else None
+
+
+def first_shown(frames: dict) -> int | None:
+    """§ 4.4's first shown frame: the lowest frame with neither
+    frame/shown_interval nor event/not_displayed, below every frame with
+    an interval. None when a frame with an interval comes first, or no
+    frame has one."""
+    for number in sorted(frames):
+        rows = frames[number]
+        if SHOWN in rows:
+            return None
+        if NOT_DISPLAYED not in rows:
+            return number
+    return None
+
+
+def last_shown_row(frames: dict) -> int | None:
+    """The highest frame holding either shown row: the frames above it are
+    still in flight (§ 4.4). None when no frame holds one."""
+    return max((n for n, rows in frames.items() if SHOWN in rows or NOT_DISPLAYED in rows), default=None)
+
+
+class _ShownRules:
+    """§ 4.4's rules on each frame's shown rows, which warn shown_rows,
+    never a breach. Built once the rows are all read, since a source may
+    write a frame's row after later frames' (§ 4.1)."""
+
+    def __init__(self, run: Run):
+        self.clock = shown_clock(run.header)
+        self.first = first_shown(run.frames)
+        self.last_held = last_shown_row(run.frames)
+        self.lowest_interval = min((n for n, rows in run.frames.items() if SHOWN in rows), default=None)
+
+    def broken(self, frame: int, rows: dict) -> str | None:
+        """The first rule `frame` breaks, as a warning's message, or None:
+        one warning per frame, however many rules it breaks."""
+        interval, dropped = rows.get(SHOWN), rows.get(NOT_DISPLAYED)
+        has_interval, has_dropped = interval is not None, dropped is not None
+        sourced = self.clock not in (None, "none")
+        if sourced and frame == self.lowest_interval and self.first is None:
+            return (f"frame {frame} has the lowest frame/shown_interval, but no frame below it lacks both "
+                    "shown rows, so the run has no first shown frame")
+        if has_interval and has_dropped:
+            return f"frame {frame} has both frame/shown_interval and event/not_displayed"
+        if has_dropped and dropped.thousandths != 1000:
+            return (f"frame {frame}'s event/not_displayed is {_text(dropped.thousandths)}, not 1.000; "
+                    "it is still read as not shown")
+        if has_interval and interval.thousandths <= 0:
+            return (f"frame {frame}'s frame/shown_interval is {_text(interval.thousandths)}; an interval "
+                    "is above zero")
+        if self.clock == "none" and (has_interval or has_dropped):
+            return f"frame {frame} has a shown row, but shown_clock is 'none', which writes none"
+        in_flight = self.last_held is None or frame > self.last_held
+        if sourced and not (has_interval or has_dropped) and frame != self.first and not in_flight:
+            return (f"frame {frame} has neither frame/shown_interval nor event/not_displayed, so whether "
+                    "it reached the screen is unknown")
+        return None
+
+
+def _text(thousandths: int) -> str:
+    """A value as a row writes it: -1500 is "-1.500"."""
+    sign = "-" if thousandths < 0 else ""
+    whole, part = divmod(abs(thousandths), 1000)
+    return f"{sign}{whole}.{part:03d}"
 
 
 def frame_segment(rows: dict) -> str:
@@ -690,6 +776,11 @@ def _is_span(value) -> bool:
     return isinstance(value, dict) and all(_is_number(value.get(k)) for k in ("start", "end"))
 
 
+def _is_rate(value) -> bool:
+    """A number above 0, such as a display's refresh rate."""
+    return _is_number(value) and value > 0
+
+
 def _is_peaked_span(value) -> bool:
     """A span that may also carry a `peak` (§ 4.2, FLED-0030)."""
     return _is_span(value) and ("peak" not in value or _is_number(value["peak"]))
@@ -768,6 +859,10 @@ HEADER_FIELDS = {
     "cpu_temp_c": (False, _is_peaked_span, '{"start": number, "end": number}, and an optional "peak": number'),
     "gpu_temp_c": (False, _is_peaked_span, '{"start": number, "end": number}, and an optional "peak": number'),
     "throttled": (False, _is_bool, "true or false"),
+    # Any value: one that is not a string warns shown_rows and reads as absent (§ 4.4).
+    "shown_clock": (False, lambda value: True, "a string"),
+    "present_mode": (False, _is_string, "a string"),
+    "refresh_hz": (False, _is_rate, "a number above 0"),
     "unknown": (False, _is_unknown, "a list of field names, none twice, from: " + ", ".join(UNKNOWABLE)),
     "extra": (False, _is_object, "an object"),
 }

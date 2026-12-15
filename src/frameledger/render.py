@@ -258,23 +258,31 @@ def _report_body(result: dict) -> list[Block]:
                          [["  " * p["depth"] + p["name"], f"{p['median_ms']:.3f}", f"{p['p99_ms']:.3f}",
                            "-" if p["share"] is None else f"{p['share'] * 100:.1f}%", str(p["frames"])]
                           for p in passes]), ""]
-    pacing = {p["segment_kind"]: p for p in report["pacing"]}
+    # § 4.8: each pacing figure sits under the measure it is the change of.
+    pacing = {("wall", p["segment_kind"]): p for p in report["pacing"]}
+    pacing.update({("shown_interval", p["segment_kind"]): p for p in report["shown_pacing"]})
     lows = {low["segment_kind"]: low for low in report["lows"]}
+    shown_lows = {low["segment_kind"]: low for low in report["shown_lows"]}
+    # A run with no word of shown frames reads as before FLED-0132 (INV-141).
+    shown_known = report["shown_clock"] is not None or any(
+        t["name"] == "shown_interval" for t in report["frame_times"])
     for (kind,), times in _groups(report["frame_times"], ("segment_kind",)):
         rows = []
         for t in times:
             rows.append([t["name"], f"{t['median_ms']:.3f}", f"{t['p99_ms']:.3f}", "", str(t["frames"])])
-            if t["name"] == "wall" and kind in pacing:  # § 4.8: the pacing figure sits under wall
-                change = pacing[kind]
-                rows.append(["wall change (pairs)", f"{change['median_ms']:.3f}", f"{change['p99_ms']:.3f}",
-                             "", str(change["pairs"])])
+            change = pacing.get((t["name"], kind))
+            if change:
+                rows.append([f"{t['name']} change (pairs)", f"{change['median_ms']:.3f}",
+                             f"{change['p99_ms']:.3f}", "", str(change["pairs"])])
         # The empty column lines the text up with the passes tables.
         blocks += [Table(f"Frame times in {_frames_in(kind)}:", _timing_columns("measure", ""), rows), ""]
-        low = lows.get(kind)
-        if low:
-            blocks += [Table(f"Lows in {_frames_in(kind)}:", LOW_COLUMNS,
-                             [[name, f"{low[fps]:.3f}", f"{low[ms]:.3f}", "", str(low[frames] if frames else 1)]
-                              for name, fps, ms, frames in LOWS]), ""]
+        for title, low in (("Lows", lows.get(kind)), ("Shown lows", shown_lows.get(kind))):
+            if low:
+                blocks += [Table(f"{title} in {_frames_in(kind)}:", LOW_COLUMNS,
+                                 [[name, f"{low[fps]:.3f}", f"{low[ms]:.3f}", "", str(low[frames] if frames else 1)]
+                                  for name, fps, ms, frames in LOWS]), ""]
+        if shown_known and kind not in shown_lows:
+            blocks += [f"No shown data in {_frames_in(kind)}.", ""]
     if report["worst_frames"]:
         blocks += [_frame_table("Worst frames, longest first:", report["worst_frames"]), ""]
     if report["static"]:

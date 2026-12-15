@@ -108,7 +108,8 @@ def test_budget_command_takes_the_frozen_budget(capsys):
 # line, and every other test would still pass (DOOM Ants).
 FROZEN_FILES = {
     "run-schema-1.csv", "run-schema-1-awkward.csv", "run-schema-1-b.csv", "run-schema-1-c.csv",
-    "run-schema-1-vestige.csv", "run-schema-1-vestige-end.csv", "budget-schema-1.csv", "budget-schema-1-plain.csv",
+    "run-schema-1-vestige.csv", "run-schema-1-vestige-end.csv", "run-schema-1-shown.csv",
+    "budget-schema-1.csv", "budget-schema-1-plain.csv",
     "baseline-schema-1.txt",
 }
 

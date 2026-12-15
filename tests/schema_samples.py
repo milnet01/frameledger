@@ -346,6 +346,8 @@ REPORTS = [
            _report_fixture("negative-gpu.csv")),
     Sample("report-many-warnings", "report", "judged", "the warnings on the build, the machine and few frames",
            _report_many_warnings),
+    Sample("report-shown", "report", "judged", "shown_pacing, shown_lows and shown_clock",
+           lambda f: ["report", f.put("shown.csv", _shown_run())]),
     Sample("report-file-unread", "report", "file_unread", "verdict error, result {}", _report_unread),
     Sample("report-breach", "report", "file_unread", "a file that breaks the format is unread", _report_breach),
 ]
@@ -371,6 +373,15 @@ FLOOR_EMPTY_WINDOW = floor_runs.run_text(FLOOR_WARM + [16.0] * 59 + [3000.0] + [
 FLOOR_NO_CLOSE = floor_runs.run_text([16.0] * 400).rsplit("# frameledger-close", 1)[0]
 FLOOR_DROPPED = floor_runs.run_text([16.0] * 400).replace('"rows_dropped":0', '"rows_dropped":3')
 
+
+def _shown_run() -> str:
+    """400 frames of 16 ms walls and 16.667 ms shown intervals from frame 1,
+    on a 60 Hz display (FLED-0132)."""
+    text = floor_runs.run_text([16.0] * 399)
+    text = text.replace('"started_utc"', '"shown_clock":"present_wait","refresh_hz":60,"started_utc"', 1)
+    shown = "".join(f"f1,view:1,{n},frame,shown_interval,0,16.667\n" for n in range(1, 400))
+    return text.replace("# frameledger-close", shown + "# frameledger-close", 1)
+
 FLOORS = [
     Sample("floor-pass", "floor", "judged", "pass; windows with a mean, nothing slow",
            _floor_fixture("passing-run.csv")),
@@ -395,6 +406,8 @@ FLOORS = [
            lambda f: ["floor", f.put("generated.csv", _generated_run()), "--fps", "60"]),
     Sample("floor-generated-all", "floor", "judged", "all_frames true",
            lambda f: ["floor", f.put("generated.csv", _generated_run()), "--fps", "60", "--all-frames"]),
+    Sample("floor-shown", "floor", "judged", "--measure frame/shown_interval",
+           _floor_text(_shown_run(), "--measure", "frame/shown_interval")),
     Sample("floor-file-unread", "floor", "file_unread", "verdict error, result {}", _floor_unread),
     Sample("floor-breach", "floor", "file_unread", "a file that breaks the format is unread",
            lambda f: ["floor", str(FIXTURES / "no-header.csv"), "--fps", "60"]),

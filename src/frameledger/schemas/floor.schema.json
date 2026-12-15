@@ -65,7 +65,7 @@
                   "number",
                   "null"
                 ],
-                "description": "The window's mean frame/wall, in ms; null for a window with no frame."
+                "description": "The window's mean frame/wall, in ms; under --measure frame/shown_interval, its mean interval in whole refreshes; null for a window with no frame."
               },
               "pass": {
                 "type": "boolean",
@@ -102,7 +102,7 @@
               },
               "wall_ms": {
                 "type": "number",
-                "description": "The frame's frame/wall, in ms."
+                "description": "The frame's frame/wall, in ms; under --measure frame/shown_interval, its interval in whole refreshes."
               },
               "top_pass": {
                 "type": [
@@ -140,6 +140,10 @@
         "finished": {
           "type": "boolean",
           "description": "Whether the run has a close line."
+        },
+        "measure": {
+          "$ref": "#/$defs/floor_measure",
+          "description": "--measure: the frame row judged, frame/wall unless frame/shown_interval was named (FLED-0132)."
         },
         "generated_frames": {
           "type": "integer",
@@ -185,6 +189,7 @@
               "finished",
               "frames_over_budget",
               "generated_frames",
+              "measure",
               "rows_dropped",
               "slow_frames",
               "windows",
@@ -257,6 +262,13 @@
         "reason"
       ],
       "description": "One blocking field a --override flag let differ."
+    },
+    "floor_measure": {
+      "description": "The frame rows floor can judge. A closed set.",
+      "enum": [
+        "frame/wall",
+        "frame/shown_interval"
+      ]
     }
   }
 }

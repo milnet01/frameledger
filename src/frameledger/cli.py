@@ -134,6 +134,8 @@ def _parser() -> _Parser:
     floor.add_argument("--allow-frames", type=_whole, default=0, metavar="K",
                        help="frames over the budget to tolerate (default 0)")
     _add_all_frames(floor)
+    floor.add_argument("--measure", default=floor_check.WALL, metavar="frame/wall|frame/shown_interval",
+                       help="judge the CPU loop's frame/wall (the default), or what reached the screen")
     _add_output_flags(floor)
     compare_cmd = commands.add_parser("compare", help="did the new runs get slower than the old, "
                                       "measure by measure?")
@@ -456,9 +458,9 @@ def _share(top: int):
 def _override(text: str) -> tuple[str, str]:
     """FIELD=REASON: a compare-blocking field, and a reason that is not empty."""
     field, _, reason = text.partition("=")
-    if field not in compare.BLOCKING:
+    if field not in compare.OVERRIDABLE:
         raise argparse.ArgumentTypeError(f"'{field}' is not a compare-blocking field; those are "
-                                         f"{', '.join(compare.BLOCKING)}")
+                                         f"{', '.join(compare.OVERRIDABLE)}")
     if not reason.strip():
         raise argparse.ArgumentTypeError(f"--override {field} needs a reason: {field}=REASON")
     return field, reason
@@ -817,6 +819,8 @@ def _floor(args: argparse.Namespace) -> dict:
     read or breaks the format."""
     if args.no_windows and args.no_frames:
         raise ledger.LedgerError("--no-windows and --no-frames together leave nothing to check")
+    if args.measure not in floor_check.MEASURES:
+        raise ledger.LedgerError(f"--measure {args.measure}: floor judges {' or '.join(floor_check.MEASURES)}")
     # 1000/N is the window check's limit and the default budget, so it
     # must be in range only when one of those is used.
     frame_us = (_frame_time_us(args.fps, "; to judge frames alone, pass --budget-ms and --no-windows")
@@ -826,7 +830,8 @@ def _floor(args: argparse.Namespace) -> dict:
         run = generated.read(args.file, args.all_frames)
         built = _say_generated(floor_check.floor(run, args.fps, _warmup_us(args.warmup_s), budget_us,
                                                 windows=not args.no_windows, frames=not args.no_frames,
-                                                allowed=args.allow_frames), run, args.all_frames)
+                                                allowed=args.allow_frames, measure=args.measure),
+                               run, args.all_frames)
     except ledger.LedgerError as error:
         return _file_error("floor", error)
     code = VERDICT_EXITS[built["verdict"]]
@@ -1013,19 +1018,21 @@ def _parse_measure(text: str) -> tuple[str, str, str | None]:
         raise ledger.LedgerError(f"--measure {text}: the statistic after ':' must be median or p99")
     if category == "mem" and statistic == "p99":
         raise ledger.LedgerError(f"--measure {text}: a mem measure is judged by its median, so it has no p99")
-    _parse_name(text.partition(":")[0], text)
+    _parse_name(text.partition(":")[0], text, (*compare.JUDGED_FRAME_NAMES, *compare.NAMED_FRAME_NAMES))
     return category, name, statistic
 
 
-def _parse_name(measure: str, given: str) -> tuple[str, str]:
+def _parse_name(measure: str, given: str,
+                frame_names: tuple[str, ...] = compare.JUDGED_FRAME_NAMES) -> tuple[str, str]:
     """A measure's category and name from `measure`, CATEGORY/NAME; errors
-    quote `given`, the --measure as typed."""
+    quote `given`, the --measure as typed. A frame measure is one of
+    `frame_names`: bisect's are compare's but frame/shown_interval (§ 4.11)."""
     category, slash, name = measure.partition("/")
     if not (slash and name) or category not in bisecting.CATEGORIES:
         raise ledger.LedgerError(f"--measure {given} must be frame/NAME, cpu/NAME, gpu/NAME or mem/NAME")
-    if category == "frame" and name not in compare.JUDGED_FRAME_NAMES:
+    if category == "frame" and name not in frame_names:
         raise ledger.LedgerError(f"--measure {given} is not judged; the frame measures are "
-                                 + ", ".join(f"frame/{n}" for n in compare.JUDGED_FRAME_NAMES))
+                                 + ", ".join(f"frame/{n}" for n in frame_names))
     return category, name
 
 
