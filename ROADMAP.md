@@ -3609,6 +3609,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Vulkan backend; UT Ants not soon. A § 4.4 and FLED-0040 amendment,
   reviewed by the three engines. Order: after FLED-0056, before
   FLED-0058. Release not chosen.
+  Spec: docs/specs/FLED-0001-run-file-format.md § 4.2 shown_clock, § 4.4
+  shown frames, § 4.7 floor --measure, § 4.8 shown_pacing and
+  shown_lows, § 4.9 shown_wall_mismatch, § 4.10, INV-140 to INV-144;
+  docs/specs/FLED-0040-format-stability-promise.md § 4.8 (amend-0132).
   **Layman:** Records the stutter the player actually sees on screen, which the game's own loop time can hide.
   Kind: feature.
   Source: doom-ants-2026-12-15.

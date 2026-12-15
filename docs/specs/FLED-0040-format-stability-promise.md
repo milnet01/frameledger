@@ -264,6 +264,7 @@ tests/fixtures/frozen/
   run-schema-1-c.csv
   run-schema-1-vestige.csv   the opening frames of a run Vestige's writer wrote
   run-schema-1-vestige-end.csv   the same run's last frames and its close line
+  run-schema-1-shown.csv     shown frames, added after 0.8.0 (FLED-0132)
   budget-schema-1.csv
   budget-schema-1-plain.csv  no `match`, and a budget on a frame span
   baseline-schema-1.txt      names three of the run files by relative path
@@ -346,6 +347,12 @@ it. The run, budget or baseline file itself still does not change.
 - `run-schema-1-vestige-end.csv` (Vestige): frames with no
   `frame/gpu_span`, which every finished Vestige run ends with; frame
   numbers that do not start at 0.
+- `run-schema-1-shown.csv` (FLED-0132), frozen in the first release
+  defining it: `shown_clock` `present_wait`; `frame/shown_interval`
+  rows, one written after a later frame's rows; `event/not_displayed`;
+  a first shown frame with neither; and frames after the last shown,
+  still in flight. A release from before it warns `unknown_field` and
+  `unknown_frame_name` and reads the rest (§ 4.4).
 - `budget-schema-1.csv`: CRLF on some lines, a comment, a blank line,
   each statistic, an empty kind and depth, depths of two and five
   digits and one with leading zeros, quoted fields, a kind in
