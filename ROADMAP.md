@@ -3317,6 +3317,8 @@ Every sign in docs/discovery.md met, measured and reviewed.
   agreed: moved to 1.0.0. Labels name both lows, "1% low (p99)" and "1%
   low (mean of slowest 1%)" (Vestige). The three review the § 4.8/§ 4.9
   amendment.
+  Spec: docs/specs/FLED-0001-run-file-format.md § 4.8 lows, § 4.9
+  too_few_for_low, INV-138 and INV-139 (amend-0056).
   **Layman:** Shows how bad the rarest stutters are, not only the usual slow frames.
   Kind: feature.
   Source: competitor-research-2026-11-10.

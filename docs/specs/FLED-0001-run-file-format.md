@@ -670,7 +670,10 @@ than 100 columns. No meaning is carried by colour.
 `{"passes": [{"category", "name", "segment_kind", "depth", "median_ms",
 "p99_ms", "share", "frames"}], "frame_times": [{"name", "segment_kind",
 "median_ms", "p99_ms", "frames"}], "pacing": [{"segment_kind",
-"median_ms", "p99_ms", "pairs"}], "bound_by": {"cpu", "gpu", "applies"},
+"median_ms", "p99_ms", "pairs"}], "lows": [{"segment_kind", "frames",
+"p99_fps", "p999_fps", "slowest_1pct_mean_fps", "slowest_1pct_frames",
+"slowest_0_1pct_mean_fps", "slowest_0_1pct_frames"}],
+"bound_by": {"cpu", "gpu", "applies"},
 "worst_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
 "missing_gpu_frames", "static"}`. For `check`: `{"files": [{"path",
 "breaches": [{"line", "rule", "message"}]}]}`. For `compare`: § 4.10.
@@ -693,8 +696,8 @@ fault cannot bury a rarer warning. A summary gives one sentence per
 code and rule, counting every warning of them, but one per run for
 `outlier_run` and `noisy_run` (§ 4.10).
 
-1% low is 1000 divided by the 99th-percentile `frame/wall`;
-percentiles are nearest-rank.
+Percentiles are nearest-rank: the p-th of n values is the
+⌈p·n/100⌉-th smallest.
 
 The `report` result, agreed with the three engines for FLED-0003:
 
@@ -724,6 +727,26 @@ The `report` result, agreed with the three engines for FLED-0003:
   warm-up and no verdict (FLED-0011, agreed with the three engines
   2026-11-04). The text gives it as a `wall change (pairs)` row under
   `wall` in the frame-times table, its frames column holding `pairs`.
+- **`lows`** are frame rates of the slowest frames, per segment kind,
+  over the same `frame/wall` values as the kind's `wall` entry in
+  `frame_times`; `frames` is how many. Each is 1000 divided by a time
+  in ms. Its name in the text says how it is taken, so no two are
+  quoted as one:
+  - `p99_fps`, **1% low (p99)**: from the 99th-percentile wall.
+  - `p999_fps`, **0.1% low (p99.9)**: from the 99.9th-percentile wall.
+  - `slowest_1pct_mean_fps`, **1% low (mean of slowest 1%)**: from the
+    mean wall of the slowest ⌈frames/100⌉ frames, that count in
+    `slowest_1pct_frames`.
+  - `slowest_0_1pct_mean_fps`, **0.1% low (mean of slowest 0.1%)**:
+    likewise over the slowest ⌈frames/1000⌉, in
+    `slowest_0_1pct_frames`.
+
+  A mean is of the walls, then made a rate, never a mean of rates. A
+  kind with no `frame/wall` has no entry. The text gives a `Lows in
+  <kind> segments` table after the frame times: one row per low, by
+  the names above, with its FPS, the ms it is taken from, and the
+  frames it rests on, 1 for a percentile. `floor` and `compare` judge
+  no low.
 - **`bound_by`** is over frames with both spans: GPU-bound when
   `gpu_span` is greater than `cpu_span`, otherwise CPU-bound. With
   `pipelined` false, `cpu` and `gpu` are null and `applies` false.
@@ -871,6 +894,7 @@ can pass 100 columns.
 | `settling_short` | `settled_frames` is below `settling_frames` |
 | `too_few_frames` | fewer than 100 frames are measured: for `report`, frames with a `frame/wall`; for `floor`, frames ending after the warm-up |
 | `cut_in_stretch` | an `event/cut` sits on a frame whose nearest earlier frame has the same segment; `floor` counts only frames ending after the warm-up |
+| `too_few_for_low` | `report` only, once per segment kind with `lows`: the kind has fewer than 1000 frames. The message names the kind, its frames, and how many frames each mean rests on |
 
 - **A warning never changes a verdict or an exit code.** A Debug run
   that holds the floor passes, and says it was a Debug run.
@@ -884,7 +908,9 @@ can pass 100 columns.
   is one: `load.start` 0.62, above 0.5.
 - **`check` gives none of these.** It judges the file, not the run.
 - **Why 100 frames:** below that, the nearest-rank 99th percentile is
-  the slowest frame, so the 1% low is one frame's time.
+  the slowest frame, so the 1% low (p99) is one frame's time.
+- **Why 1000 frames for `too_few_for_low`:** below that, both 0.1%
+  lows are the slowest frame's time.
 - **Why only `start` loads:** an `end` includes the run's own work.
 - **A governor, a clock or a temperature gives no warning alone.** No
   one value of them is wrong; § 4.10 warns when two sides differ.
@@ -4980,6 +5006,27 @@ breaks.
   such a file; a control character passes unwarned; a row that
   breaches also warns; or `run_id` is measured in characters, not
   bytes.
+- **INV-138** — `report` gives each segment kind holding a
+  `frame/wall` the four `lows` of § 4.8, over the same walls as the
+  kind's `frame_times` `wall` entry. A mean takes the slowest
+  ⌈frames/100⌉ or ⌈frames/1000⌉ walls, and is made a rate after it is
+  taken. The text's `Lows in <kind> segments` table names each low
+  as § 4.8 does.
+  *Test:* `tests/test_lows.py::test_lows`, a kind of 1050 frames,
+  1035 of 10 ms and 15 slower ones of different lengths, where a count
+  rounded down (10 and 1, not 11 and 2), a mean of rates, or a
+  percentile that is not nearest-rank gives another number; and a
+  second kind of other walls, which must not move the first's.
+  *Breaks when:* any of those holds, a kind's lows read another kind's
+  walls, or two lows share a name in the text.
+- **INV-139** — `report` warns `too_few_for_low` once for each
+  segment kind with `lows` and fewer than 1000 frames, naming the
+  kind, its frames, and how many frames each mean rests on; a kind of
+  1000 frames or more gives none. It changes no verdict or exit code.
+  *Test:* `tests/test_lows.py::test_too_few_for_low`, kinds of 999
+  and 1000 frames in one run, and `floor` on the same run.
+  *Breaks when:* a kind of 999 frames is not warned, one of 1000 is,
+  the warning is given per run, not per kind, or `floor` gives it.
 
 ## 6. Failure modes
 
@@ -5054,6 +5101,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0092: INV-135.
 - FLED-0108: INV-136.
 - FLED-0128: INV-137.
+- FLED-0056: INV-138 and INV-139.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5254,6 +5302,8 @@ it on each release they pin.
 | INV-135 | `tests/writer/test_writer.c::test_hash_run_id`, `tests/writer/test_writer.c::test_utf8`, `tests/writer/test_writer.c::test_control_characters`, `tests/writer/test_writer.c::test_refused_names_the_parameter` |
 | INV-136 | `tests/test_check.py::test_frame_count_is_checked_against_the_rows`, `tests/test_check.py::test_warnings_do_not_fail` |
 | INV-137 | `tests/test_check.py::test_a_control_character_in_a_segment_is_forgiven`, `tests/test_check.py::test_a_run_id_over_64_bytes_is_forgiven`, `tests/test_check.py::test_a_run_id_of_64_bytes_is_not_warned`, `tests/test_check.py::test_a_segment_without_a_control_character_is_not_warned`, `tests/test_check.py::test_a_line_feed_in_a_segment_ends_the_row`, `tests/test_check.py::test_a_breached_row_is_not_also_warned_for_its_segment`, `tests/test_check.py::test_segment_control_is_counted_once_per_file` |
+| INV-138 | `tests/test_lows.py::test_lows` |
+| INV-139 | `tests/test_lows.py::test_too_few_for_low` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
