@@ -3675,7 +3675,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 🚧 [FLED-0137] **Non-frame workloads: one row per run of a phase, compared.**
+- ✅ [FLED-0137] **Non-frame workloads: one row per run of a phase, compared.**
   UT Ants, 2026-12-15: a bake A/B (old/new/old/new, best of N per
   phase: name, shadow-mask...) is timed and tabled by hand. Encode
   it as segment kind = phase, one frame per run of it, frame/wall =
@@ -3695,6 +3695,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   yes, UT Ants yes, DOOM Ants yes), and an all-short compare goes
   inconclusive on noise (Vestige yes, UT Ants yes, DOOM Ants yes).
   Built; out for review.
+  2026-12-15: built in 3fb1afa; the code reviews of Vestige, UT Ants,
+  DOOM Ants and ExperiRays' cold read folded in fc57472, and all four
+  said no objection. Ships in 1.0.0 with its two agreed breaks.
   **Layman:** Timings that are not frames, such as how long a map bake takes, can be compared between two builds.
   Kind: feature.
   Source: ut-ants-2026-12-15.
