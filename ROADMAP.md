@@ -3626,6 +3626,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   it to the header, e.g. other_gpu_ms {total, peak_per_s} and the top
   process names. floor and compare then warn or refuse, as they do
   for load. Needs a spec: a new header field and a new warning.
+  Rank 2026-12-15: 3rd, before FLED-0135, which shares its sampler. DOOM
+  Ants: sample through the run (fdinfo deltas per second, say), not only
+  at start and end, since contention comes in bursts; record the busiest
+  other process's name.
   **Layman:** A timing spoiled by another program using the graphics card says so, instead of looking like a slowdown.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3637,6 +3641,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   and any event rows on it. With it, a documented event-name
   convention for hitch causes (shader built, buffer reallocated,
   texture uploaded, asset loaded), so engines name them the same.
+  Rank 2026-12-15: 5th.
   **Layman:** Each slow frame names what took longer than usual, such as shadows or an upload, so finding the cause needs no debugger.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3647,6 +3652,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   by hand. `frameledger quiet [--seconds 15] [--max-gpu-busy N]` exits
   0 only when the card is quiet, and otherwise names the processes
   using the GPU (the same fdinfo sampling as the other-GPU-time item).
+  Rank 2026-12-15: 4th, after FLED-0133 (DOOM Ants, Vestige). UT Ants
+  needs it least: quiet-machine and the gpu-timed lock already gate its
+  runs.
   **Layman:** One command waits until the graphics card is idle before a timing run, and names any program keeping it busy.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3657,6 +3665,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   --kind and --segment to judge one; this item is one verdict per kind
   in a single call. Check first whether --kind per call already
   answers it.
+  Rank 2026-12-15: last and low (Vestige): floor --kind already judges
+  one kind per call, so it can be scripted today. Fold into FLED-0134 if
+  that report goes per segment.
   **Layman:** One heavy room failing its frame rate is caught, even when the rest of the run hides it.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3668,6 +3679,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   the phase's time; compare judges each phase's median and alternate
   runs the builds in turn. First prove the encoding with a real file;
   then add what is missing: a min (best of N) statistic, and docs.
+  Rank 2026-12-15 (all three engines): 1st. UT Ants would use it now for
+  bake A/B; best of N is the figure they compare on.
   **Layman:** Timings that are not frames, such as how long a map bake takes, can be compared between two builds.
   Kind: feature.
   Source: ut-ants-2026-12-15.
@@ -3676,6 +3689,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   UT Ants, 2026-12-15: the workflow they repeat most. Two builds,
   alternated with `alternate`, ending in compare's verdict, written as
   a worked example in docs/guide.md.
+  Rank 2026-12-15: 2nd (Vestige, UT Ants; DOOM Ants 3rd).
   **Layman:** The guide walks through testing one change: two builds, run in turn, ending in compare's verdict.
   Kind: doc.
   Source: ut-ants-2026-12-15.
