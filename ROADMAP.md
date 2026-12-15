@@ -3582,7 +3582,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: experirays-2026-12-14.
 
-- 🚧 [FLED-0132] **A writer can record when each frame reached the screen.**
+- ✅ [FLED-0132] **A writer can record when each frame reached the screen.**
   An optional frame row, frame/shown_interval: the ms between the
   previous shown frame reaching the screen and this one reaching it,
   as the writer's API reports it. Under pacing, frame/wall (the CPU
@@ -3613,6 +3613,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   shown frames, § 4.7 floor --measure, § 4.8 shown_pacing and
   shown_lows, § 4.9 shown_wall_mismatch, § 4.10, INV-140 to INV-144;
   docs/specs/FLED-0040-format-stability-promise.md § 4.8 (amend-0132).
+  Shipped 2026-12-15: built in 4b415fa; reviews by DOOM Ants, Vestige,
+  UT Ants and ExperiRays' cold reads folded in 9b09777 and b0e0b8d; all
+  four cleared b0e0b8d.
   **Layman:** Records the stutter the player actually sees on screen, which the game's own loop time can hide.
   Kind: feature.
   Source: doom-ants-2026-12-15.
