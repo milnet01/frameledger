@@ -10,13 +10,17 @@ example's run files, which the guide does not give, are made here
 not read as a pass.
 """
 
+import os
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 from pathlib import Path
+
+import pytest
 
 import cli
 
@@ -55,7 +59,10 @@ def files() -> dict[str, str]:
         elif body.startswith("Application,"):
             found["capture.csv"] = body
         elif lang == "c":
-            found["fake_engine.c"] = body
+            # Each C program's first line names it: /* fake_engine.c: ...
+            named = re.match(r"/\* (\S+\.c):", body)
+            assert named, f"a C block in the guide does not open by naming its file: {body[:40]!r}"
+            found[named.group(1)] = body
         elif lang == "cpp":
             found["fake_engine.cpp"] = body
     return found
@@ -72,8 +79,25 @@ def commands() -> list[tuple[str, str]]:
     return shown
 
 
+def shown_paths(output: str) -> str:
+    """alternate's output, with each run file's full path as the guide
+    shows it: under /home/me/game, whatever the folder the test ran in."""
+    return re.sub(r"^(  \S+ +)\S.*[\\/](ab)[\\/](\S+\.csv)$", r"\1/home/me/game/\2/\3", output, flags=re.M)
+
+
 def test_the_guide_gives_every_file_its_commands_use():
-    assert sorted(files()) == ["capture.csv", "fake_engine.c", "fake_engine.cpp", "phases.csv", "run.csv"]
+    assert sorted(files()) == ["ab_engine.c", "capture.csv", "fake_engine.c", "fake_engine.cpp", "phases.csv",
+                               "run.csv"]
+
+
+@pytest.fixture
+def short_dir():
+    """A folder with a short path. alternate's runs table cuts a line at
+    100 columns, path included, so under a long tmp_path, as on Windows
+    CI, the guide's file names would be cut."""
+    path = Path(tempfile.mkdtemp(prefix="guide-"))
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
 
 
 def test_the_phase_example_meets_the_format(tmp_path, capsys):
@@ -83,13 +107,13 @@ def test_the_phase_example_meets_the_format(tmp_path, capsys):
     assert cli.main(["check", str(path)]) == 0, capsys.readouterr().out
 
 
-def test_every_command_prints_what_the_guide_shows(tmp_path):
+def test_every_command_prints_what_the_guide_shows(short_dir):
     for tool in ("cc", "c++"):
         assert shutil.which(tool), f"{tool} is not installed, so the guide's examples cannot be built"
     for name, body in files().items():
-        (tmp_path / name).write_text(body, encoding="utf-8")
+        (short_dir / name).write_text(body, encoding="utf-8")
     for name, offset in COMPARE_RUN_OFFSETS.items():
-        (tmp_path / f"{name}.csv").write_text(run_text(compare_run_rows(offset), frames=120), encoding="utf-8")
+        (short_dir / f"{name}.csv").write_text(run_text(compare_run_rows(offset), frames=120), encoding="utf-8")
     analyser = f"{shlex.quote(sys.executable)} -I {shlex.quote(str(ROOT / 'src' / 'frameledger'))}"
     # which(), not a bare "bash": Windows looks in System32 first, and finds
     # WSL's launcher there. Under Git Bash, as CI runs, Git's bash is first
@@ -100,15 +124,18 @@ def test_every_command_prints_what_the_guide_shows(tmp_path):
     for command, output in commands():
         real = re.sub(r"^frameledger ", lambda _: analyser + " ", command)
         real = real.replace("frameledger/include", shlex.quote(str(ROOT / "include")))
-        got = subprocess.run([bash, "-c", real], cwd=tmp_path, capture_output=True, text=True)
+        if os.name == "nt":  # alternate runs its commands in cmd.exe there, as the guide says
+            real = real.replace("'./", "'.\\")
+        got = subprocess.run([bash, "-c", real], cwd=short_dir, capture_output=True, text=True)
         # The analyser's verdict is in its output; a build or an example
         # program must also succeed, so a failed build stops here.
         if not command.startswith("frameledger "):
             assert got.returncode == 0, f"$ {command} exited {got.returncode}\n{got.stderr}"
-        assert got.stdout == output, f"$ {command}\n{got.stderr}"
+        assert shown_paths(got.stdout) == output, f"$ {command}\n{got.stderr}"
         ran.append(command)
     # The commands the guide's sections rest on, so a lost block is not a pass.
     for needed in ("frameledger check run.csv", "frameledger report run.csv", "./fake_engine c-run.csv",
                    "./fake_engine_cpp", "frameledger import presentmon", "frameledger floor c-run.csv",
-                   "frameledger compare"):
+                   "frameledger compare", "cc -std=c99 -I frameledger/include -DSHADOWS=3.8",
+                   "frameledger alternate"):
         assert any(command.startswith(needed) for command in ran), f"the guide no longer runs {needed}"

@@ -3711,11 +3711,16 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: ut-ants-2026-12-15.
 
-- 💭 [FLED-0138] **A worked "A/B a change" example in the guide.**
+- ✅ [FLED-0138] **A worked "A/B a change" example in the guide.**
   UT Ants, 2026-12-15: the workflow they repeat most. Two builds,
   alternated with `alternate`, ending in compare's verdict, written as
   a worked example in docs/guide.md.
   Rank 2026-12-15: 2nd (Vestige, UT Ants; DOOM Ants 3rd).
+  Shipped 2026-12-17: guide section "An A/B, worked through"
+  (ab_engine.c built twice, alternate --warmup 1, reading the verdict
+  and exit code), run by tests/test_guide.py. Folded: one cold review
+  lane; Vestige, UT Ants and DOOM Ants notes (quiet machine, same work
+  per frame, one A/B per scene).
   **Layman:** The guide walks through testing one change: two builds, run in turn, ending in compare's verdict.
   Kind: doc.
   Source: ut-ants-2026-12-15.

@@ -622,7 +622,8 @@ drift over time, such as warming up, look like a change between
 builds. `compare` warns `not_interleaved` when the runs' `started_utc`
 times show that.
 
-`alternate` runs both builds in that order, then compares them. Each
+`alternate` runs both builds in that order, then compares them;
+[An A/B, worked through](#an-ab-worked-through) runs one end to end. Each
 command holds `{run}`, which `alternate` replaces with that run's file,
 such as `ab/old-1.csv`:
 
@@ -642,6 +643,184 @@ frameledger compare --old ab/old-1.csv ab/old-2.csv ab/old-3.csv ab/old-4.csv ab
 On Windows, stopping `alternate` reaches the engine as Ctrl-Break, not
 Ctrl-C. An engine that closes its run file on Ctrl-C must handle
 Ctrl-Break the same way, or a stopped run has no close line.
+
+### An A/B, worked through
+
+This walk-through times one change end to end: a new build whose
+shadows pass costs 0.8 ms more. `ab_engine.c` is the
+[C example](#in-c)'s engine, made fit for an A/B:
+
+```c
+/* ab_engine.c: writes one run of 300 frames to the file named by its
+   one argument. SHADOWS is the shadows pass's cost in ms: give each
+   build its own. */
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include "frameledger.h"
+
+#ifndef SHADOWS
+#define SHADOWS 3.0
+#endif
+
+static char buf[1 << 20];
+static int failed;
+
+/* Adds one row to view:1, and notes any row the writer refused or dropped. */
+static void row(fled_writer *w, long long frame, const char *category, const char *name,
+                double ms)
+{
+    if (fled_row(w, "view:1", frame, category, name, 0, ms) != FLED_OK)
+        failed = 1;
+}
+
+int main(int argc, char **argv)
+{
+    char run_id[64], started[32], header[1024];
+    const char *name, *p;
+    unsigned seed = 0;
+    time_t now = time(NULL);
+    fled_writer w;
+    const char *bytes;
+    size_t n;
+    FILE *file;
+    long long frame;
+
+    if (argc != 2)
+        return 1;
+    /* The run is named after its file: ab/old-1.csv is old-1. */
+    name = argv[1];
+    for (p = argv[1]; *p; p++)
+        if (*p == '/' || *p == '\\')
+            name = p + 1;
+    p = strrchr(name, '.');
+    snprintf(run_id, sizeof run_id, "%.*s", p ? (int)(p - name) : (int)strlen(name), name);
+    for (p = run_id; *p; p++)
+        seed = seed * 31 + (unsigned char)*p;
+    strftime(started, sizeof started, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+    snprintf(header, sizeof header,
+        "{\"schema\":1,\"run_id\":\"%s\",\"engine\":\"my-engine\","
+        "\"tool\":{\"name\":\"my-engine\",\"version\":\"0.1\"},"
+        "\"build_type\":\"release\",\"commit\":\"abc1234\",\"dirty\":false,"
+        "\"device\":\"My GPU\",\"renderer\":\"My GPU\",\"driver\":\"1.0\","
+        "\"api\":\"vulkan-1.3\",\"resolution\":[1920,1080],\"render_scale\":1.0,"
+        "\"vsync\":false,\"pipelined\":false,\"display\":\"onscreen\","
+        "\"scene\":\"start-room\",\"inputs\":[{\"name\":\"start-room.map\",\"bytes\":4096,"
+        "\"hash\":\"sha256:abababababababababababababababababababababababababababababababab\"}],"
+        "\"started_utc\":\"%s\"}", run_id, started);
+    if (fled_open(&w, buf, sizeof buf, run_id, header, NULL) != FLED_OK)
+        return 1;
+    for (frame = 0; frame < 300; frame++) {
+        /* A real engine reads its timers here. This one adds a little
+           noise, from the run's name and the frame's number. */
+        double noise = (seed % 4) * 0.01 + ((seed + frame * 7) % 5) * 0.02;
+        double shadows = SHADOWS + noise;
+        double lighting = 4.5;
+        row(&w, frame, "frame", "cpu_span", 6.0);
+        row(&w, frame, "frame", "gpu_span", shadows + lighting + 1.0);
+        if (frame < 299) /* the last frame has no wall */
+            row(&w, frame, "frame", "wall", shadows + lighting + 6.0);
+        row(&w, frame, "gpu", "shadows", shadows);
+        row(&w, frame, "gpu", "lighting", lighting);
+    }
+    fled_close(&w, 300);
+
+    file = fopen(argv[1], "wb");
+    if (file == NULL)
+        return 1;
+    n = fled_pending(&w, &bytes);
+    fwrite(bytes, 1, n, file);
+    fled_consume(&w, n);
+    return fclose(file) == 0 && !failed ? 0 : 1;
+}
+```
+
+It differs from the C example in three ways:
+
+- **Each run is named after its file**, so `ab/old-1.csv` holds run
+  `old-1`, and the name also varies the noise from run to run.
+- **`started_utc` is the time the run started**, so `compare` can tell
+  whether the builds ran in turn. This example's runs each take a few
+  milliseconds, too short for that; an engine's take seconds.
+- **`inputs` names the map**, so `compare` can tell both builds ran the
+  same content.
+
+Its `commit` and the map's `hash` are made up. An engine writes its
+own build's commit and `dirty` flag, and hashes the files it loaded.
+
+Before timing your own builds, hold everything but the change still:
+
+- **A quiet machine**: no other program busy on the CPU or the GPU.
+  [Runs fit to compare](#runs-fit-to-compare) says how `compare`
+  checks.
+- **The same work per frame on both sides**: a fixed render scale, with
+  dynamic scaling, vsync and frame pacing off, and the same assets
+  loaded.
+- **One A/B per scene**: a change can win in one scene and lose in
+  another.
+
+1. **Build it twice**, once before the change and once after. Here
+   `-DSHADOWS` stands in for the change; in an engine, the two builds
+   are two checkouts, each built as release:
+
+   ```text
+   $ cc -std=c99 -I frameledger/include -DSHADOWS=3.0 ab_engine.c -o old_engine -lm
+   $ cc -std=c99 -I frameledger/include -DSHADOWS=3.8 ab_engine.c -o new_engine -lm
+   ```
+
+2. **Run them in turn.** `--warmup 1` first runs each build once,
+   untimed:
+
+   ```text
+   $ mkdir ab
+   $ frameledger alternate --old './old_engine {run}' --new './new_engine {run}' --out ab --warmup 1
+   The new runs are slower: 4 measures got slower; the largest is gpu/shadows median in view segments, up 0.790 ms (+25.8%), beyond the runs' spread of 0.030 ms.
+   In view segments the median frame/wall went from 13.560 ms to 14.350 ms (slower).
+
+   Runs:
+     old-1     /home/me/game/ab/old-1.csv
+     old-2     /home/me/game/ab/old-2.csv
+     old-3     /home/me/game/ab/old-3.csv
+     old-4     /home/me/game/ab/old-4.csv
+     old-5     /home/me/game/ab/old-5.csv
+     new-1     /home/me/game/ab/new-1.csv
+     new-2     /home/me/game/ab/new-2.csv
+     new-3     /home/me/game/ab/new-3.csv
+     new-4     /home/me/game/ab/new-4.csv
+     new-5     /home/me/game/ab/new-5.csv
+
+   Measures that moved, are too noisy to judge or have too few frames, old and new as the runs' centre:
+     measure                                       old ms      new ms      change      spread  verdict
+     view: frame/gpu_span                           8.560       9.350      +0.790       0.030  slower
+     view: frame/wall                              13.560      14.350      +0.790       0.030  slower
+     view: frame/wall p99                          13.600      14.390      +0.790       0.030  slower
+     view: gpu/shadows                              3.060       3.850      +0.790       0.030  slower
+   4 of 8 measures unchanged.
+   ```
+
+   While it works, `alternate` names each run on standard error, such
+   as `alternate: running old-1 (3 of 12)`. The paths under `Runs:`
+   are those of the files in your `ab` folder, cut at 100 columns. `ab`
+   also holds the two warm-up runs, which are not compared. On Windows,
+   `alternate` runs each command in `cmd.exe`, so write
+   `.\old_engine {run}`.
+
+3. **Read the verdict.** The first line says the new build is slower.
+   All four slower measures rose by the same 0.790 ms, so it names the
+   one with the largest change in percent: `gpu/shadows`, +25.8%.
+   The second says the whole frame, `frame/wall`, got slower too. The
+   table lists only what moved; `lighting` and `cpu_span` did not.
+   [Reading a compare](#reading-a-compare) explains each column.
+
+4. **Act on the exit code.** Here it is 1: a measure got slower. Fix
+   the change, or accept its cost. Exit 0 means no measure got slower:
+   none rose above the runs' spread and by at least the floor, the
+   larger of 0.050 ms and 3% of its old time. Exit 2 means the runs
+   could not be judged, such as on a busy machine or with a noisy
+   `frame/wall`: run again, into a new folder, on a quiet machine,
+   with more `--runs`. `alternate` never writes over a run file. Exit
+   3 means a command failed or the setup was refused, and the reason
+   is printed.
 
 ### Several variants against one base
 

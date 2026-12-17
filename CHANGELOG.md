@@ -14,6 +14,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- The guide walks through an A/B end to end: a small C engine built
+  twice, run in turn by `alternate`, then how to read `compare`'s
+  verdict and act on its exit code. `tests/test_guide.py` builds and
+  runs it (FLED-0138).
+
 - `report` gives each segment kind's lows: the frame rate of its
   slowest frames, four ways, each named by how it is taken: `1% low
   (p99)`, `1% low (mean of slowest 1%)`, `0.1% low (p99.9)` and
