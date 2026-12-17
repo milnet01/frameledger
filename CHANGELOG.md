@@ -14,6 +14,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `quiet` says whether the graphics card is idle enough to start a
+  timed run, on Linux with an amdgpu card. It reads each card's busy
+  percent for 15 s and exits 0 when every second averaged
+  `--max-gpu-busy` (10 %) or less, or 1, naming the processes whose GPU time
+  grew. `--wait-s T` keeps trying for up to T seconds; `--device`
+  picks one card. `schema quiet` prints its `--json` schema
+  (FLED-0135).
+
 - `include/frameledger_gpu.h`, an optional second header, measures
   other programs' GPU use during a run on Linux with an amdgpu card:
   the device's busy percent less the run's own share, for the header's

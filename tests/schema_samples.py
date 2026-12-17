@@ -43,7 +43,7 @@ SHAPES = [
     ("alternate", "absent_measure"), ("alternate", "file_unread"), ("alternate", "stopped"),
     ("bisect", "judged"), ("bisect", "skipped_or_stopped"),
     ("survey", "one"),
-    ("import", "one"), ("kit", "one"), ("selftest", "one"),
+    ("import", "one"), ("kit", "one"), ("quiet", "one"), ("selftest", "one"),
 ]
 
 
@@ -66,6 +66,7 @@ class Sample(NamedTuple):
     shows: str  # the keys or the side of a key the sample is there for
     build: Callable[[Folder], list[str]]  # writes its files; returns the command line before --json
     env: tuple[tuple[str, str], ...] = ()  # environment variables, for the fake engine
+    machine: Callable[[Folder], contextlib.AbstractContextManager] | None = None  # quiet's fake machine
 
 
 # ---------------------------------------------------------------------------
@@ -1247,11 +1248,51 @@ IMPORTS = [
                                   "--engine", "doom-ants", "--dirty", "--not-pipelined", "--tier", "high",
                                   "--os", "Windows 11")),
 ]
+# ---------------------------------------------------------------------------
+# quiet: a fake /proc, /sys and clock, as tests/test_quiet.py uses
+
+
+@contextlib.contextmanager
+def _fake_machine(folder: Folder, percent, grow: bool):
+    """quiet.quiet's Machine is test_quiet's FakeMachine for the call:
+    one device, and one process whose GPU time grows by 10 ms."""
+    from test_gpu_helper import Tree, fdinfo
+    from test_quiet import FakeMachine
+
+    import quiet
+
+    tree = Tree(folder.root)
+    tree.busy(0)
+    tree.process(100, 1, "compositor")
+    path = tree.client(100, 5, fdinfo(1, 10))
+
+    def change(k):
+        if grow and k == 1:
+            path.write_text(fdinfo(1, 20), encoding="ascii")
+    fake = FakeMachine(tree, percent, change)
+    real = quiet.Machine
+    quiet.Machine = lambda: fake
+    try:
+        yield
+    finally:
+        quiet.Machine = real
+
+
+QUIETS = [
+    Sample("quiet-waited", "quiet", "one", "a pass after a wait: waited_s above 0; a process listed",
+           lambda f: ["quiet", "--seconds", "2", "--wait-s", "5"],
+           machine=lambda f: _fake_machine(f, lambda pdev, k: 30 if k < 10 else 2, True)),
+    Sample("quiet-busy", "quiet", "one", "a fail: a window with no reading is null; highest_pct",
+           lambda f: ["quiet", "--seconds", "2"],
+           machine=lambda f: _fake_machine(f, lambda pdev, k: None if k < 10 else 40, False)),
+]
+
+
 KITS = [Sample("kit", "kit", "one", "files written", lambda f: ["kit", str(f.root / "kit")])]
 SELFTESTS = [Sample("selftest", "selftest", "one", "checks with name and pass", lambda f: ["--selftest"])]
 
 SAMPLES = [*CHECKS, *REPORTS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS, *ALTERNATES, *BISECTS, *SURVEYS,
-           *IMPORTS, *KITS, *SELFTESTS]
+           *IMPORTS, *KITS, *QUIETS, *SELFTESTS]
 
 
 # ---------------------------------------------------------------------------
@@ -1276,8 +1317,11 @@ def run(sample: Sample, tmp_path: Path) -> tuple[int, str]:
     return the exit code and what it printed on standard output. Standard
     error is left alone: `alternate` points its commands' output at it, so
     it must have a file descriptor, which pytest's capsys does not give."""
-    argv = sample.build(Folder(Path(tmp_path)))
+    folder = Folder(Path(tmp_path))
+    argv = sample.build(folder)
     out = io.StringIO()
-    with _environment(sample.env), contextlib.redirect_stdout(out):  # standard error stays, for `alternate`'s children
+    machine = sample.machine(folder) if sample.machine else contextlib.nullcontext()
+    # Standard error stays, for `alternate`'s children.
+    with _environment(sample.env), machine, contextlib.redirect_stdout(out):
         code = cli.main([*argv, "--json"])
     return code, out.getvalue()

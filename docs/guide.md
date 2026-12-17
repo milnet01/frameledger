@@ -288,6 +288,17 @@ busiest other program. The spec's
 [§ 4.6.1](specs/FLED-0001-run-file-format.md#461-the-gpu-helper-includeframeledger_gpuh)
 is its contract.
 
+Before a timed run, `frameledger quiet` checks that the card is idle.
+It reads the card's busy percent ten times a second for 15 s. It exits
+0 when every second averaged 10 % or less. Otherwise it exits 1 and names
+the processes whose GPU time grew. `--wait-s 1800` keeps trying for up
+to half an hour, until 15 quiet seconds in a row. A desktop whose
+compositor effects keep the card a little busy may need
+`--max-gpu-busy` raised. With two cards, `--device` picks the one the
+run uses. The spec's
+[§ 4.22](specs/FLED-0001-run-file-format.md#422-a-quiet-gpu-before-a-run)
+is its contract.
+
 What `fled_row` returns matters:
 
 - **`FLED_OK`**: the row was written.
@@ -540,6 +551,7 @@ The exit codes:
 | `budget` | every budget holds | a pass is over budget | it cannot tell | an error |
 | `survey` | no run is flagged | a run is flagged | a run could not be judged | a bad flag |
 | `import presentmon` | the run file was written | | | a refusal; nothing is written |
+| `quiet` | the GPU was quiet | it was not | | no card is found, or a bad flag |
 
 A fault inside frameledger itself is exit 3 too, with its traceback on
 standard error, so it never reads as a regression.

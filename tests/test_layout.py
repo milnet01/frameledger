@@ -31,6 +31,7 @@ ALLOWED = {
     "presentmon": {"atomic", "quoting", "ledger"},
     "expect": {"quoting", "ledger"},
     "kit": {"ledger"},
+    "quiet": {"ledger"},
     "schemas": {"ledger"},
     "strict": {"ledger", "stats", "quoting"},
     "render": set(),

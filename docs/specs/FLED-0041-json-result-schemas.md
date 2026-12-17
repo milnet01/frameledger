@@ -86,7 +86,7 @@ src/frameledger/schemas/
 
 `<command>` is each value the result's `command` key takes: `check`,
 `kit`, `report`, `floor`, `compare`, `alternate`, `bisect`, `budget`,
-`survey`, `import` and `selftest`. Each file describes the whole
+`survey`, `import`, `quiet` and `selftest`. Each file describes the whole
 object the command prints under `--json`, from `frameledger` to
 `result` (FLED-0001 § 4.8).
 
@@ -192,7 +192,7 @@ empty.
 | `report` | `none`, `error` |
 | `kit`, `import` | `none` |
 | `bisect` | `good`, `bad`, `skip`, `stop` |
-| `selftest` | `pass`, `fail` |
+| `selftest`, `quiet` | `pass`, `fail` |
 
 **The shapes of `result`.** Each file tells them apart with `if`/`then`
 on `verdict` and on which keys `result` holds, so a validator needs
@@ -217,7 +217,7 @@ writes as `required`.
 | `bisect` | judged | `verdict` is `good` or `bad` |
 | `bisect` | skipped or stopped | `verdict` is `skip` or `stop`; `value` is null |
 | `survey` | one | a run it could not judge has its figures null |
-| `import`, `kit`, `selftest` | one | |
+| `import`, `kit`, `selftest`, `quiet` | one | |
 
 Every `compare` and `alternate` result but `{}` also holds `baseline`
 (`cli._name_baseline`). `compare`'s refused, absent-name and

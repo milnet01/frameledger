@@ -69,6 +69,9 @@ Four parts. The format spec is the only thing the other three share.
   - `baseline.py` — reads a baseline file into the run paths it names
     (S24).
   - `presentmon.py` — turns a PresentMon capture into a run file (S25).
+  - `quiet.py` — reads the GPU's busy percent and its clients in
+    `/proc` before a timed run, for the `quiet` command (FLED-0001
+    § 4.22).
   - `atomic.py` — writes a file whole or not at all: an import's run
     file, and the report page.
   - `standard_error.py` — prints a line on standard error, or nothing
@@ -197,8 +200,8 @@ tool, not by any one part.
 - **`quoting.py` and `stats.py` import no other analyser file, and
   `ledger.py` imports only `quoting.py`.** A file whose messages quote
   a value imports `quoting.py`, and `tests/test_layout.py` lists which
-  do; the rest of this list leaves it out. `baseline.py`, `atomic.py`, `expect.py` and `kit.py` import only
-  `ledger.py`, and `presentmon.py` only `ledger.py` and `atomic.py`; `strict.py` imports `ledger.py` and `stats.py`, whose
+  do; the rest of this list leaves it out. `baseline.py`, `atomic.py`, `expect.py`, `kit.py` and `quiet.py`
+  import only `ledger.py`, and `presentmon.py` only `ledger.py` and `atomic.py`; `strict.py` imports `ledger.py` and `stats.py`, whose
   `median` is § 4.19's lower middle. Only `cli.py` calls them, but
   `presentmon.py` calls `atomic.py`, and `selftest.py` may call any,
   as it may import any file but `cli.py`.

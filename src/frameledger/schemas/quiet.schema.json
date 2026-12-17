@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "frameledger quiet --json",
+  "description": "The result of `frameledger quiet --json`: whether the GPU was quiet enough to start a timed run (FLED-0001 § 4.22). A later release may add keys, and values to the open sets; a script ignores what it does not know. Print this file from the same frameledger that printed the result.",
+  "type": "object",
+  "properties": {
+    "frameledger": {
+      "type": "string",
+      "description": "The version of the frameledger that printed this."
+    },
+    "command": {
+      "const": "quiet",
+      "description": "The command that printed this."
+    },
+    "verdict": {
+      "$ref": "#/$defs/quiet_verdict"
+    },
+    "exit_code": {
+      "$ref": "#/$defs/quiet_exit_code"
+    },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The opening sentences of the text output, in order. Wording may change in any release."
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/override"
+      },
+      "description": "The --override flags given; empty for a command that takes none."
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/warning"
+      },
+      "description": "The warnings, each also a sentence in summary."
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "integer",
+          "description": "--seconds: how many one-second windows in a row had to be quiet."
+        },
+        "max_gpu_busy": {
+          "type": "number",
+          "description": "--max-gpu-busy: the busiest a quiet window may be, in percent."
+        },
+        "wait_s": {
+          "type": "integer",
+          "description": "--wait-s: how many more windows it could read to find them; 0 without a wait."
+        },
+        "waited_s": {
+          "type": "integer",
+          "description": "How many windows were read before the judged ones: 0 without a wait, and wait_s when the GPU was not quiet."
+        },
+        "unreadable_processes": {
+          "type": "integer",
+          "description": "Processes whose open files could not be listed, other users' or root's, at the last scan: their GPU time is in no process's gpu_ms."
+        },
+        "devices": {
+          "type": "array",
+          "description": "Each device judged, in drm-pdev order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pdev": {
+                "type": "string",
+                "description": "The device, by its drm-pdev, such as 0000:30:00.0."
+              },
+              "quiet": {
+                "type": "boolean",
+                "description": "Whether every judged window was at most max_gpu_busy."
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "One window: the mean of its readings, one place; null when no reading succeeded."
+                },
+                "description": "Every window read, in order; the last `seconds` of them are the judged ones."
+              },
+              "highest_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The highest judged window; null when none had a reading."
+              },
+              "processes": {
+                "type": "array",
+                "description": "Each process whose GPU time on this device grew between the first and last scans, highest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pid": {
+                      "type": "integer",
+                      "description": "Its process id at the last scan."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Its /proc/PID/comm name, or ? when it could not be read."
+                    },
+                    "gpu_ms": {
+                      "type": "number",
+                      "description": "Its growth in GPU time, drm-engine-gfx plus drm-engine-compute, in ms, three places."
+                    }
+                  },
+                  "required": [
+                    "pid",
+                    "name",
+                    "gpu_ms"
+                  ],
+                  "description": "One process."
+                }
+              }
+            },
+            "required": [
+              "pdev",
+              "quiet",
+              "windows",
+              "highest_pct",
+              "processes"
+            ],
+            "description": "One device."
+          }
+        }
+      },
+      "required": [
+        "seconds",
+        "max_gpu_busy",
+        "wait_s",
+        "waited_s",
+        "unreadable_processes",
+        "devices"
+      ],
+      "description": "What was read."
+    }
+  },
+  "required": [
+    "frameledger",
+    "command",
+    "verdict",
+    "exit_code",
+    "summary",
+    "overrides",
+    "warnings",
+    "result"
+  ],
+  "$defs": {
+    "quiet_verdict": {
+      "enum": [
+        "pass",
+        "fail"
+      ],
+      "description": "The verdict of quiet: pass when the GPU was quiet, fail when it was not. A closed set."
+    },
+    "quiet_exit_code": {
+      "enum": [
+        0,
+        1
+      ],
+      "description": "The exit codes the result of quiet can carry. A closed set."
+    },
+    "warning": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "What kind of warning it is. An open set: a later release may add a code, and a script ignores one it does not know. file_error says a file could not be read."
+        },
+        "message": {
+          "type": "string",
+          "description": "The warning in words."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Only on forgiven_breach: the format rule the file breaks, static_number, row_quoting, segment_control or run_id_length. An open set, as code is."
+        },
+        "count": {
+          "type": "integer",
+          "description": "How many rows or frames gave this warning, where one entry stands for them all: the first one's message, ending \"(N more like it)\". 2 or more; absent means 1."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "description": "One warning. Its sentence is also in summary."
+    },
+    "override": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The header field that may differ."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason the flag gave."
+        }
+      },
+      "required": [
+        "field",
+        "reason"
+      ],
+      "description": "One blocking field a --override flag let differ."
+    }
+  }
+}

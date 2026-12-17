@@ -18,7 +18,7 @@ import ledger
 # commands are named here; tests/test_schemas.py checks this against
 # schemas/. These are the values a result's `command` key takes.
 COMMANDS = ("check", "kit", "report", "floor", "compare", "alternate", "bisect", "budget", "survey", "import",
-            "selftest")
+            "quiet", "selftest")
 
 
 def data(command: str | None) -> bytes:

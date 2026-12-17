@@ -3278,6 +3278,87 @@ replacing the 20 px default the engines had agreed.
   too. Every contrast named above is then at least 7:1, and grid lines
   at least 3:1. The same applies under `prefers-contrast: more`.
 
+### 4.22 A quiet GPU before a run
+
+FLED-0135 builds this. The design was agreed with the three engines
+2026-12-17: a run started while another program keeps the GPU busy
+measures that program too.
+
+```
+quiet [--seconds S] [--max-gpu-busy N] [--wait-s T] [--device PDEV]
+```
+
+Exit 0 when the GPU was quiet; 1 when it was not; 3 for a bad flag, or
+when no device is found. Defaults: `--seconds 15`,
+`--max-gpu-busy 10`, `--wait-s 0`. It reads what § 4.6.1's helper
+reads, on Linux with a driver giving `gpu_busy_percent` and
+`drm-engine-gfx` (amdgpu does).
+
+- **The devices** are those with a
+  `/sys/bus/pci/devices/PDEV/gpu_busy_percent` file, each judged and
+  named by its `drm-pdev` (`0000:30:00.0`), never a card number.
+  `--device PDEV` judges that one alone. No such device, or a
+  `--device` naming none, is exit 3, its message saying which. A run
+  file records no device, so the command cannot pick the run's own; a
+  desktop on another GPU fails the call until `--device` leaves it out
+  (Vestige). A device the kernel has powered down
+  (`power/runtime_status` is `suspended`) reads as 0: amdgpu refuses
+  the read, and the device is idle.
+- **Readings and windows.** Each device's busy percent is read every
+  100 ms from the start, by a schedule fixed at the start: reading k is
+  due k × 100 ms after it, and a late reading is taken at once and
+  keeps its place. Window w holds readings 10w to 10w + 9: one second,
+  as `gpu_busy_pct.peak`'s windows (§ 4.2). A window's percent is the
+  mean of its readings that succeeded, and null when none did. A failed
+  read is skipped.
+- **Quiet.** A device is quiet over a window whose percent is at most
+  `--max-gpu-busy`; a null window is not quiet. The GPU was quiet when,
+  for S windows in a row, every device was. Without `--wait-s` the call
+  reads S windows and judges those. With `--wait-s T` it goes on for up
+  to T more windows and stops at the first S quiet windows in a row; the
+  result says how many seconds it waited. 15 s, since bursts about
+  10 s apart spoiled DOOM Ants' runs.
+- **The processes.** One scan of `/proc` before the first reading and
+  one after the last, as § 4.6.1's `fled_gpu_finish` reads them: a
+  client is a `drm-client-id` on a `drm-pdev`, matched between the
+  scans by both, whichever process holds it; its GPU time is
+  `drm-engine-gfx` plus `drm-engine-compute`, a missing line 0. A
+  process's growth is the sum over the clients it holds at the end of
+  each one's growth since the start, a client new since then counting
+  its whole time; one that shrank counts 0. Each device lists the
+  processes whose growth on it is above 0, highest first, with their
+  `/proc/PID/comm` name and the growth in ms. A process that ended
+  before the last scan is not listed. The scans are outside any timed
+  run, so their cost (§ 4.6.1) does not matter here.
+- **What the text names.** A device that was not quiet is named, with
+  how many of the judged windows were above the limit, how many had no
+  reading, and the highest; then its processes, at most five, the rest
+  counted. A quiet device's processes are named too when one of its
+  judged windows was above half the limit, so a near miss shows (DOOM
+  Ants). Processes whose files cannot be read, other users' or root's,
+  are counted; the count is named only for a device above the limit
+  where no process that can be read grew, since the GPU time may be
+  theirs. When a window was above the limit, the text ends with the
+  advice below.
+- **A desktop's own load.** A compositor's effects can keep an idle
+  desktop at 8 to 14 % (UT Ants, with a screen magnifier); `--help`
+  and the guide say `--max-gpu-busy` may need raising there. 10 is the
+  limit of the `gpu_load` warning (§ 4.9), so a run started after a
+  pass does not carry it.
+- **Bounds:** `--seconds` a whole number from 1 to 3600, `--wait-s`
+  a whole number from 0 to 86400, `--max-gpu-busy` a number from 0 to
+  100; anything else is exit 3. An interrupt (Ctrl-C) while it reads is
+  exit 3 with nothing printed on standard output.
+- **`result`** holds `seconds`, `max_gpu_busy`, `wait_s`,
+  `waited_s` (0 without a wait), `unreadable_processes`, and
+  `devices`: for each, its `pdev`, `quiet` (a boolean), `windows`
+  (every window's percent in order, the judged ones last, one place
+  rounded half up, null when no reading succeeded), `highest_pct` (of the judged
+  windows) and `processes` (each `pid`, `name`, `gpu_ms`, three
+  places). The JSON lists every process, whatever the text names
+  (UT Ants, DOOM Ants: a steady floor or a spike tells a compositor
+  from a burst).
+
 ## 5. Invariants
 
 Each clause names its fixture under `tests/fixtures/` and the one rule that fixture
@@ -5602,6 +5683,60 @@ breaks.
   *Breaks when:* a field is set with no reading, the busiest is the
   run's own, the busy file is read on every tick, or a tick closes a
   window.
+- **INV-154** — `quiet` judges one-second windows of ten readings
+  each, by a schedule fixed at the start, a window's percent the mean
+  of its readings that succeeded; it passes only when S windows in a
+  row are at most `--max-gpu-busy` on every device, and a null window
+  is not quiet.
+  *Test:* `tests/test_quiet.py::test_windows_and_verdict`: a fake
+  device reading 10 throughout passes at the default; one window of
+  readings averaging 10.1 fails, naming that device and window count;
+  a window whose ten reads all fail fails; ten 100 % readings spread
+  across two windows judge each window by its own readings.
+  `test_late_reading_keeps_its_place`: a reading 250 ms late is taken
+  at once, and the next keeps its time.
+  `test_suspended_device_is_idle`: a suspended device's failed reads
+  are 0, another's none. `test_sentences`: a window above the limit and
+  one with no reading are counted apart, 10.25 shows as 10.3, and a
+  limit given as 1e1 as 10.
+  *Breaks when:* a window judges its highest reading, readings drift
+  off the schedule, or a null window passes.
+- **INV-155** — With `--wait-s T`, `quiet` stops at the first S quiet
+  windows in a row, reading no more, and `waited_s` is the windows
+  read before them; it fails only after S + T windows. Without it, it
+  reads exactly S windows.
+  *Test:* `tests/test_quiet.py::test_wait`: busy for 4 s then idle,
+  `--seconds 3 --wait-s 10` passes after 7 windows with `waited_s`
+  4; `--wait-s 2` fails after 5 windows; busy every other second never
+  passes; three windows with no reading then quiet ones pass after
+  waiting 3.
+  *Breaks when:* a wait judges any S windows not in a row, reads past
+  the pass, or fails before S + T windows.
+- **INV-156** — `quiet` names, per device, each process whose GPU time
+  there grew between its two scans, by client id and `drm-pdev`,
+  whichever process holds the client at the end, a new client counting
+  its whole time and a shrunken one 0, highest first; the text names
+  them on a device not quiet, or one with a judged window above half
+  the limit; the JSON always.
+  *Test:* `tests/test_quiet.py::test_processes`: the process grown
+  most is first, a client handed to another process counts under it, a
+  client new since the start counts its whole time, one on another
+  device is not listed, even with an id a listed one has, and a
+  shrunken one is left out. `test_named_when`: a pass whose highest
+  window is 6 of 10 names the processes; one at 5 does not.
+  *Breaks when:* clients are matched by id alone, by file, or the
+  text hides a near miss.
+- **INV-157** — `quiet` judges each device with a
+  `gpu_busy_percent` file under `/sys/bus/pci/devices`, named by
+  `drm-pdev`, or the one `--device` names; with none it is exit 3,
+  printing nothing on standard output.
+  *Test:* `tests/test_quiet.py::test_devices`: two devices are both
+  judged and the busy one named; `--device` judges the other alone and
+  passes; no device, and a `--device` naming none, are refused.
+  `test_no_device_through_the_cli` and `test_refusals_print_nothing`:
+  each is exit 3 with nothing on standard output.
+  *Breaks when:* a device is picked by card number, or no device
+  passes.
 
 ## 6. Failure modes
 
@@ -5680,6 +5815,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0132: INV-140 to INV-145, and INV-139 as amended.
 - FLED-0137: INV-146 to INV-149.
 - FLED-0133: INV-150 to INV-153.
+- FLED-0135: INV-154 to INV-157.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5896,6 +6032,10 @@ it on each release they pin.
 | INV-151 | `tests/test_compare_load.py::test_under_load_names_busiest` |
 | INV-152 | `tests/test_gpu_helper.py::test_peak`, `tests/test_gpu_helper.py::test_device_and_highest_window`, `tests/test_gpu_helper.py::test_own_client_closing` |
 | INV-153 | `tests/test_gpu_helper.py::test_busiest_and_no_reading`, `tests/test_gpu_helper.py::test_busy_read_at_most_every_100_ms`, `tests/test_gpu_helper.py::test_only_close_reads_own_time`, `tests/test_gpu_helper.py::test_whose_growth`, `tests/test_gpu_helper.py::test_no_reading` |
+| INV-154 | `tests/test_quiet.py::test_windows_and_verdict`, `tests/test_quiet.py::test_late_reading_keeps_its_place`, `tests/test_quiet.py::test_suspended_device_is_idle`, `tests/test_quiet.py::test_sentences` |
+| INV-155 | `tests/test_quiet.py::test_wait` |
+| INV-156 | `tests/test_quiet.py::test_processes`, `tests/test_quiet.py::test_named_when` |
+| INV-157 | `tests/test_quiet.py::test_devices`, `tests/test_quiet.py::test_no_device_through_the_cli`, `tests/test_quiet.py::test_refusals_print_nothing` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
@@ -5914,6 +6054,8 @@ it on each release they pin.
 - `docs/design.md`, `README.md`, `docs/guide.md` and
   `docs/support-policy.md` name `include/frameledger_gpu.h` (§ 4.6.1)
   beside the writer.
+- `docs/design.md`, `README.md` and `docs/guide.md` name `quiet`
+  (§ 4.22); design.md names its module, `quiet.py`.
 
 ## 12. Cold-eyes loop log
 

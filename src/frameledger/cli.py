@@ -1,7 +1,8 @@
 """Commands, flags and exit codes (docs/specs/FLED-0001-run-file-format.md
 § 4.7, § 4.10 and § 4.14 for `compare`, § 4.11 for `bisect`, § 4.12 for `budget`
 § 4.15 for `alternate`, § 4.16 for the `--base` and `--variant` form of both,
-§ 4.18 for `import`, and § 4.19 for `kit` and `check`'s `--strict` and `--expect`).
+§ 4.18 for `import`, § 4.19 for `kit` and `check`'s `--strict` and `--expect`, and § 4.22
+for `quiet`).
 
 The only module that prints or decides an exit code. Every command
 builds one result dict in the shape of § 4.8, and render.py turns it
@@ -33,6 +34,7 @@ import kit
 import ledger
 import picture
 import presentmon
+import quiet
 import quoting
 import render
 import run_report
@@ -179,8 +181,25 @@ def _parser() -> _Parser:
     _add_all_frames(survey_cmd)
     _add_output_flags(survey_cmd)
     _add_import(commands)
+    _add_quiet(commands)
     _add_schema(commands)
     return parser
+
+
+def _add_quiet(commands) -> None:
+    """`quiet` (§ 4.22): is the GPU quiet enough to start a timed run?"""
+    command = commands.add_parser("quiet", help="exit 0 when the GPU is quiet enough to start a timed run, and "
+                                  "otherwise name the processes using it")
+    command.add_argument("--seconds", type=_in_range(1, 3600), default=15, metavar="S",
+                         help="how many one-second windows in a row must be quiet (default 15)")
+    command.add_argument("--max-gpu-busy", type=_share(100), default=Decimal(10), metavar="N",
+                         help="the busiest a quiet second may be, in percent (default 10); a desktop whose "
+                         "compositor effects keep the GPU a little busy may need it raised")
+    command.add_argument("--wait-s", type=_in_range(0, 86400), default=0, metavar="T",
+                         help="keep reading for up to T more seconds until S quiet seconds in a row (default 0)")
+    command.add_argument("--device", metavar="PDEV",
+                         help="judge this device alone, by its PCI address, such as 0000:30:00.0")
+    _add_output_flags(command)
 
 
 def _add_import(commands) -> None:
@@ -547,6 +566,8 @@ def _dispatch(args: argparse.Namespace) -> dict:
         return _alternate(args)
     if args.command == "import":
         return _import(args)
+    if args.command == "quiet":
+        return _quiet(args)
     raise ledger.LedgerError(f"name a command ({', '.join(COMMAND_NAMES)}) or --selftest; --help lists them")
 
 
@@ -1129,6 +1150,18 @@ def _import(args: argparse.Namespace) -> dict:
     notices = built["notices"]
     return _result("import", "none", PASS, run_report.warning_sentences(notices) + built["summary"],
                    run_report.warning_entries(notices), {"import": built["import"]})
+
+
+def _quiet(args: argparse.Namespace) -> dict:
+    """§ 4.22: exit 0 the GPU was quiet, 1 it was not, 3 when no device is
+    found. An interrupt while it reads during a long wait is exit 3 too, as a setup
+    error, so a script never reads it as quiet."""
+    try:
+        built = quiet.quiet(args.seconds, args.max_gpu_busy, args.wait_s, args.device)
+    except KeyboardInterrupt:
+        raise ledger.LedgerError("stopped by an interrupt before the GPU was judged") from None
+    code = VERDICT_EXITS[built["verdict"]]
+    return _result("quiet", built["verdict"], code, built["summary"], built["warnings"], built["result"])
 
 
 def _frame_time_us(fps: Decimal, hint: str = "") -> int:

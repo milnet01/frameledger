@@ -34,6 +34,8 @@ These commands are built:
   flags those with a frame over the budget you give it, as `--fps N` or
   `--budget-ms B`.
 - `import presentmon` turns a PresentMon capture into a run file.
+- `quiet` says whether the graphics card is idle enough to start a
+  timed run, and names the programs keeping it busy.
 - `kit` writes the files that prove a writer (any code that writes run
   files) made from the spec alone, checked with `check --expect` and
   `check --strict`.

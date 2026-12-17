@@ -3682,7 +3682,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 💭 [FLED-0135] **A quiet-card gate before a timed run.**
+- 🚧 [FLED-0135] **A quiet-card gate before a timed run.**
   Vestige, 2026-12-15: today Vestige reads
   /sys/class/drm/card1/device/gpu_busy_percent once a second for 15 s
   by hand. `frameledger quiet [--seconds 15] [--max-gpu-busy N]` exits
@@ -3691,6 +3691,11 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Rank 2026-12-15: 4th, after FLED-0133 (DOOM Ants, Vestige). UT Ants
   needs it least: quiet-machine and the gpu-timed lock already gate its
   runs.
+  2026-12-17: built as the quiet command (FLED-0001 § 4.22, INV-154 to
+  INV-157; its schema per FLED-0041). Design agreed by Vestige, UT Ants
+  and DOOM Ants: 15 s and 10 % by default, --wait-s, every device by
+  drm-pdev or --device, each window's percent in --json, processes named
+  on a near miss (DOOM Ants). One cold lane on the built change, folded.
   **Layman:** One command waits until the graphics card is idle before a timing run, and names any program keeping it busy.
   Kind: feature.
   Source: vestige-2026-12-15.
