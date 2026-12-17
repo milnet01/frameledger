@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=139 -->
+<!-- ants-roadmap-id-high-water: FLED=141 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3336,6 +3336,18 @@ Every sign in docs/discovery.md met, measured and reviewed.
   **Layman:** A timing table can show a meaningless minus sign on a share that is zero.
   Kind: fix.
   Source: doom-ants-files-2026-12-15.
+
+- 💭 [FLED-0140] **Read big runs faster and in less memory.**
+  Measured 2026-12-17 (load average 2.7, so rough): 50,000-frame runs, 8.8 MB each. report 1.7 s, 136 MB; compare of three against three 9.4 s, 524 MB peak. cProfile: about 80% of compare's time is reading rows (ledger._read_row, _field_problem's per-field regex). Memory is one object per row, about ten times the file size. Kept exact: every check a row passes today, and every verdict. Refute: rerun perf numbers on an idle machine.
+  **Layman:** Long runs load in a fraction of the time and memory, with the same answers.
+  Kind: perf.
+  Source: frameledger-2026-12-17.
+
+- 💭 [FLED-0141] **Pin real engine runs' answers in the tests.**
+  Real engine run files (DOOM Ants' d0752 set, Vestige's and UT Ants' bench runs), kept as test fixtures with their verdicts and report figures pinned, so a change that moves a real answer fails a test. Each engine says which files it can share and that they hold nothing private. Property-based tests (Hypothesis) on the judging math too: median, spread, floor and verdict.
+  **Layman:** Tests check frameledger's answers on the engines' own run files, so a wrong number cannot slip in.
+  Kind: test.
+  Source: frameledger-2026-12-17.
 
 ## After 1.0 — plugins and more
 
