@@ -718,7 +718,9 @@ call may come from any thread.
   need not be the compositor. The run's own clients are those open at
   this call, known from then on by their ids. A process or client of
   the run's that starts later counts as another program's, for the
-  peak and the busiest alike. Call it with the run's GPU work finished,
+  peak and the busiest alike: so does a DRM client the engine opens
+  mid-run, such as a second device or one reopened after a device loss
+  (UT Ants). Call it with the run's GPU work finished,
   as after loading: work still running then counts against the first
   window. The device is the one the run's own client is
   on, by `drm-pdev`, never by card number (DOOM Ants). Where its

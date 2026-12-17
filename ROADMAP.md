@@ -3641,7 +3641,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: doom-ants-2026-12-15.
 
-- 🚧 [FLED-0133] **Other programs' GPU time during a run, in the header, warned on.**
+- ✅ [FLED-0133] **Other programs' GPU time during a run, in the header, warned on.**
   Vestige, 2026-12-15: the header's gpu_busy_pct counts the run's own
   GPU use, so another program's GPU work mid-run is invisible; it
   spoiled DOOM-0359's timing and Vestige's before. The kit or writer
@@ -3663,6 +3663,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   and DOOM Ants; DOOM asked for the costly read to be split off
   (fled_gpu_close). One cold lane on the spec, one on the code, both
   folded.
+  Shipped 2026-12-17 at 4d6fce2: Vestige, UT Ants and DOOM Ants found
+  nothing it breaks. UT Ants' note (a DRM client opened mid-run counts
+  as another program's) added to § 4.6.1 with the flip.
   **Layman:** A timing spoiled by another program using the graphics card says so, instead of looking like a slowdown.
   Kind: feature.
   Source: vestige-2026-12-15.
