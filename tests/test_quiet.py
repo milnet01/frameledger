@@ -271,9 +271,13 @@ def test_suspended_device_is_idle(machines):
     status = tree.sys / "bus" / "pci" / "devices" / CARD / "power" / "runtime_status"
     status.parent.mkdir()
     status.write_text("suspended\n", encoding="ascii")
+    asked = []
+    percent = m.percent
+    m.percent = lambda pdev, k: asked.append(pdev) or percent(pdev, k)
     built = judge(m, seconds=2)
     assert device(built)["windows"] == [0.0, 0.0]
     assert device(built, OTHER_CARD)["windows"] == [None, None]
+    assert CARD not in asked  # its busy file is never read, which could wake it
     status.write_text("active\n", encoding="ascii")
     assert device(judge(machines(lambda pdev, k: None)[1], seconds=1))["windows"] == [None]
 

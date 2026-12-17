@@ -188,7 +188,13 @@ def _sample(machine: Machine, pdevs: list[str], seconds: int, limit: Decimal, wa
 
 
 def _reading(machine: Machine, pdev: str) -> int | None:
-    """One reading: a suspended device reads as 0, since it is idle."""
+    """One reading: a suspended device reads as 0, since it is idle. Its
+    status is read first, and its busy file left alone: on a kernel where
+    that read takes a runtime-PM reference, it would wake the device
+    every 100 ms (UT Ants, Vestige). A read that fails because the device
+    suspended in between is 0 too."""
+    if machine.suspended(pdev):
+        return 0
     value = machine.busy(pdev)
     if value is None and machine.suspended(pdev):
         return 0

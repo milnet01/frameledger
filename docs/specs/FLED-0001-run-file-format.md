@@ -3302,8 +3302,9 @@ reads, on Linux with a driver giving `gpu_busy_percent` and
   file records no device, so the command cannot pick the run's own; a
   desktop on another GPU fails the call until `--device` leaves it out
   (Vestige). A device the kernel has powered down
-  (`power/runtime_status` is `suspended`) reads as 0: amdgpu refuses
-  the read, and the device is idle.
+  (`power/runtime_status` is `suspended`) reads as 0, and its busy
+  file is not read: amdgpu refuses that read, or on some kernels wakes
+  the device for it (UT Ants, Vestige), and the device is idle.
 - **Readings and windows.** Each device's busy percent is read every
   100 ms from the start, by a schedule fixed at the start: reading k is
   due k × 100 ms after it, and a late reading is taken at once and
@@ -5695,8 +5696,8 @@ breaks.
   across two windows judge each window by its own readings.
   `test_late_reading_keeps_its_place`: a reading 250 ms late is taken
   at once, and the next keeps its time.
-  `test_suspended_device_is_idle`: a suspended device's failed reads
-  are 0, another's none. `test_sentences`: a window above the limit and
+  `test_suspended_device_is_idle`: a suspended device is 0 and its
+  busy file never read; another's failed reads are none. `test_sentences`: a window above the limit and
   one with no reading are counted apart, 10.25 shows as 10.3, and a
   limit given as 1e1 as 10.
   *Breaks when:* a window judges its highest reading, readings drift
