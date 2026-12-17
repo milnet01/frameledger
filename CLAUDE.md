@@ -78,6 +78,9 @@ Ants, and their sessions decide its work.
   notes (sibling-review § 2). The engines are asked only to decide what
   it changes for their engine.
 - ExperiRays no longer cold-reads frameledger's work.
+- **A change to judging or statistics code gets `review-code`**, not
+  the one lane: a wrong verdict or figure reaches all three engines
+  (2026-12-17; this project's line, as sibling-review § 3a allows).
 
 ### Overrides
 
