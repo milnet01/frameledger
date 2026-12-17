@@ -83,6 +83,8 @@ holds:
   on Linux and macOS and on Windows.
 - `include/frameledger.h` — the optional writer, one header for C and
   C++.
+- `include/frameledger_gpu.h` — optional, on Linux: measures other
+  programs' GPU use during a run, for the header.
 - `schemas/` — the JSON Schema of each command's `--json` result.
 - `LICENSE`.
 

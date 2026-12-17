@@ -501,6 +501,10 @@ def load_sentences(runs: list[Named], limits: LoadLimits) -> list[str]:
         peaks = limits.under_load(r.run.header)
         if peaks:
             listed = "; ".join(f"{name} {value}, above {limit}" for name, value, limit in peaks)
+            busiest = ledger.gpu_busiest_other(r.run.header)
+            if busiest is not None and any(name == "gpu_busy_pct.peak" for name, _, _ in peaks):
+                listed += (f"; the busiest other program was {quoting.quoted(busiest['name'])}, "
+                           f"{busiest['gpu_ms']} ms of GPU time")
             sentences.append(f"{r.name} was taken under load: {listed}.")
     return sentences
 

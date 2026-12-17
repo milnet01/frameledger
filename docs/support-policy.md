@@ -41,9 +41,10 @@ What counts as breaking is
   builds each release and runs its `--selftest` on Linux and Windows.
   Both name their runners `-latest`, which GitHub moves, so no
   version of a system is promised.
-- **The writer.** `include/frameledger.h` compiles as C99 and as
-  C++17, under the compilers and flags
-  `tests/writer/test_compile.sh` names.
+- **The writer.** `include/frameledger.h` and
+  `include/frameledger_gpu.h` compile as C99 and as C++17, under the
+  compilers and flags `tests/writer/test_compile.sh` names. The GPU
+  helper measures on Linux only; elsewhere it gives no reading.
 
 **For how long.** The Python floor stays 3.10 until 2.0.0 at the
 earliest. No end date is set for a system or for the writer's

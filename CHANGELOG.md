@@ -14,6 +14,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `include/frameledger_gpu.h`, an optional second header, measures
+  other programs' GPU use during a run on Linux with an amdgpu card:
+  the device's busy percent less the run's own share, for the header's
+  `gpu_busy_pct.peak`, and the process that used the GPU most. The
+  release zip holds it. The header gains the optional
+  `gpu_busiest_other` (`{"name", "gpu_ms"}`); `check` warns
+  `busiest_other_shape` on one of another shape and reads it as
+  absent. `compare`'s sentence for a run taken under GPU load names
+  that process (FLED-0133).
+
 - The guide walks through an A/B end to end: a small C engine built
   twice, run in turn by `alternate`, then how to read `compare`'s
   verdict and act on its exit code. `tests/test_guide.py` builds and

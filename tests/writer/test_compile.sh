@@ -56,6 +56,11 @@ for row in "${toolchains[@]}"; do
     no_forbidden "$nm" "$out/$cxx-mixed_cpp.o"
     "$cxx" "$out/$cc-mixed_c.o" "$out/$cxx-mixed_cpp.o" -lm -o "$out/$cxx-mixed$exe" || { fail "$cxx: linking the mixed program"; continue; }
 
+    # The GPU helper (§ 4.6.1), as C and as C++: it compiles and links. It
+    # reads /proc, so its objects are not held to the writer's symbol list.
+    "$cc" -std=c99 "${FLAGS[@]}" tests/writer/gpu_compile.c -o "$out/$cc-gpu$exe" || fail "$cc: gpu_compile.c"
+    "$cxx" -std=c++17 "${FLAGS[@]}" -x c++ tests/writer/gpu_compile.c -o "$out/$cxx-gpu$exe" || fail "$cxx: gpu_compile.c as C++"
+
     # The behaviour tests, as C and as C++.
     "$cc" -std=c99 "${FLAGS[@]}" tests/writer/test_writer.c -lm -o "$out/$cc-test_writer$exe" || fail "$cc: test_writer.c"
     "$cxx" -std=c++17 "${FLAGS[@]}" -x c++ tests/writer/test_writer.c -lm -o "$out/$cxx-test_writer$exe" || fail "$cxx: test_writer.c as C++"

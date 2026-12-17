@@ -260,6 +260,34 @@ with a `.`. The spec's
 [§ 4.6](specs/FLED-0001-run-file-format.md#46-the-writer-includeframeledgerh)
 is its contract.
 
+### Other programs' GPU use
+
+A program that uses the graphics card during a run spoils its times.
+`include/frameledger_gpu.h`, also in the release zip, measures that
+on Linux with an amdgpu card. Call `fled_gpu_start` just before the
+first timed frame, `fled_gpu_tick` about every 100 ms, `fled_gpu_close` when a
+tick says a window is due, and `fled_gpu_finish` after the last. Ticks
+are cheap. A close can take 2 ms, so make it on a thread of your own,
+or with no spare thread, between timed frames.
+
+```text
+fled_gpu gpu;                       /* about 30 KB: make it static */
+fled_gpu_start(&gpu, now_ns(), 0);  /* 0: this process is the run */
+/* ... on your own thread: */
+if (fled_gpu_tick(&gpu, now_ns()))  /* due once a second */
+    fled_gpu_close(&gpu, now_ns()); /* up to 2 ms */
+int got = fled_gpu_finish(&gpu, now_ns(), &peak, name, sizeof name, &ms);
+```
+
+Write `gpu_busy_pct.peak` only when `got & FLED_GPU_PEAK`, and
+`gpu_busiest_other` only when `got & FLED_GPU_BUSIEST`. Under a
+compositor your run script starts, pass the script's pid instead of
+0, so the compositor counts as your run's. `compare` then calls a run
+whose peak is above `--max-gpu-busy` inconclusive, and names the
+busiest other program. The spec's
+[§ 4.6.1](specs/FLED-0001-run-file-format.md#461-the-gpu-helper-includeframeledger_gpuh)
+is its contract.
+
 What `fled_row` returns matters:
 
 - **`FLED_OK`**: the row was written.

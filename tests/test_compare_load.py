@@ -63,6 +63,35 @@ def test_under_load_inconclusive(capsys, tmp_path, case):
         assert first.startswith("new-2 was taken under load: ") and want_under[0] in first
 
 
+KWIN = {"name": "kwin_wayland", "gpu_ms": 4120}
+GPU_35 = {"start": 0, "end": 0, "peak": 35}
+LOAD_41 = {"start": 0.0, "end": 0.0, "peak": 0.41}
+BUSIEST_CASES = {
+    "gpu above": (dict(gpu_busy_pct=GPU_35, gpu_busiest_other=KWIN),
+                  "new-2 was taken under load: gpu_busy_pct.peak 35, above 20; "
+                  "the busiest other program was kwin_wayland, 4120 ms of GPU time."),
+    "both above": (dict(load=LOAD_41, gpu_busy_pct=GPU_35, gpu_busiest_other=KWIN),
+                   "new-2 was taken under load: load.peak 0.41, above 0.25; gpu_busy_pct.peak 35, above 20; "
+                   "the busiest other program was kwin_wayland, 4120 ms of GPU time."),
+    "load alone above": (dict(load=LOAD_41, gpu_busiest_other=KWIN),
+                         "new-2 was taken under load: load.peak 0.41, above 0.25."),
+    "a malformed one": (dict(gpu_busy_pct=GPU_35, gpu_busiest_other={"name": "", "gpu_ms": 4120}),
+                        "new-2 was taken under load: gpu_busy_pct.peak 35, above 20."),
+    "none": (dict(gpu_busy_pct=GPU_35), "new-2 was taken under load: gpu_busy_pct.peak 35, above 20."),
+}
+
+
+@pytest.mark.parametrize("case", BUSIEST_CASES)
+def test_under_load_names_busiest(capsys, tmp_path, case):
+    """INV-151: only the GPU peak above its limit, with a well-formed
+    gpu_busiest_other, adds the clause; each case differs from "gpu above"
+    in one field."""
+    header, want = BUSIEST_CASES[case]
+    code, result = compare(capsys, tmp_path, *sets(16.0, 16.0, new_headers=new_2(**header)))
+    assert code == 2
+    assert [s for s in result["summary"] if s.startswith("new-2 was taken")] == [want]
+
+
 @pytest.mark.parametrize("flag, value", [("--max-load", "-1"), ("--max-load", "1.01"),
                                          ("--max-load", "25"), ("--max-gpu-busy", "100.5")])
 def test_load_limit_bounds(capsys, flag, value):

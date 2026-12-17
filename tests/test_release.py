@@ -49,9 +49,10 @@ def test_archive_holds_the_analyser_header_and_licence(tmp_path):
     assert sha == hashlib.sha256(archive.read_bytes()).hexdigest()
     with zipfile.ZipFile(archive) as zf:
         assert zf.namelist() == ["LICENSE", "frameledger", "frameledger.cmd", "frameledger.pyz",
-                                 "include/frameledger.h",
+                                 "include/frameledger.h", "include/frameledger_gpu.h",
                                  *sorted(f"schemas/{p.name}" for p in (ROOT / "src/frameledger/schemas").iterdir())]
-        assert zf.read("include/frameledger.h") == (ROOT / "include" / "frameledger.h").read_bytes()
+        for header in ("frameledger.h", "frameledger_gpu.h"):
+            assert zf.read(f"include/{header}") == (ROOT / "include" / header).read_bytes()
 
 
 def test_header_names_the_release():
@@ -336,10 +337,11 @@ def test_a_module_in_a_subdirectory_stops_the_build(monkeypatch, nested):
 
 
 # check-release.sh, run at bump time on POSIX, in a small repository that
-# holds what it reads: this tree's scripts, analyser, header, launchers and
+# holds what it reads: this tree's scripts, analyser, headers, launchers and
 # licence, and a CHANGELOG of one section.
 TO_TAG = ["scripts/check-release.sh", "scripts/release-build.sh", "scripts/build_release.py",
-          "scripts/release_notes.py", "scripts/local-ci.sh", "include/frameledger.h", "launcher/frameledger",
+          "scripts/release_notes.py", "scripts/local-ci.sh", "include/frameledger.h", "include/frameledger_gpu.h",
+          "launcher/frameledger",
           "launcher/frameledger.cmd", "LICENSE"]
 
 

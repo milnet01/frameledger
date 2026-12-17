@@ -366,6 +366,10 @@ class _Reader:
         for name in sorted(header.keys() - HEADER_FIELDS.keys()):
             self.notice("unknown_field", f"the header has a field this format does not define: "
                         f"'{quoting.quoted(name)}'", number)
+        if "gpu_busiest_other" in header and gpu_busiest_other(header) is None:
+            self.notice("busiest_other_shape", "the header's gpu_busiest_other is not "
+                        '{"name": a non-empty string, "gpu_ms": a number above 0}, so it is read as absent',
+                        number)
         if "shown_clock" in header and not _is_string(header["shown_clock"]):
             self.row_notice("shown_rows", "the header's shown_clock is not a string, so it is read as absent",
                             number)
@@ -529,6 +533,16 @@ def shown_clock(header: dict | None) -> str | None:
     which § 4.4 reads as absent."""
     value = (header or {}).get("shown_clock")
     return value if isinstance(value, str) else None
+
+
+def gpu_busiest_other(header: dict | None) -> dict | None:
+    """The header's gpu_busiest_other, or None when it is absent or of
+    another shape, which § 4.2 reads as absent."""
+    value = (header or {}).get("gpu_busiest_other")
+    if (isinstance(value, dict) and isinstance(value.get("name"), str) and value["name"]
+            and _is_number(value.get("gpu_ms")) and value["gpu_ms"] > 0):
+        return value
+    return None
 
 
 def positive_interval(rows: dict) -> int | None:
@@ -868,6 +882,8 @@ HEADER_FIELDS = {
     "cpu_temp_c": (False, _is_peaked_span, '{"start": number, "end": number}, and an optional "peak": number'),
     "gpu_temp_c": (False, _is_peaked_span, '{"start": number, "end": number}, and an optional "peak": number'),
     "throttled": (False, _is_bool, "true or false"),
+    # Any value: one of another shape warns busiest_other_shape and reads as absent (§ 4.2).
+    "gpu_busiest_other": (False, lambda value: True, 'any value; only {"name", "gpu_ms"} names a program'),
     # Any value: one that is not a string warns shown_rows and reads as absent (§ 4.4).
     "shown_clock": (False, lambda value: True, "any value; only a string names a source"),
     "present_mode": (False, _is_string, "a string"),

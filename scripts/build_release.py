@@ -129,6 +129,7 @@ def build_archive(pyz: bytes) -> bytes:
         "frameledger": source_bytes(ROOT / "launcher" / "frameledger"),
         "frameledger.cmd": crlf(source_bytes(ROOT / "launcher" / "frameledger.cmd")),
         "include/frameledger.h": source_bytes(ROOT / "include" / "frameledger.h"),
+        "include/frameledger_gpu.h": source_bytes(ROOT / "include" / "frameledger_gpu.h"),
         "LICENSE": source_bytes(ROOT / "LICENSE"),
     })
 

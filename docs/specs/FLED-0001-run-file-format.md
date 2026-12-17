@@ -304,7 +304,8 @@ frame), `pinned` (object: clocks the run froze),
 `gpu_tick_ns` (number), `load` (`{"start": n, "end": n}`, CPU load
 as a share of the machine: 0 idle, 1 every logical CPU busy; `peak`
 optional), `gpu_busy_pct` (`{"start": n, "end": n}`, `peak`
-optional), `gpu_clock_mhz`
+optional), `gpu_busiest_other` (`{"name": s, "gpu_ms": n}`: the
+other program that used the GPU most during the run), `gpu_clock_mhz`
 (`{"start": n, "end": n}`), `os` (string), `sanitizers` (array of
 strings: each sanitizer the build was compiled with, such as
 `"address"`, in the writer's own words, never empty or only spaces;
@@ -366,9 +367,33 @@ sample, can do either (DOOM Ants).
   writer's own user only.
 - **A writer that cannot leave its own work out gives no `peak`**:
   absent means unknown, and § 4.10 then judges the run as before.
+- **Two ways to measure `gpu_busy_pct.peak` conform**: the device's
+  busy percent less the run's own share, or the sum of other programs'
+  shares (Vestige). Each is an estimate. The first counts every
+  program, root's and other users' included, but a device is busy when
+  any of its engines is, which can put it below the run's own share or
+  above it (UT Ants). The second sees only programs whose GPU use the
+  writer can read. The run's own share may count its gfx and compute
+  time, or every engine its files name (Vestige).
+- **A windowed run's GPU peak is seldom 0**: the desktop's compositor
+  presents the run's frames, and it is another program (Vestige).
 - **How to sample is the writer's choice.** A `gpu_clock_mhz.end` is
   read after the last frame and before the run releases the GPU,
   since a GPU drops to its idle clock within moments (Vestige).
+  § 4.6.1's helper is one way on Linux.
+
+**`gpu_busiest_other`** names the other process that used the most GPU
+time from the run's first frame to its last (FLED-0133). `name` is its
+process name as the system gives it, a non-empty string; `gpu_ms` is
+its GPU time in that span, in milliseconds, above 0. It is drawn from
+the processes whose GPU time the writer can read, which may be fewer
+than a `peak` counts: the busiest overall may be one it cannot see. A
+process that ended during the run may be missed. Any writer may give
+it, on any system. A run in which no other process used the GPU has
+none. Keys beside `name` and `gpu_ms` are ignored (FLED-0040 § 4.4).
+The field was defined after schema 1's release, so a value of another
+shape is not a breach: `check` warns `busiest_other_shape` and every
+command reads it as absent.
 
 The machine-state fields say what the machine was set to, since a
 governor or a hot machine mimics a regression (FLED-0055):
@@ -652,6 +677,107 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
   carries the last release's version and may differ from that
   release's header, so vendor the header from a release tag (DOOM
   Ants).
+
+#### 4.6.1 The GPU helper: `include/frameledger_gpu.h`
+
+```c
+typedef struct fled_gpu { /* contents private */ } fled_gpu;
+
+enum { FLED_GPU_PEAK = 1, FLED_GPU_BUSIEST = 2 };
+
+int  fled_gpu_start  (fled_gpu *g, long long now_ns, long own_root /* 0: this process */);
+int  fled_gpu_tick   (fled_gpu *g, long long now_ns);
+void fled_gpu_close  (fled_gpu *g, long long now_ns);
+int  fled_gpu_finish (fled_gpu *g, long long now_ns, double *peak_pct,
+                      char *busiest, size_t busiest_cap, double *busiest_ms);
+```
+
+An optional second header, which needs nothing from `frameledger.h`.
+It measures `gpu_busy_pct.peak` by the device less the run's own share,
+and `gpu_busiest_other` (§ 4.2), on Linux with a DRM driver that gives
+`drm-engine-gfx` in `/proc/PID/fdinfo` and the device's
+`gpu_busy_percent`: amdgpu does. It is a header of its own so
+`frameledger.h` keeps its promise of no file I/O. Elsewhere, or with
+`FLED_GPU_STUB` defined before the include, each function gives no
+reading. `now_ns` is any steady clock in nanoseconds.
+
+No two calls on one `fled_gpu` may overlap; apart from that, any
+call may come from any thread.
+
+- **GPU time** is a client's `drm-engine-gfx` plus its
+  `drm-engine-compute`, in nanoseconds: the engines the device's busy
+  percent counts. amdgpu leaves out an engine line whose time is still
+  0, so a missing line reads as 0. A client is one `drm-client-id` on
+  one device, however many open files or processes hold it; a file
+  naming no `drm-client-id` and `drm-pdev` is none.
+- **`fled_gpu_start`** goes immediately before the first timed frame.
+  The run's own work is `own_root` and every process under it, at any
+  depth, when the call is made; or this process alone for 0. A run
+  under a compositor it starts passes its run script's pid, so the
+  compositor counts as its own (DOOM Ants): an engine's direct parent
+  need not be the compositor. The run's own clients are those open at
+  this call, known from then on by their ids. A process or client of
+  the run's that starts later counts as another program's, for the
+  peak and the busiest alike. Call it with the run's GPU work finished,
+  as after loading: work still running then counts against the first
+  window. The device is the one the run's own client is
+  on, by `drm-pdev`, never by card number (DOOM Ants). Where its
+  clients are on several devices, it is the one where they have the
+  most GPU time, the lowest `drm-pdev` on a tie. Only that device's
+  clients count, for the peak and the busiest alike. It returns 1 when
+  readings can be taken. With no client of the run's, or no busy file
+  for its device, it returns 0 and the other calls do nothing.
+- **`fled_gpu_tick`** is the cheap call, for any rate and any thread,
+  a frame thread included. It reads the busy percent at most once in
+  100 ms; most calls only compare the clock. A failed read is skipped,
+  never an error. It returns 1 when the window is due to close: it has
+  a reading and began 1 s or more ago. The first window begins at
+  `fled_gpu_start`.
+- **`fled_gpu_close`** is the costly call, made after a tick returns 1;
+  at any other time it does nothing. It reads the run's own clients'
+  files, up to about 2 ms (below), so it goes on a thread of the
+  engine's own, or between timed frames, never inside one: there it
+  shows as a slow frame once a second (UT Ants, DOOM Ants). The
+  window's share is the unweighted mean of its readings, less 100
+  times the run's own GPU time in the window divided by the window's
+  length, which runs from its beginning to this call. The run's own
+  time is each own client's growth since the last close. A client
+  that has closed adds nothing, and a time that reads lower than
+  before adds nothing, so a file number reused by another client can
+  never make the share negative. It is clamped to
+  0..100, the highest is kept, and the next window begins here. Tick
+  about every 100 ms and close when due, so windows stay near 1 s, as
+  § 4.2 asks.
+- **`fled_gpu_finish`** goes after the last timed frame. The window
+  still open then is dropped. It reads every client again. The busiest
+  other process is the one whose GPU time grew most since the start,
+  summed over its clients, each matched to its time at the start by
+  its id alone, whichever process holds it now. A client new since
+  then counts its whole time. Its name comes from
+  `/proc/PID/comm`, cut to `busiest_cap - 1` bytes and ended with a NUL.
+  It returns `FLED_GPU_PEAK` when it set `*peak_pct` (a
+  `fled_gpu_close` closed a window) and `FLED_GPU_BUSIEST` when it set `*busiest` and
+  `*busiest_ms` (another process's GPU time grew). It writes no output
+  whose bit it leaves clear. Write each field only when its bit is
+  set, never a 0 for no reading (DOOM Ants).
+- **Why the scans stay outside timed frames:** measured on 2026-12-17
+  on a machine with 585 processes and 7300 open files, one scan of
+  `/proc` took 26 to 105 ms. A busy-percent read took 0.016 ms on
+  average and 4 ms at most over 20 000 reads, 5 of them over 1 ms
+  (Vestige, UT Ants). `fled_gpu_close` reads the run's own clients'
+  files: measured on the same day as part of a tick, every 2 ms for
+  3.5 s, the slowest took 1.2 to 2 ms in two runs, against a program
+  with four such files.
+- **Capacity:** `FLED_GPU_OWN_MAX` files of the run's own and
+  `FLED_GPU_CLIENT_MAX` other clients; past either, the rest are left
+  out. Once the start's list is full, a client missing from it is left
+  out at the finish too, since its time at the start is unknown.
+- C99 and C++17, every function `static inline`, as `frameledger.h`.
+  It allocates nothing itself; the C library's `opendir` may. Its file
+  I/O is reading `/proc` and `/sys`; the macros `FLED_GPU_PROC` and
+  `FLED_GPU_SYS` name their roots, for tests. `tests/writer/test_compile.sh`
+  builds it under each writer toolchain; MSVC is not tested. The
+  release archive holds it beside `frameledger.h`.
 
 ### 4.7 The 0.1.0 commands
 
@@ -1292,7 +1418,13 @@ weighs one `slower` among them.
    line, or was taken under load, whatever the measures say (design:
    "nor a compare that uses them"). The first sentences name each such
    run with its drop count, or with each peak above its limit:
-   "new-2 was taken under load: load.peak 0.41, above 0.25."
+   "new-2 was taken under load: load.peak 0.41, above 0.25." Where
+   `gpu_busy_pct.peak` is above its limit and the run names
+   `gpu_busiest_other`, the sentence ends by naming it, quoted as a
+   header string (§ 4.8), its `gpu_ms` printed as the peaks are: "new-2 was taken
+   under load: gpu_busy_pct.peak 35, above 20; the busiest other
+   program was kwin_wayland, 4120 ms of GPU time." `--json` gives it no
+   field of its own; its `summary` holds the sentence.
 2. `fail` (exit 1) when any measure is `slower` or `larger`.
 3. `inconclusive` (exit 2) when the `frame/wall` median, or its min
    as above, is `noisy` in
@@ -5404,6 +5536,70 @@ breaks.
   half, 6120 ms; with two variants, one.
   *Breaks when:* it is missed, given where no min is judged, or given
   once per variant.
+- **INV-150** — A `gpu_busiest_other` whose `name` is a non-empty
+  string and whose `gpu_ms` is a number above 0 is read; any other
+  value warns `busiest_other_shape` under `check` and is read as
+  absent, never a breach.
+  *Test:* `tests/test_gpu_other.py::test_busiest_other_shape`: a
+  well-formed value, and one with an extra key, give no warning; an
+  empty name, a name that is not a string, `gpu_ms` 0, negative, true
+  or a string, and a value that is not an object each warn once and
+  leave `check` at exit 0.
+  *Breaks when:* a malformed value is a breach, passes unwarned, or
+  reaches `compare`'s sentence (INV-151's test).
+- **INV-151** — `compare`'s under-load sentence names
+  `gpu_busiest_other` when `gpu_busy_pct.peak` is above its limit
+  and the run has one, and only then.
+  *Test:* `tests/test_compare_load.py::test_under_load_names_busiest`:
+  peak 35 with `{"name": "kwin_wayland", "gpu_ms": 4120}` gives § 4.10's
+  sentence whole; both peaks above with it end on the clause;
+  `load.peak` alone above its limit with it gives no busiest clause;
+  peak 35 with a malformed one, and without one, give the sentence of
+  before.
+  *Breaks when:* the name is missing, given for a CPU-only load, or
+  given for a run not under load.
+- **INV-152** — `fled_gpu`'s peak is the highest closed window of the
+  device's mean busy percent less the run's own share, clamped to
+  0..100. The run's own share is the GPU time of `own_root`'s
+  processes at any depth, each client counted once, on the device
+  where they have the most GPU time.
+  *Test:* `tests/test_gpu_helper.py::test_peak`, a C program against a
+  fake `/proc` and `/sys`: busy 60 with own share 25 gives 35. Only
+  the rule gives 35: a client open twice counted twice gives 10, the
+  engine (a grandchild of `own_root`) as another program's 60, compute
+  time left out 40, and the other device's busy file, which sorts
+  first, 75. Own share above busy gives 0.
+  `test_device_and_highest_window`: the run's clients have more time on
+  the device that sorts second, whose busy file is read; of windows
+  of 60 and 20, 60 is kept. `test_own_client_closing`: an own client
+  closing, or its file number reused by another client, adds nothing,
+  so the peak is 60 and not 100; a client with no engine line yet is
+  still the run's own.
+  *Breaks when:* own work counts as other, a client counts twice, the
+  wrong device is read, or a negative peak is kept.
+- **INV-153** — `fled_gpu_finish` names the other process whose GPU
+  time grew most, sets only the bits it has readings for, and gives
+  neither with no device file, no client of the run's, or under
+  `FLED_GPU_STUB`.
+  `fled_gpu_tick` reads the busy file at most once in 100 ms and only
+  says when a window is due; `fled_gpu_close` closes it.
+  *Test:* `tests/test_gpu_helper.py::test_busiest_and_no_reading`: the
+  run's own process grows most, and of two others the one grown more
+  is named; a process new since the start counts its whole time; no
+  other growth sets only `FLED_GPU_PEAK`; under 1 s sets only
+  `FLED_GPU_BUSIEST`. An output whose bit is clear keeps the driver's
+  sentinel. `test_no_reading`: no busy file, no client of the run's
+  and the stub each give 0 from start and finish.
+  `test_busy_read_at_most_every_100_ms`: a busy file of 100
+  from 50 ms to 99 ms after a read is never read.
+  `test_only_close_reads_own_time`: ticks say a window is due from
+  1 s and close none; a close after them sets the peak.
+  `test_whose_growth`: a child of `own_root` started mid-run is named
+  as another program; a client handed to a new process counts only its
+  growth, under that process.
+  *Breaks when:* a field is set with no reading, the busiest is the
+  run's own, the busy file is read on every tick, or a tick closes a
+  window.
 
 ## 6. Failure modes
 
@@ -5481,6 +5677,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0056: INV-138 and INV-139.
 - FLED-0132: INV-140 to INV-145, and INV-139 as amended.
 - FLED-0137: INV-146 to INV-149.
+- FLED-0133: INV-150 to INV-153.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -5693,6 +5890,10 @@ it on each release they pin.
 | INV-147 | `tests/test_phases.py::test_every_kind_short_is_judged` |
 | INV-148 | `tests/test_phases.py::test_step_3_follows_the_kept_statistic` |
 | INV-149 | `tests/test_phases.py::test_min_far_below_median_warns` |
+| INV-150 | `tests/test_gpu_other.py::test_busiest_other_shape` |
+| INV-151 | `tests/test_compare_load.py::test_under_load_names_busiest` |
+| INV-152 | `tests/test_gpu_helper.py::test_peak`, `tests/test_gpu_helper.py::test_device_and_highest_window`, `tests/test_gpu_helper.py::test_own_client_closing` |
+| INV-153 | `tests/test_gpu_helper.py::test_busiest_and_no_reading`, `tests/test_gpu_helper.py::test_busy_read_at_most_every_100_ms`, `tests/test_gpu_helper.py::test_only_close_reads_own_time`, `tests/test_gpu_helper.py::test_whose_growth`, `tests/test_gpu_helper.py::test_no_reading` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
@@ -5708,6 +5909,9 @@ it on each release they pin.
 - `README.md` — gains Install and Usage once FLED-0007 ships.
 - `CHANGELOG.md` — each later amendment of this spec is a format change
   the release notes name (S6).
+- `docs/design.md`, `README.md`, `docs/guide.md` and
+  `docs/support-policy.md` name `include/frameledger_gpu.h` (§ 4.6.1)
+  beside the writer.
 
 ## 12. Cold-eyes loop log
 

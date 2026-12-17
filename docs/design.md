@@ -109,6 +109,11 @@ Four parts. The format spec is the only thing the other three share.
     import path when the installed form runs.
   - `selftest.py` — `--selftest`: the analyser's own checks on built-in
     sample files, no GPU, no network.
+- **The GPU helper** — `include/frameledger_gpu.h`, optional, in the
+  same subset. On Linux it measures other programs' GPU use for the
+  header's `gpu_busy_pct.peak` and `gpu_busiest_other`. It reads
+  `/proc`, so it is a header of its own and the writer keeps doing no
+  file I/O.
 - **The writer** — `include/frameledger.h`, one optional header in the
   common subset of C99 and C++17. It formats what the engine hands it
   and times nothing (N1). It never allocates: the engine hands it a
@@ -260,8 +265,8 @@ tool, not by any one part.
   `restrict`, and anything else one of the two languages rejects.
 - **Release: a git tag plus one archive attached to the release, with
   its SHA256 in the notes.** The archive holds `frameledger.pyz`, its
-  launchers for Linux and Windows, `include/frameledger.h` and
-  `LICENSE`, so one pinned hash covers both parts. The kit is inside
+  launchers for Linux and Windows, `include/frameledger.h`,
+  `include/frameledger_gpu.h` and `LICENSE`, so one pinned hash covers both parts. The kit is inside
   `frameledger.pyz`: `scripts/build_release.py` packs the tracked
   `kit/` files under `kit/` with the modules, and the result schemas
   under `schemas/` the same way. Those are the two folders

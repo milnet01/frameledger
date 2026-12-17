@@ -3641,7 +3641,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: doom-ants-2026-12-15.
 
-- 💭 [FLED-0133] **Other programs' GPU time during a run, in the header, warned on.**
+- 🚧 [FLED-0133] **Other programs' GPU time during a run, in the header, warned on.**
   Vestige, 2026-12-15: the header's gpu_busy_pct counts the run's own
   GPU use, so another program's GPU work mid-run is invisible; it
   spoiled DOOM-0359's timing and Vestige's before. The kit or writer
@@ -3654,6 +3654,15 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Ants: sample through the run (fdinfo deltas per second, say), not only
   at start and end, since contention comes in bursts; record the busiest
   other process's name.
+  2026-12-17: the spec already had gpu_busy_pct.peak (other programs
+  only), so the gap was a sampler. Built as include/frameledger_gpu.h,
+  an optional Linux helper (device busy percent less the run's own
+  share; the busiest other process), plus the optional header field
+  gpu_busiest_other, which compare names. Spec: FLED-0001 § 4.2, §
+  4.6.1, § 4.10, INV-150 to INV-153. Design agreed by Vestige, UT Ants
+  and DOOM Ants; DOOM asked for the costly read to be split off
+  (fled_gpu_close). One cold lane on the spec, one on the code, both
+  folded.
   **Layman:** A timing spoiled by another program using the graphics card says so, instead of looking like a slowdown.
   Kind: feature.
   Source: vestige-2026-12-15.
