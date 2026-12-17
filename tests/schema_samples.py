@@ -1291,8 +1291,15 @@ QUIETS = [
 KITS = [Sample("kit", "kit", "one", "files written", lambda f: ["kit", str(f.root / "kit")])]
 SELFTESTS = [Sample("selftest", "selftest", "one", "checks with name and pass", lambda f: ["--selftest"])]
 
-SAMPLES = [*CHECKS, *REPORTS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS, *ALTERNATES, *BISECTS, *SURVEYS,
-           *IMPORTS, *KITS, *QUIETS, *SELFTESTS]
+# quiet's fake /proc needs a ':' in a folder name and symbolic links, which
+# Windows refuses, so quiet has no samples there (tests/test_quiet.py runs
+# on Linux alone). The schema files are the same everywhere, so Linux and
+# macOS still check them whole.
+UNSAMPLED = {"quiet"} if os.name == "nt" else set()
+
+SAMPLES = [sample for sample in (*CHECKS, *REPORTS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS, *ALTERNATES,
+                                 *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
+           if sample.command not in UNSAMPLED]
 
 
 # ---------------------------------------------------------------------------

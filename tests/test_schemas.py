@@ -381,7 +381,7 @@ def test_the_policy_lists_every_deprecated_key():
 def test_every_shape_has_a_sample():
     """INV-3: SHAPES lists § 4.4's table, and each entry is shown."""
     shown = {(sample.command, sample.shape) for sample in schema_samples.SAMPLES}
-    assert shown == set(schema_samples.SHAPES)
+    assert shown == {shape for shape in schema_samples.SHAPES if shape[0] not in schema_samples.UNSAMPLED}
     assert {command for command, _ in schema_samples.SHAPES} == set(schemas.COMMANDS)
     assert len(SAMPLE_IDS) == len(set(SAMPLE_IDS))
 
@@ -453,7 +453,7 @@ def test_samples_cover_the_schemas(outputs):
                                                      output["command"], by_definition=True)
                             for output in outputs.values()))
     named = set().union(*(freeze_schemas.named_paths(schema, schema, command, by_definition=True)
-                          for command, schema in TREE.items()))
+                          for command, schema in TREE.items() if command not in schema_samples.UNSAMPLED))
     assert sorted(named - written) == []
 
 
@@ -591,7 +591,9 @@ def frozen_breaches(root, outputs, tree, allowed):
     version, command and where."""
     found = []
     for version, frozen, keys in frozen_sets(root):
-        breaches = retyped(frozen, outputs) + lost_keys(frozen, keys, outputs) + widened_sets(frozen, tree)
+        # A command with no samples here has lost no key: it was not run.
+        lost = [breach for breach in lost_keys(frozen, keys, outputs) if breach[0] not in schema_samples.UNSAMPLED]
+        breaches = retyped(frozen, outputs) + lost + widened_sets(frozen, tree)
         found += [(version, *breach) for breach in breaches]
     return [breach for breach in found if breach[:3] not in allowed]
 

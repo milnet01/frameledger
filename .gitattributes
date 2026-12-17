@@ -3,7 +3,7 @@ launcher/frameledger.cmd text eol=crlf
 launcher/frameledger text eol=lf
 *.sh text eol=lf
 # tests/test_release.py compares the release's copies, git's bytes, with a checkout's.
-include/frameledger.h text eol=lf
+include/*.h text eol=lf
 LICENSE text eol=lf
 # The writer kit's files are bytes to be matched: kit DIR writes them as
 # they are, from the tree or the .pyz, so a Windows checkout must keep LF.

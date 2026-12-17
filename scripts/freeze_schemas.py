@@ -161,6 +161,10 @@ def freeze(frozen_root: Path, outputs: dict[str, dict], version: str = cli.VERSI
 
 
 def main() -> int:
+    if schema_samples.UNSAMPLED:  # a frozen set missing a command's samples could never see it lose a key
+        print(f"freeze_schemas: {', '.join(sorted(schema_samples.UNSAMPLED))} has no samples on this system; "
+              "freeze on Linux or macOS", file=sys.stderr)
+        return 1
     with tempfile.TemporaryDirectory() as work:
         try:
             written = freeze(FROZEN, run_samples(Path(work)))
