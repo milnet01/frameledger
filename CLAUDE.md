@@ -51,23 +51,33 @@ is one C header. `docs/design.md` § The stack, and what it rules out.
 `ROADMAP.md` is generated from the Ants roadmap store, as its header
 says: change it with `roadmap_log`, never by hand.
 
-### Who decides and who reviews
+### Who decides
 
 The owner, 2026-10-24: frameledger serves Vestige, UT Ants and DOOM
-Ants, and their sessions decide and review its work.
+Ants, and their sessions decide its work.
 
 - **Questions go to the three engine sessions**, not the owner. Go to
   the owner only for something outside the three projects' scope, with
   a recommendation.
-- **Rule 14's gate is cancelled for every document in this project.**
-  No `review-contract` run. Each document that would have been gated
-  goes to the three engine sessions for review instead.
-- **Code goes to them for review too, and the request asks for
-  readability as well as correctness** (the owner, 2026-10-24).
-- **ExperiRays cold-reads every change sent to the engines for
-  review**, in the same round (the owner, 2026-11-25). Send it the
-  commit range and the questions only, so the read stays cold. It
-  reviews; the engines still decide.
+
+### Review of every change (user, 2026-12-16)
+
+- **The author runs one cold reader itself before the commit**:
+  `write-code` Phase 2 step 7 (`~/.claude/skills/_shared/sibling-review.md`
+  § 3a). Security, deletion or several subsystems: `review-code`.
+- **Ask a running session only what its own project knows**: for a
+  change to something it uses, "what does this break for you?", in
+  three lines or fewer. Never ask a session to review or cold-read;
+  that is the author's own lane.
+- Fix or answer each finding before the push. The commit's
+  `write-code:` line names the lane and counts its findings fixed and
+  rejected.
+- No push waits for another session to be free.
+- **Rule 14's gate stays cancelled.** A document that would have been
+  gated gets the author's one cold `review-lane`, given the engines'
+  notes (sibling-review § 2). The engines are asked only to decide what
+  it changes for their engine.
+- ExperiRays no longer cold-reads frameledger's work.
 
 ### Overrides
 
