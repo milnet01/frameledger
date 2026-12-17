@@ -1,8 +1,8 @@
 """Commands, flags and exit codes (docs/specs/FLED-0001-run-file-format.md
 § 4.7, § 4.10 and § 4.14 for `compare`, § 4.11 for `bisect`, § 4.12 for `budget`
 § 4.15 for `alternate`, § 4.16 for the `--base` and `--variant` form of both,
-§ 4.18 for `import`, § 4.19 for `kit` and `check`'s `--strict` and `--expect`, and § 4.22
-for `quiet`).
+§ 4.18 for `import`, § 4.19 for `kit` and `check`'s `--strict` and `--expect`, § 4.22
+for `quiet`, and § 4.23 for `explain`).
 
 The only module that prints or decides an exit code. Every command
 builds one result dict in the shape of § 4.8, and render.py turns it
@@ -31,6 +31,7 @@ import expect
 import floor_check
 import generated
 import kit
+import explain
 import ledger
 import picture
 import presentmon
@@ -123,6 +124,7 @@ def _parser() -> _Parser:
                         help="with --html: draw a budget line at 1000/N ms")
     _add_all_frames(report)
     _add_output_flags(report)
+    _add_explain(commands)
     floor = commands.add_parser("floor", help="did the run hold a frame rate every second, "
                                 "and did any single frame take too long?")
     floor.add_argument("file", metavar="FILE")
@@ -184,6 +186,21 @@ def _parser() -> _Parser:
     _add_quiet(commands)
     _add_schema(commands)
     return parser
+
+
+def _add_explain(commands) -> None:
+    """`explain` (§ 4.23): the rows that grew on a run's slow frames."""
+    command = commands.add_parser("explain", help="name the rows that grew on a run's slow frames, against "
+                                  "the frames around each")
+    command.add_argument("file", metavar="RUN")
+    which = command.add_mutually_exclusive_group()
+    # No default here: argparse would not see --top given at its default beside --frame.
+    which.add_argument("--top", type=_in_range(1, 1000), metavar="N",
+                       help=f"explain the N slow frames furthest over their neighbours' median "
+                       f"(default {explain.DEFAULT_TOP})")
+    which.add_argument("--frame", type=_whole, metavar="K", help="explain frame K, slow or not")
+    _add_all_frames(command)
+    _add_output_flags(command)
 
 
 def _add_quiet(commands) -> None:
@@ -568,6 +585,8 @@ def _dispatch(args: argparse.Namespace) -> dict:
         return _import(args)
     if args.command == "quiet":
         return _quiet(args)
+    if args.command == "explain":
+        return _explain(args)
     raise ledger.LedgerError(f"name a command ({', '.join(COMMAND_NAMES)}) or --selftest; --help lists them")
 
 
@@ -1150,6 +1169,21 @@ def _import(args: argparse.Namespace) -> dict:
     notices = built["notices"]
     return _result("import", "none", PASS, run_report.warning_sentences(notices) + built["summary"],
                    run_report.warning_entries(notices), {"import": built["import"]})
+
+
+def _explain(args: argparse.Namespace) -> dict:
+    """§ 4.23: exit 0 once the file is read, slow frames or none; 3 when it
+    cannot be read or breaks the format, or --frame names a frame it cannot
+    explain, which is a bad flag and prints no result."""
+    top = None if args.frame is not None else args.top or explain.DEFAULT_TOP
+    try:
+        run = generated.read(args.file, args.all_frames)
+        built = _say_generated(explain.explain(run, top, args.frame), run, args.all_frames)
+    except explain.FrameRefused:
+        raise
+    except ledger.LedgerError as error:
+        return _file_error("explain", error)
+    return _result("explain", "none", PASS, built["summary"], built["warnings"], built["result"])
 
 
 def _quiet(args: argparse.Namespace) -> dict:

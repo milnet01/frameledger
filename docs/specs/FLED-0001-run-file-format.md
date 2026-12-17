@@ -579,6 +579,14 @@ and event name. Other event names are allowed. A planned cut sits on
 the first frame of its new segment, not a frame before or after, or
 § 4.9 warns `cut_in_stretch`.
 
+**Event names for a hitch's cause** are recommended, never checked by
+`check`: each row's value is how many that frame had.
+`event/shader_compile`, `event/pipeline_compile` (a pipeline-state
+cache miss is one), `event/buffer_realloc`, `event/texture_upload`,
+`event/asset_load` and `event/gc`. So engines name the same cause the
+same way. An engine's own name, such as `event/fog_bake`, stays
+allowed, and `explain` (§ 4.23) shows it as it shows these.
+
 **Remainders** are the analyser's: per frame, `cpu_remainder` is
 `frame/cpu_span` minus the sum of the `cpu` depth-0 rows, and
 `gpu_remainder` likewise for `gpu`. No other category, `ext` included,
@@ -3063,7 +3071,7 @@ for it. Designed with the three engines
 2026-11-17.
 
 ```
-report, floor, budget, survey, compare, alternate, bisect: [--all-frames]
+report, explain, floor, budget, survey, compare, alternate, bisect: [--all-frames]
 ```
 
 **By default, every command that judges or reports frame times reads
@@ -3359,6 +3367,89 @@ reads, on Linux with a driver giving `gpu_busy_percent` and
   places). The JSON lists every process, whatever the text names
   (UT Ants, DOOM Ants: a steady floor or a spike tells a compositor
   from a burst).
+
+### 4.23 Explaining a slow frame
+
+FLED-0134 builds this. The design was agreed with Vestige and DOOM
+Ants 2026-12-17: finding why a frame was slow took a debugger.
+
+```
+explain RUN [--top N | --frame K] [--all-frames]
+```
+
+It judges nothing. Exit 0 once the file is read, with a slow frame or
+none; 3 when it cannot be read or breaks the format, with § 4.8's error
+result, as `report`'s; 3 for a bad flag, with nothing on standard
+output. It reads frames as § 4.20 says: by default, the application's.
+
+- **Neighbours.** A frame's neighbours are the frames with a
+  `frame/wall` among the 30 frames before it and the 30 after it that
+  the run as read holds, a hole in the numbers skipped, in its segment (`ledger.frame_segment`), leaving out the frame
+  itself and any frame holding `event/cut`. Near the run's or a
+  segment's edge there are fewer. A frame with a `frame/wall` and fewer
+  than 10 neighbours is not judged; `too_few_neighbours` counts it,
+  whatever `--top` or `--frame` asks.
+- **Slow.** A frame is slow when its `frame/wall` is over 1.5 times the
+  median of its neighbours' walls; exactly 1.5 times is not. Its excess
+  is its wall less that median. Every median here is exact, in
+  thousandths, and of an even count the lower middle (`stats.median`).
+  A frame holding `event/cut` is judged as any other.
+- **Which frames.** Without `--frame`, the `--top N` slow frames by
+  excess, largest first, a tie to the lower frame number;
+  `slow_frames` counts every slow frame. `--frame K` explains frame K
+  whatever its time; with fewer than 10 neighbours the text says so and
+  nothing is explained.
+- **The rows compared** on a frame: each `cpu` and `gpu` row at any
+  depth, where the frame has that category's span (INV-5);
+  `cpu_remainder` and `gpu_remainder`, worked out per frame (§ 4.4),
+  kept on an imported run (§ 4.18), where with no passes each is the
+  whole span and shows whether the CPU or GPU work grew;
+  `frame/fence_wait` and `frame/present_wait`; and each `ext` row.
+  Never `mem`, `event` or the other `frame` rows. A row's growth is
+  its value on the frame less the median of its value over the
+  neighbours, a neighbour without the row counting 0: a pass run on a
+  timer shows its whole time. A `cpu` or `gpu` row's median is over
+  the neighbours with that category's span, since a missing GPU result
+  is never 0 ms (INV-5); with no such neighbour the row is not compared.
+- **Listed rows.** A row is listed when it grew by 0.100 ms or more. An
+  `ext` row is listed when it grew at all, in its own unit, in a list
+  of its own, never ranked with the ms rows. Each list runs largest
+  growth first, a tie by category, then name.
+- **A row's parent** is the nearest earlier row on the frame, in file
+  order, of its category and at a depth one less; with none, it has no
+  parent. Remainders and waits are at depth 0 with no parent, whatever
+  depth a wait is written at.
+- **Events.** Every `event` row on the frame, and on the frame numbered
+  one less when the run as read holds it, each its name and value, in
+  file order: `event/cut`, `event/tic`, `event/not_displayed` and an
+  engine's own names alike (§ 4.4).
+- **The text.** The opening sentences say how many of the frames judged
+  were slow, and how many had too few neighbours. Then one line per
+  frame explained: its number, segment and wall, its neighbours' median
+  and their count; then up to five depth-0 rows (`cpu` and `gpu` rows,
+  remainders and waits), largest growth first, each as
+  `gpu/shadows +6.100`. A depth-0 row is followed by the deepest row
+  under it holding more than half its growth, as
+  `(of which gpu/cascade3 +5.800)`: from the depth-0 row, step each
+  time to the child that grew most, while that child grew by more than
+  half the depth-0 row's growth. So no millisecond is counted twice
+  (Vestige, DOOM Ants). Then the frame's events, those of the frame
+  before, and how many more listed rows `--json` holds. Milliseconds
+  have three places.
+- **Bounds:** `--top` a whole number from 1 to 1000, default 10;
+  `--frame` a whole number. Both together, or a `--frame` naming a
+  frame the run does not hold, one with no `frame/wall`, or a generated
+  one without `--all-frames`, is exit 3, its message saying which; an
+  application frame whose wall § 4.20's reading leaves unknown is named
+  as that, with `--all-frames` as the way to read it.
+- **`result`** holds `path`, `top` (null with `--frame`), `frame`
+  (null without it), `slow_frames`, `too_few_neighbours`, § 4.20's
+  `generated_frames` and `all_frames`, and `frames`. Each frame holds
+  `frame`, `segment`, `wall_ms`, `median_ms`, `neighbours`,
+  `excess_ms`, `rows` and `ext_rows` (each `category`, `name`,
+  `depth`, `parent`, the parent's name or null, `value`, `median`
+  and `growth`), and `events` and `events_before` (each `name` and
+  `value`). `warnings` is empty: `report` gives the run's warnings.
 
 ## 5. Invariants
 
@@ -5739,6 +5830,78 @@ breaks.
   *Breaks when:* a device is picked by card number, or no device
   passes.
 
+- **INV-158** — `explain` measures a frame against its neighbours:
+  the frames with a `frame/wall` among the 30 before and the 30 after
+  it, in its segment, none holding `event/cut`. With fewer than 10 it
+  is not explained, and `too_few_neighbours` counts it whatever
+  `--top` or `--frame` asks.
+  *Test:* `tests/test_explain.py::test_neighbours_clipped_at_segment_edge`:
+  a frame five into its segment has 35 neighbours, and one ten from the
+  end of another 19. `test_cut_frames_are_not_neighbours`: two cut
+  frames and one with no wall leave 57, and a cut frame is judged.
+  `test_too_few_neighbours`: a segment of 10 frames with a wall is
+  counted, with `--top 1` and with `--frame`; one of 11 is explained.
+  *Breaks when:* neighbours cross a segment, a cut frame is one, or 10
+  is too few.
+- **INV-159** — A frame is slow when its wall is strictly over 1.5
+  times its neighbours' median, the lower middle of an even count;
+  `--top` takes the slow frames by excess, a tie to the lower frame,
+  and `slow_frames` counts them all.
+  *Test:* `tests/test_explain.py::test_one_and_a_half_times_is_not_slow`:
+  24.000 ms against 16 is not slow, exit 0; 24.001 is, its excess
+  8.001. `test_even_count_median`: five neighbours at 10 ms and five at
+  20 give 10. `test_ties_and_top`: of three slow frames, `--top 2`
+  gives the largest, then the lower of two equal.
+  *Breaks when:* exactly 1.5 times is slow, the median is the upper
+  middle or a mean, or a tie goes to the higher frame.
+- **INV-160** — `explain` compares a frame's `cpu` and `gpu` rows at
+  any depth, remainders, waits and `ext` rows against their medians
+  over the neighbours, a neighbour without the row counting 0 and one
+  without the category's span left out; it lists an ms row from 0.100
+  ms of growth and an `ext` row, apart, from any; a row's parent is the
+  nearest earlier row of its category in file order, a depth up;
+  remainders and waits are at depth 0 with no parent.
+  *Test:* `tests/test_explain.py::test_missing_row_counts_zero`: a
+  pass on every fourth frame shows its whole 3 ms, 0.100 ms of growth
+  is listed and 0.099 is not. `test_no_gpu_result_is_not_zero`: half
+  the neighbours with no `gpu_span` leave the GPU rows unlisted.
+  `test_parent_by_file_order`: each row's parent is the one written
+  nearest before it, and a depth-1 row before any depth-0 row has none.
+  `test_ext_rows_apart`: an `ext` row grown by 0.05 is listed in
+  `ext_rows` alone, and a `gpu` row grown by 0.05 is not.
+  `test_waits_are_depth_0`: a `frame/fence_wait` written at depth 1
+  is at depth 0 with no parent, and the text names it.
+  *Breaks when:* a missing row is skipped, a missing GPU result counts
+  0, a parent is found by name or first row, `ext` rows meet the ms
+  floor, or a wait keeps its written depth.
+- **INV-161** — The text names up to five depth-0 rows per frame, each
+  with the deepest row under it holding more than half its growth, the
+  events on the frame and on the frame before, and how many more rows
+  `--json` holds.
+  *Test:* `tests/test_explain.py::test_of_which_chain`: 6 ms under
+  shadows, 5 of it in cascade3 and 2.8 in cull below it, names cascade3;
+  a child holding exactly half is not named.
+  `test_text_names_five_depth_0_rows`: of seven, five are named and two
+  counted. `test_events_on_frame_and_before`: the frame's events, cut
+  included, and the frame before's, never the frame after's or across
+  a hole.
+  *Breaks when:* the chain steps on half of the child above, a child at
+  exactly half is named, or the events come from another frame.
+- **INV-162** — `--frame K` explains frame K whatever its time; `--top`
+  with `--frame`, a `--top` outside 1 to 1000, and a `--frame` naming
+  no frame, one with no wall or a generated one are exit 3 with nothing
+  on standard output; a file that cannot be read is `report`'s error
+  result.
+  *Test:* `tests/test_explain.py::test_frame_and_top_refusals`,
+  `test_generated_frame_and_unread_file` and
+  `test_frame_explains_a_fast_frame`;
+  `test_wall_unknown_under_generated_reading`: an application frame
+  whose wall § 4.20 drops is refused naming `--all-frames`, and read
+  with it.
+  *Breaks when:* `--top` given at its default beside `--frame` is
+  taken, `--frame` explains only a slow frame, or a dropped wall is
+  called one the file does not write.
+
 ## 6. Failure modes
 
 - **A run with no frames**, a header and a close line alone, is judged
@@ -5817,6 +5980,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0137: INV-146 to INV-149.
 - FLED-0133: INV-150 to INV-153.
 - FLED-0135: INV-154 to INV-157.
+- FLED-0134: INV-158 to INV-162.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6037,6 +6201,11 @@ it on each release they pin.
 | INV-155 | `tests/test_quiet.py::test_wait` |
 | INV-156 | `tests/test_quiet.py::test_processes`, `tests/test_quiet.py::test_named_when` |
 | INV-157 | `tests/test_quiet.py::test_devices`, `tests/test_quiet.py::test_no_device_through_the_cli`, `tests/test_quiet.py::test_refusals_print_nothing` |
+| INV-158 | `tests/test_explain.py::test_neighbours_clipped_at_segment_edge`, `tests/test_explain.py::test_cut_frames_are_not_neighbours`, `tests/test_explain.py::test_too_few_neighbours` |
+| INV-159 | `tests/test_explain.py::test_one_and_a_half_times_is_not_slow`, `tests/test_explain.py::test_even_count_median`, `tests/test_explain.py::test_ties_and_top` |
+| INV-160 | `tests/test_explain.py::test_missing_row_counts_zero`, `tests/test_explain.py::test_no_gpu_result_is_not_zero`, `tests/test_explain.py::test_parent_by_file_order`, `tests/test_explain.py::test_ext_rows_apart`, `tests/test_explain.py::test_waits_are_depth_0` |
+| INV-161 | `tests/test_explain.py::test_of_which_chain`, `tests/test_explain.py::test_text_names_five_depth_0_rows`, `tests/test_explain.py::test_events_on_frame_and_before` |
+| INV-162 | `tests/test_explain.py::test_frame_and_top_refusals`, `tests/test_explain.py::test_generated_frame_and_unread_file`, `tests/test_explain.py::test_frame_explains_a_fast_frame`, `tests/test_explain.py::test_wall_unknown_under_generated_reading` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
@@ -6057,6 +6226,9 @@ it on each release they pin.
   beside the writer.
 - `docs/design.md`, `README.md` and `docs/guide.md` name `quiet`
   (§ 4.22); design.md names its module, `quiet.py`.
+- `docs/design.md`, `README.md` and `docs/guide.md` name `explain`
+  (§ 4.23), and the guide gives § 4.4's event names; design.md names
+  its module, `explain.py`.
 
 ## 12. Cold-eyes loop log
 

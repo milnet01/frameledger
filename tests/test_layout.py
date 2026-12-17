@@ -32,6 +32,7 @@ ALLOWED = {
     "expect": {"quoting", "ledger"},
     "kit": {"ledger"},
     "quiet": {"ledger"},
+    "explain": {"run_report", "stats", "ledger"},
     "schemas": {"ledger"},
     "strict": {"ledger", "stats", "quoting"},
     "render": set(),

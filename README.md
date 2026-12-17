@@ -36,6 +36,8 @@ These commands are built:
 - `import presentmon` turns a PresentMon capture into a run file.
 - `quiet` says whether the graphics card is idle enough to start a
   timed run, and names the programs keeping it busy.
+- `explain` names what took longer than usual on a run's slow
+  frames, such as shadows or an upload, and the events on them.
 - `kit` writes the files that prove a writer (any code that writes run
   files) made from the spec alone, checked with `check --expect` and
   `check --strict`.

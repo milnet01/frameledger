@@ -72,6 +72,9 @@ Four parts. The format spec is the only thing the other three share.
   - `quiet.py` — reads the GPU's busy percent and its clients in
     `/proc` before a timed run, for the `quiet` command (FLED-0001
     § 4.22).
+  - `explain.py` — one run's slow frames, each set against the frames
+    around it, and the rows that grew, for the `explain` command
+    (FLED-0001 § 4.23).
   - `atomic.py` — writes a file whole or not at all: an import's run
     file, and the report page.
   - `standard_error.py` — prints a line on standard error, or nothing
@@ -189,6 +192,7 @@ tool, not by any one part.
   `survey.py` may import `run_report.py`; it imports neither. `bisecting.py` may import
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
   `scenes.py`, `alternate.py` and `variants.py`.
+  `explain.py` imports `run_report.py`, `stats.py` and `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
   `compare.py`, `survey.py`, `bisecting.py`, `budgeting.py`,
   `picture.py` and `cli.py` may import it.

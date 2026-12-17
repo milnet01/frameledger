@@ -35,6 +35,7 @@ FAKE_ENGINE = FIXTURES / "alternate" / "fake_engine.py"
 SHAPES = [
     ("check", "judged"), ("check", "expect"), ("check", "file_unread"),
     ("report", "judged"), ("report", "file_unread"),
+    ("explain", "judged"), ("explain", "file_unread"),
     ("floor", "judged"), ("floor", "file_unread"),
     ("budget", "judged"), ("budget", "file_unread"),
     ("compare", "plain"), ("compare", "by_scene"), ("compare", "variants"), ("compare", "refused"),
@@ -351,6 +352,30 @@ REPORTS = [
            lambda f: ["report", f.put("shown.csv", _shown_run())]),
     Sample("report-file-unread", "report", "file_unread", "verdict error, result {}", _report_unread),
     Sample("report-breach", "report", "file_unread", "a file that breaks the format is unread", _report_breach),
+]
+
+
+# ---------------------------------------------------------------------------
+# explain
+
+def _explain_slow(f: Folder) -> list[str]:
+    """One slow frame among steady ones: a nested pass, an ext row and
+    events on it and on the frame before."""
+    plain = rows(5.0, **{"ext.vestige__draws": 900.0})
+    before = {**plain, ("event", "tic", 0): 1.0}
+    slow = rows(11.0, wall=30.0, gpu__cascade3__1=5.0, event__shader_compile=2.0,
+                **{"ext.vestige__draws": 1400.0})
+    text = run_text([(VIEW, plain, 40), (VIEW, before, 1), (VIEW, slow, 1), (VIEW, plain, 40)])
+    return ["explain", f.put("slow.csv", text)]
+
+
+EXPLAINS = [
+    Sample("explain-slow", "explain", "judged", "a frame's rows with a parent, ext_rows, events and events_before",
+           _explain_slow),
+    Sample("explain-frame", "explain", "judged", "--frame: top null, frame set; all_frames true",
+           lambda f: ["explain", f.put("generated.csv", _generated_run()), "--frame", "50", "--all-frames"]),
+    Sample("explain-file-unread", "explain", "file_unread", "verdict error, result {}",
+           lambda f: ["explain", str(f.root / "missing.csv")]),
 ]
 
 
@@ -1297,8 +1322,8 @@ SELFTESTS = [Sample("selftest", "selftest", "one", "checks with name and pass", 
 # macOS still check them whole.
 UNSAMPLED = {"quiet"} if os.name == "nt" else set()
 
-SAMPLES = [sample for sample in (*CHECKS, *REPORTS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS, *ALTERNATES,
-                                 *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
+SAMPLES = [sample for sample in (*CHECKS, *REPORTS, *EXPLAINS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS,
+                                 *ALTERNATES, *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
            if sample.command not in UNSAMPLED]
 
 

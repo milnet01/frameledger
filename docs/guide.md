@@ -202,6 +202,16 @@ A `cpu` or `gpu` row times one pass. The analyser adds
 pass accounts for. In the quick start, no `cpu` passes are timed, so
 all 6 ms of CPU time is remainder.
 
+An `event` row marks something that happened on a frame, its value a
+count. For the cause of a hitch, use these names, so every engine
+names a cause the same way: `event/shader_compile`,
+`event/pipeline_compile` (a pipeline-state cache miss is one),
+`event/buffer_realloc`, `event/texture_upload`, `event/asset_load`
+and `event/gc`, each valued how many that frame had. Your own names,
+such as `event/fog_bake`, are allowed too. `check` checks none of
+them; `explain` shows each on a slow frame. The spec's
+[§ 4.4](specs/FLED-0001-run-file-format.md#44-rows) lists them.
+
 ### Segments
 
 A segment is a stretch of the run, such as one camera view or one
@@ -546,6 +556,7 @@ The exit codes:
 |---|---|---|---|---|
 | `check` | every file meets the format | a file breaks it | | a file cannot be read |
 | `report` | the report was written | | | an error |
+| `explain` | the run was read | | | an error, or a bad flag |
 | `floor` | the run held the frame rate | it did not | it cannot tell | an error |
 | `compare`, `alternate` | nothing got slower or larger | a measure got slower or larger | it cannot tell | an error, or runs it will not compare |
 | `budget` | every budget holds | a pass is over budget | it cannot tell | an error |
@@ -596,6 +607,29 @@ shows one. Read it top down:
 Each table is per segment kind. `--html PAGE` also writes a web page
 of the run as a graph, with its slowest frames marked; `--fps 60` draws
 a 60 fps budget line on it.
+
+### Reading an explain
+
+`explain RUN` says what took longer than usual on the run's slow
+frames. Each frame is set against its neighbours: up to 30 frames
+before it and 30 after, in its segment, leaving out frames with an
+`event/cut`. A frame is slow when its `wall` is over 1.5 times its
+neighbours' median. The 10 slowest, by how far they are over it, get
+one line each, such as:
+
+```
+Frame 812 in view:1 took 24.300 ms, against a median of 16.600 ms over 60 neighbours: gpu/shadows +6.100 (of which gpu/cascade3 +5.800), cpu/cpu_remainder +0.900; events: shader_compile 2; 4 more rows in --json.
+```
+
+Each `+` figure is how much longer the pass took than its neighbours'
+median. "Of which" names the part of that pass that took most of the
+extra time, so no time is counted twice. A pass missing from the
+neighbours counts as 0 there, so a pass that runs now and then shows
+its whole time. `--top N` explains N frames; `--frame K` explains
+frame K, slow or not. `--json` lists every row that grew by 0.100 ms
+or more, and your `ext` rows apart, in their own unit. The spec's
+[§ 4.23](specs/FLED-0001-run-file-format.md#423-explaining-a-slow-frame)
+is its contract.
 
 ### Reading a floor
 

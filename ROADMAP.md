@@ -3670,7 +3670,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 💭 [FLED-0134] **Explain a slow frame: the rows that grew most, and its events.**
+- 🚧 [FLED-0134] **Explain a slow frame: the rows that grew most, and its events.**
   Vestige, 2026-12-15: finding why a frame was slow took gdb and
   strace. For each slow frame, the rows that grew most against the
   median of nearby frames ("gpu/shadows +6.1 ms, cpu/upload +2.0 ms")
@@ -3678,6 +3678,12 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   convention for hitch causes (shader built, buffer reallocated,
   texture uploaded, asset loaded), so engines name them the same.
   Rank 2026-12-15: 5th.
+  2026-12-17: built as the explain command (FLED-0001 § 4.23, INV-158 to
+  INV-162; its schema per FLED-0041). Design agreed by Vestige and DOOM
+  Ants: 1.5 times the median of up to 60 neighbours, the top 10, rows
+  grown from 0.100 ms with an "of which" child, events on the frame and
+  the one before, and recommended event names in § 4.4. UT Ants asked by
+  inbox. review-code on the built code, folded.
   **Layman:** Each slow frame names what took longer than usual, such as shadows or an upload, so finding the cause needs no debugger.
   Kind: feature.
   Source: vestige-2026-12-15.

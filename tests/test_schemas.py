@@ -396,7 +396,7 @@ def shape_of(output):
     command, verdict, result = output["command"], output["verdict"], output["result"]
     if command == "check":
         return "expect" if "expect" in result else "file_unread" if verdict == "error" else "judged"
-    if command in ("report", "floor", "budget"):
+    if command in ("report", "explain", "floor", "budget"):
         return "file_unread" if verdict == "error" else "judged"
     if command == "bisect":
         return "judged" if verdict in ("good", "bad") else "skipped_or_stopped"
@@ -735,7 +735,7 @@ def test_every_result_names_its_release(name, outputs):
 
 def test_the_samples_include_each_error_shape(outputs):
     verdicts = {(output["command"], output["verdict"]) for output in outputs.values()}
-    with_error = ("check", "report", "floor", "budget", "compare", "alternate")
+    with_error = ("check", "report", "explain", "floor", "budget", "compare", "alternate")
     assert {(command, "error") for command in with_error} <= verdicts
 
 

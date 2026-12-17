@@ -17,8 +17,8 @@ import ledger
 # A folder inside the .pyz cannot be listed through its loader, so the
 # commands are named here; tests/test_schemas.py checks this against
 # schemas/. These are the values a result's `command` key takes.
-COMMANDS = ("check", "kit", "report", "floor", "compare", "alternate", "bisect", "budget", "survey", "import",
-            "quiet", "selftest")
+COMMANDS = ("check", "kit", "report", "explain", "floor", "compare", "alternate", "bisect", "budget", "survey",
+            "import", "quiet", "selftest")
 
 
 def data(command: str | None) -> bytes:

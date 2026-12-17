@@ -85,8 +85,8 @@ src/frameledger/schemas/
 ```
 
 `<command>` is each value the result's `command` key takes: `check`,
-`kit`, `report`, `floor`, `compare`, `alternate`, `bisect`, `budget`,
-`survey`, `import`, `quiet` and `selftest`. Each file describes the whole
+`kit`, `report`, `explain`, `floor`, `compare`, `alternate`, `bisect`,
+`budget`, `survey`, `import`, `quiet` and `selftest`. Each file describes the whole
 object the command prints under `--json`, from `frameledger` to
 `result` (FLED-0001 § 4.8).
 
@@ -189,7 +189,7 @@ empty.
 | `check` | `pass`, `fail`, `error` |
 | `floor`, `budget`, `compare`, `alternate` | `pass`, `fail`, `inconclusive`, `error` |
 | `survey` | `pass`, `fail`, `inconclusive` |
-| `report` | `none`, `error` |
+| `report`, `explain` | `none`, `error` |
 | `kit`, `import` | `none` |
 | `bisect` | `good`, `bad`, `skip`, `stop` |
 | `selftest`, `quiet` | `pass`, `fail` |
@@ -204,8 +204,8 @@ writes as `required`.
 | `check` | judged | `verdict` is not `error`; `files` |
 | `check` | with `--expect` | `expect` is there |
 | `check` | a file unread | `verdict` is `error`; `files` leaves the unread file out, and `expect` is absent |
-| `report`, `floor`, `budget` | judged | `verdict` is not `error` |
-| `report`, `floor`, `budget` | a file unread | `verdict` is `error`; `result` is `{}`, and its file requires no key of it |
+| `report`, `explain`, `floor`, `budget` | judged | `verdict` is not `error` |
+| `report`, `explain`, `floor`, `budget` | a file unread | `verdict` is `error`; `result` is `{}`, and its file requires no key of it |
 | `compare` | plain | `measures` |
 | `compare` | `--by-scene` | `scenes` |
 | `compare` | `--base` with `--variant` | `variants` |

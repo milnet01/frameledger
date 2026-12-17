@@ -14,6 +14,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `explain` names what took longer than usual on a run's slow frames.
+  A frame is slow when its wall is over 1.5 times the median of the
+  frames around it in its segment; for each of the 10 slowest
+  (`--top N`), or one frame (`--frame K`), it lists the passes,
+  remainders and waits that grew most, as `gpu/shadows +6.100 (of which
+  gpu/cascade3 +5.800)`, and the events on it and on the frame before.
+  The format spec gains recommended event names for a hitch's cause,
+  such as `event/shader_compile` and `event/texture_upload`.
+  `schema explain` prints its `--json` schema (FLED-0134).
+
 - `quiet` says whether the graphics card is idle enough to start a
   timed run, on Linux with an amdgpu card. It reads each card's busy
   percent for 15 s and exits 0 when every second averaged
