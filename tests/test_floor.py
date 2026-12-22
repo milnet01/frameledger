@@ -7,6 +7,7 @@ builds the one-off runs.
 """
 
 import json
+import re
 import subprocess
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -76,7 +77,8 @@ def test_window_rate(capsys):
     # frame that ends on its end would raise their mean to 16.683 ms.
     code, out = run_floor(capsys, FIXTURES / "edge-frame.csv", "--no-frames")
     assert (code, out["verdict"]) == (0, "pass")
-    assert out["result"]["windows"][0] == {"start_s": 2.0, "frames": 59, "fps": 59, "mean_ms": 16.1, "pass": True}
+    assert out["result"]["windows"][0] == {"start_s": 2.0, "frames": 59, "fps": 59, "mean_ms": 16.1, "pass": True,
+                                           "segments": ["view:1"]}
 
 
 def test_steady_frame_time_passes(capsys):
@@ -183,6 +185,69 @@ def test_window_with_no_frame_names_none(capsys, tmp_path):
     assert [(w["fps"], w["mean_ms"]) for w in out["result"]["windows"][2:4]] == [(0, None), (0, None)]
     assert not any("inf" in s for s in out["summary"]), out["summary"]
     assert any("had no frame end in it" in s for s in out["summary"]), out["summary"]
+
+
+def segmented_run(tmp_path, parts):
+    """A run file from (segment, walls) parts, in order; its last frame,
+    which has no wall, stays in view:1."""
+    owners = [segment for segment, walls in parts for _ in walls]
+
+    def named(row):
+        frame = int(row[1])
+        return f"f1,{owners[frame] if frame < len(owners) else 'view:1'},{frame},"
+    path = tmp_path / "segments.csv"
+    text = run_text([wall for _, walls in parts for wall in walls])
+    path.write_text(re.sub(r"^f1,view:1,(\d+),", named, text, flags=re.MULTILINE), encoding="utf-8")
+    return path
+
+
+def test_windows_name_their_segments(capsys, tmp_path):
+    """INV-163: a window names the segments of the frames ending in it,
+    once each and in the order first met, whether it passes or fails."""
+    path = segmented_run(tmp_path, [
+        ("room:9", WARMUP),
+        ("room:2", [16.0] * 30), ("room:1", [16.0] * 20), ("room:2", [16.0] * 12),
+        ("room:3", [9.0]),  # ends at exactly 3 s, so it is the next window's
+        ("", [16.0] * 20), ("room:2", [16.0] * 42),
+        ("room:4", [3000.0]),  # no frame ends from 4 s to 6 s
+        ("room:5", [16.0] * 70)])
+    _code, out = run_floor(capsys, path, "--no-frames")
+    assert [(w["start_s"], w["pass"], w["segments"]) for w in out["result"]["windows"]] == [
+        (2.0, True, ["room:2", "room:1"]), (3.0, True, ["room:3", "", "room:2"]),
+        (4.0, False, []), (5.0, False, []), (6.0, False, ["room:4"]), (7.0, True, ["room:5"])]
+
+
+def test_failing_windows_segments_in_text(capsys, tmp_path):
+    """INV-163: the text names the segments of a failing window only, "-"
+    for frames with no segment, and cuts a long list to the width."""
+    path = segmented_run(tmp_path, [
+        ("room:9", WARMUP), ("quiet:1", [16.0] * 62), ("", [9.0]), ("room:2", [20.0] * 50),
+        *((f"corridor:{n}", [20.0] * 5) for n in range(10)), ("room:4", [3000.0]),
+        ("room:6", [16.0] * 62), ("quiet:2", [16.0] * 80)])  # quiet:2 starts ending frames after 9 s
+    assert cli.main(["floor", str(path), "--fps", "60", "--no-frames"]) == 1
+    text = capsys.readouterr().out
+    rows = text[text.index("Windows below the frame rate:"):].splitlines()
+    assert rows[1].split() == ["start", "s", "frames", "mean", "ms", "segments"]
+    assert rows[2].split()[0] == "3.000" and rows[2].endswith("  -, room:2")
+    assert rows[3].split()[0] == "4.000" and "room:2, corridor:0, corridor:1" in rows[3]
+    assert rows[3].endswith("...") and len(rows[3]) == 100
+    assert rows[4].split() == ["5.000", "1", "20.000", "corridor:9"]  # it ends at exactly 5 s
+    assert rows[5].split() == ["6.000", "0", "none", "none"]
+    assert rows[7].split()[0] == "8.000" and rows[7].endswith("  room:4, room:6")
+    assert "quiet" not in text
+    assert "  Some segments are cut: see --json." in rows
+
+    # Escaping a control character widens it, so the cut comes after. No list is cut in the second run.
+    for name, cut in (("k\x01\x02", True), ("k", False)):
+        path = segmented_run(tmp_path, [("room:9", WARMUP), *((f"{name}:{n}", [20.0] * 5) for n in range(12))])
+        assert cli.main(["floor", str(path), "--fps", "60", "--no-frames"]) == 1
+        text = capsys.readouterr().out
+        rows = text[text.index("Windows below the frame rate:"):].splitlines()
+        assert max(map(len, rows)) <= 100, rows
+        assert ("  Some segments are cut: see --json." in rows) == cut
+        assert cli.main(["floor", str(path), "--fps", "60", "--no-frames", "--markdown"]) == 1
+        markdown = capsys.readouterr().out
+        assert ":9 |" in markdown and "are cut" not in markdown  # the row is whole, to its last segment
 
 
 def test_cut_on_a_window_boundary(tmp_path):

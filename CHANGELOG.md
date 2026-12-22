@@ -14,6 +14,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `floor` names the segments, such as rooms or views, of the frames in
+  each one-second window: in the text for the windows below the frame
+  rate, in `--json` for every window, as `segments` (FLED-0136).
+
 - `explain` names what took longer than usual on a run's slow frames.
   A frame is slow when its wall is over 1.5 times the median of the
   frames around it in its segment; for each of the 10 slowest

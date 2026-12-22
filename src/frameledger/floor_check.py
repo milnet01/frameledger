@@ -87,8 +87,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     judged, reasons = check.judged, check.reasons
     too_long = windows and end - warmup_us > LONGEST_WINDOWED_HOURS * HOUR  # never with --no-windows
     stepped = windows and not too_long
-    full, skipped = (_windows([t.end for t in timed], [t.wall for t in timed], cuts, warmup_us, end)
-                     if stepped else ([], 0))
+    full, skipped = _windows(timed, cuts, warmup_us, end) if stepped else ([], 0)
     limit = frame_time_us(fps) if stepped else None
     slow = check.slow if frames else []
     dropped = run.close["rows_dropped"] if run.close else None
@@ -153,7 +152,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
         # `fps` is the older name of `frames`, kept for whoever reads it (FLED-0041 § 4.5).
         "windows": [{"start_s": w.start / SECOND, "frames": w.frames, "fps": w.frames,
                      "mean_ms": round(_window_mean(w), 3) if w.frames else None,
-                     "pass": _window_passes(w, limit)} for w in full],
+                     "pass": _window_passes(w, limit), "segments": w.segments} for w in full],
         "windows_skipped": skipped,
         "slow_frames": [slow_frame(t) for t in slow],
         "frames_over_budget": len(slow),
@@ -332,6 +331,7 @@ class Window(NamedTuple):
     start: int  # microseconds into the run
     frames: int  # frames ending in it
     wall_us: int  # their frame/walls' sum
+    segments: list[str]  # their segments, each once, in the order first met; "" for frames with none
 
 
 def _window_passes(window: Window, limit_us: int) -> bool:
@@ -430,9 +430,9 @@ def shown_timeline(run: ledger.Run, refresh_hz: float) -> tuple[list[Timed], lis
     return timed, cuts, stop, now if stopped_at is None else stopped_at
 
 
-def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], warmup_us: int,
+def _windows(timed: list[Timed], cuts: list[tuple[int, int]], warmup_us: int,
              end: int) -> tuple[list[Window], int]:
-    """The full one-second windows, and how many shorter ones were
+    """The full one-second windows of `timed`, and how many shorter ones were
     skipped. Windows are half-open, so a frame ending on a window's end
     belongs to the next (INV-8). The first starts when the warm-up ends,
     a new one after each full second and at the end of every cut frame
@@ -441,6 +441,7 @@ def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], war
     alone."""
     cuts = sorted(c for c in cuts if c[1] >= warmup_us)
     cut_ends = {cut_end for _, cut_end in cuts}
+    ends = [t.end for t in timed]
     full, skipped, start, i = [], 0, warmup_us, 0
     while start <= end:  # the frame ending at `end` opens a last, short window
         while i < len(cuts) and cuts[i][1] <= start:
@@ -458,6 +459,8 @@ def _windows(ends: list[int], walls: list[int], cuts: list[tuple[int, int]], war
             # frame itself, so that window takes the frames after it.
             first = (bisect_right if start in cut_ends else bisect_left)(ends, start)
             last = bisect_left(ends, window_end)
-            full.append(Window(start, last - first, sum(walls[first:last])))
+            held = timed[first:last]
+            segments = list(dict.fromkeys(ledger.frame_segment(t.rows) for t in held))
+            full.append(Window(start, len(held), sum(t.wall for t in held), segments))
             start = window_end
     return full, skipped

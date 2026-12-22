@@ -155,7 +155,7 @@ def _checks() -> list[tuple[str, Callable[[], bool]]]:
         ("the remainder subtracts depth-0 rows only", lambda: _gpu_figure(_report(_NESTED), "gpu_remainder") == 11.004),
         ("a window counts the frames ending inside it",
          lambda: _floor_windows(_QUARTERS)
-         == [{"start_s": 0.0, "frames": 3, "fps": 3, "mean_ms": 250.0, "pass": True}]),
+         == [{"start_s": 0.0, "frames": 3, "fps": 3, "mean_ms": 250.0, "pass": True, "segments": [""]}]),
         ("a compare of a run with itself passes, and a slower pass fails it",
          lambda: _compare_verdict(_GOOD) == "pass" and _compare_verdict(_GOOD.replace(b"5.250", b"6.250")) == "fail"),
         ("a bisect calls a value at the threshold good and one above it bad",

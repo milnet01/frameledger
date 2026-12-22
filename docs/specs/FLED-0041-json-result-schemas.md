@@ -241,7 +241,8 @@ an addition: no file ties a verdict to the absence of keys.
   is a list of strings or null, and in `compare`'s a list of strings.
 - **`floor`'s `windows` entries** gain `frames`, holding the value
   `fps` holds: the count of frames in the window. `fps` stays, and its
-  description calls it the older name.
+  description calls it the older name. They also gain `segments`, a
+  list of strings (FLED-0001 § 4.7, FLED-0136).
 - **`render.to_json` passes `allow_nan=False`.** A NaN or an infinity
   reaching it ends the command as a setup error does: a message on
   standard error, nothing on standard output, exit 3, or 128 under

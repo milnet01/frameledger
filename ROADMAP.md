@@ -3714,7 +3714,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 📋 [FLED-0136] **floor judged per segment kind.**
+- ✅ [FLED-0136] **floor judged per segment kind.**
   Vestige, 2026-12-15: a flythrough has segments, and one heavy room
   can fail while the run's other windows hide it. floor already takes
   --kind and --segment to judge one; this item is one verdict per kind
@@ -3733,6 +3733,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   flag and no verdict per segment: any failing window already fails the
   run, and the single-frame check catches a room shorter than a window.
   Vestige would use it once its flythrough logs write segments.
+  Shipped 2026-12-22: windows gain segments; no verdict changes. FLED-0001
+  § 4.7 (docs/specs/FLED-0001-run-file-format.md), INV-163.
   **Layman:** One heavy room failing its frame rate is caught, even when the rest of the run hides it.
   Kind: feature.
   Source: vestige-2026-12-15.

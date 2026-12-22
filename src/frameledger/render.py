@@ -22,6 +22,7 @@ MEASURE_WIDTH = 40  # a compare's measure column, unless a long verdict needs so
 STATIC_LINES = 20  # the text lists this many static facts; --json lists every one
 RUN_COLUMN = 8  # a run name's width in the text, as wide as tested-1; bisect widens it for tested-10 on
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
+WINDOW_SEGMENTS = 64  # a failing window's segments: what floor's three columns before it leave of WIDTH
 
 
 def _same(text: str) -> str:
@@ -303,15 +304,28 @@ def _floor_body(result: dict) -> list[Block]:
     failed = [w for w in floor["windows"] if not w["pass"]]
     if failed:
         blocks += [Table("Windows below the frame rate:",
-                         [Column("start s", 10, True), Column("frames", 8, True), Column("mean ms", 10, True)],
-                         [[f"{w['start_s']:.3f}", str(w["fps"]),
-                           "none" if w["mean_ms"] is None else f"{w['mean_ms']:.3f}"] for w in failed]), ""]
+                         [Column("start s", 10, True), Column("frames", 8, True), Column("mean ms", 10, True),
+                          Column("segments", fit=lambda named: _fit(visible(named), WINDOW_SEGMENTS))],
+                         [[f"{w['start_s']:.3f}", str(w["frames"]),
+                           "none" if w["mean_ms"] is None else f"{w['mean_ms']:.3f}", _window_segments(w)]
+                          for w in failed], text_layout=_failed_window_lines), ""]
     if floor["slow_frames"]:
         slow = sorted(floor["slow_frames"], key=lambda f: (-f["wall_ms"], f["frame"]))
         blocks.append(_frame_table("Frames over the budget, longest first:", slow[:SLOW_FRAMES]))
         if len(slow) > SLOW_FRAMES:
             blocks.append(f"  {len(slow) - SLOW_FRAMES} more: see --json.")
     return _trimmed(blocks)
+
+
+def _failed_window_lines(table: Table) -> list[str]:
+    """The table's columns, and a line when a segment list is cut. Text
+    alone says so: Markdown cuts nothing."""
+    cut = any(len(visible(row[-1])) > WINDOW_SEGMENTS for row in table.rows)
+    return _column_lines(table) + (["  Some segments are cut: see --json."] if cut else [])
+
+
+def _window_segments(window: dict) -> str:
+    return ", ".join(segment or "-" for segment in window["segments"]) or "none"
 
 
 def _compare_body(result: dict) -> list[Block]:

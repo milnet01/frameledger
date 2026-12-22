@@ -655,13 +655,18 @@ Windows: 1 of 2 one-second windows after the 2 s warm-up held 60 FPS; the slowes
 Frames: 1 of 179 after the warm-up took longer than the 16.667 ms budget; the longest was frame 200, 33.300 ms.
 
 Windows below the frame rate:
-     start s    frames     mean ms
-       3.000        59      16.883
+     start s    frames     mean ms  segments
+       3.000        59      16.883  view:1
 
 Frames over the budget, longest first:
        frame  segment                              wall ms  top pass
          200  view:1                                33.300  gpu/shadows
 ```
+
+A window below the frame rate names the segments its frames were in, so
+you know which view or room to look at. `none` means no frame ended in
+that window: one long frame ran through it, and a later window names
+its segment. `--json` names them for every window.
 
 `--allow-frames K` lets K frames go over the budget. The spec's
 [§ 4.7](specs/FLED-0001-run-file-format.md#47-the-010-commands) lists

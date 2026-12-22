@@ -70,6 +70,13 @@
               "pass": {
                 "type": "boolean",
                 "description": "Whether the window meets the floor."
+              },
+              "segments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The segments of the frames ending inside the window, each once, in the order first met; an empty string stands for frames with no segment. Empty for a window with no frame."
               }
             },
             "required": [
@@ -77,6 +84,7 @@
               "frames",
               "mean_ms",
               "pass",
+              "segments",
               "start_s"
             ],
             "description": "One window."

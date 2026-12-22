@@ -826,6 +826,14 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   second, and is reported as `frames`, and as `fps`, its older name.
   Their mean `frame/wall` is reported
   as `mean_ms`, or null when no frame ends in the window.
+- **A window's segments** are those of the frames that end in it
+  (§ 4.8), reported as `segments`: each once, in the order first met,
+  `""` for frames with no segment, and an empty list when no frame
+  ends in the window. The text's windows table, which lists the windows
+  that fail, names them: `-` for frames with no segment, `none` for a
+  window no frame ends in. A list too long for § 4.8's width is cut,
+  and a line says `--json` holds the rest. They change no verdict
+  (FLED-0136, agreed with Vestige 2026-12-22).
 - **A window passes** when the mean `frame/wall` of the frames ending
   in it is at most 1000/`--fps` ms rounded up to three places (16.667
   at 60, 6.945 at 144, 16.684 at 59.94), whatever `--budget-ms` is. Up,
@@ -904,7 +912,8 @@ than 100 columns. No meaning is carried by colour.
 ```
 
 `result` is the command's own. For `floor`:
-`{"windows": [{"start_s", "frames", "fps", "mean_ms", "pass"}], "windows_skipped",
+`{"windows": [{"start_s", "frames", "fps", "mean_ms", "pass",
+"segments"}], "windows_skipped",
 "slow_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
 "frames_over_budget", "allowed", "rows_dropped", "finished", "measure"}`. For `report`:
 `{"passes": [{"category", "name", "segment_kind", "depth", "median_ms",
@@ -5907,6 +5916,18 @@ breaks.
   *Breaks when:* `--top` given at its default beside `--frame` is
   taken, `--frame` explains only a slow frame, or a dropped wall is
   called one the file does not write.
+- **INV-163** — Each `floor` window names the segments of the frames
+  ending in it, once each and in the order first met, whether it passes
+  or fails; the text's windows table lists a failing window's only.
+  *Test:* `tests/test_floor.py::test_windows_name_their_segments`: a
+  segment met twice is named once, a frame ending exactly on a window's
+  end is named by the next window, and a window no frame ends in has an
+  empty list. `test_failing_windows_segments_in_text`: the failing
+  windows' rows name their segments, a long list is cut at 100 columns,
+  escaped control characters counted, and a line says so; the passing
+  windows' segments are not in the table.
+  *Breaks when:* a window names the segment of a frame it does not hold,
+  sorts or repeats them, or the windows table names a passing window's.
 
 ## 6. Failure modes
 
@@ -5987,6 +6008,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0133: INV-150 to INV-153.
 - FLED-0135: INV-154 to INV-157.
 - FLED-0134: INV-158 to INV-162.
+- FLED-0136: INV-163.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6212,6 +6234,7 @@ it on each release they pin.
 | INV-160 | `tests/test_explain.py::test_missing_row_counts_zero`, `tests/test_explain.py::test_no_gpu_result_is_not_zero`, `tests/test_explain.py::test_parent_by_file_order`, `tests/test_explain.py::test_ext_rows_apart`, `tests/test_explain.py::test_waits_are_depth_0` |
 | INV-161 | `tests/test_explain.py::test_of_which_chain`, `tests/test_explain.py::test_text_names_five_depth_0_rows`, `tests/test_explain.py::test_events_on_frame_and_before`, `tests/test_explain.py::test_no_depth_0_row_grew` |
 | INV-162 | `tests/test_explain.py::test_frame_and_top_refusals`, `tests/test_explain.py::test_generated_frame_and_unread_file`, `tests/test_explain.py::test_frame_explains_a_fast_frame`, `tests/test_explain.py::test_wall_unknown_under_generated_reading` |
+| INV-163 | `tests/test_floor.py::test_windows_name_their_segments`, `tests/test_floor.py::test_failing_windows_segments_in_text` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
