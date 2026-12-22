@@ -305,7 +305,7 @@ def _floor_body(result: dict) -> list[Block]:
     if failed:
         blocks += [Table("Windows below the frame rate:",
                          [Column("start s", 10, True), Column("frames", 8, True), Column("mean ms", 10, True),
-                          Column("segments", fit=lambda named: _fit(visible(named), WINDOW_SEGMENTS))],
+                          Column("segments", fit=_fitter(WINDOW_SEGMENTS))],
                          [[f"{w['start_s']:.3f}", str(w["frames"]),
                            "none" if w["mean_ms"] is None else f"{w['mean_ms']:.3f}", _window_segments(w)]
                           for w in failed], text_layout=_failed_window_lines), ""]
@@ -560,6 +560,9 @@ def _trimmed(blocks: list[Block]) -> list[Block]:
 
 
 def _fit(text: str, width: int) -> str:
+    """Cut as shown: an escape is wider than the character it stands for,
+    so it is made first (FLED-0147). `visible` changes nothing twice."""
+    text = visible(text)
     return text if len(text) <= width else text[: width - 3] + "..."
 
 
@@ -568,7 +571,9 @@ def _fitter(width: int) -> Callable[[str], str]:
 
 
 def _fit_left(text: str, width: int) -> str:
-    """Cut from the left, keeping the end, where a path names its map (§ 4.13)."""
+    """Cut from the left, keeping the end, where a path names its map
+    (§ 4.13); as shown, like `_fit`."""
+    text = visible(text)
     return text if len(text) <= width else "…" + text[-(width - 1):]
 
 

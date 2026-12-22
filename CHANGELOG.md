@@ -92,6 +92,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- A segment, scene, static fact or path holding control characters no
+  longer takes a table's row past 100 columns: a cell is cut as it is
+  shown, escapes included (FLED-0147).
+
 - `report --html`'s page prints its whole graph. It prints landscape,
   with the graph shrunk to the paper's width; the graph had been cut off
   at the paper's edge (FLED-0146).

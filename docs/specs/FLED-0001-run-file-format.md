@@ -1104,7 +1104,8 @@ code are the text's.
 Ants). A header value, a path or a static value is text from outside,
 and a line break in one printed a second line that could read
 "Warning: …". So every line of the plain text is cleaned where the
-lines are joined, and nowhere else:
+lines are joined. Only a table's cell or row is cleaned sooner, before
+it is cut to its width:
 
 - **Shown as an escape:** Unicode's control characters (U+0000 to
   U+001F, U+007F to U+009F), the line and paragraph separators U+2028
@@ -1157,8 +1158,10 @@ lines are joined, and nowhere else:
   to 500 characters: it can quote a line of a baseline file, not only
   the command line (Vestige, UT Ants).
 
-A cleaned cell is wider than the table laid it out, so such a table
-can pass 100 columns.
+A table's cell is cut as it is shown, its escapes counted, so an escape
+takes no row past 100 columns (FLED-0147). The title over a table is
+shown whole, as a sentence is, and `check`'s tables cut nothing, so
+those can be wider.
 
 ### 4.9 Trust warnings
 
@@ -4943,7 +4946,10 @@ breaks.
   budget file's long field, and a long `scene` the budgets were not set
   for. Under `--by-scene`, a long scene name is cut in each sentence
   and whole in `--json`. In Markdown each listed character
-  becomes a space, and a joiner prints as written.
+  becomes a space, and a joiner prints as written. With 30 U+0001 in a
+  segment, a scene and a static key, no table row of `report`,
+  `floor`, `survey` or `compare`, by scene or not, is over 100
+  columns.
   *Test:* `tests/test_plain_text.py::test_header_text_cannot_forge_or_flood_a_line`,
   and beside it `test_path_text_cannot_forge_a_line`,
   `test_each_kind_of_unprinted_character_is_shown`,
@@ -4952,7 +4958,8 @@ breaks.
   `test_baseline_warnings_quote_header_strings`,
   `test_a_baseline_file_cannot_forge_or_flood_standard_error`,
   `test_a_budget_file_cannot_flood_a_line`,
-  `test_a_scene_name_cannot_flood_a_sentence` and
+  `test_a_scene_name_cannot_flood_a_sentence`,
+  `test_no_table_row_is_widened_by_an_escape` and
   `test_markdown_makes_each_unprinted_character_a_space`.
   *Breaks when:* text from a run file or a path starts a line of its
   own, reaches the terminal as a control or direction character, or
@@ -6211,7 +6218,7 @@ it on each release they pin.
 | INV-107 | `tests/test_machine_state.py::test_cpu_clock_differs`, `tests/test_machine_state.py::test_temperature_differs` |
 | INV-108 | `tests/test_survey.py::test_table_names_a_shared_directory_once` |
 | INV-109 | `tests/test_compare.py::test_outlier_run`, `tests/test_compare_variants.py::test_base_outlier_is_named_once` |
-| INV-110 | `tests/test_plain_text.py::test_header_text_cannot_forge_or_flood_a_line`, `tests/test_plain_text.py::test_path_text_cannot_forge_a_line` (not on Windows, which cannot name its files), `tests/test_plain_text.py::test_path_text_is_escaped_with_no_file`, `tests/test_plain_text.py::test_a_windows_path_keeps_its_backslashes_single`, `tests/test_plain_text.py::test_each_kind_of_unprinted_character_is_shown`, `tests/test_plain_text.py::test_joining_characters_print_as_written`, `tests/test_plain_text.py::test_no_header_string_forges_or_floods`, `tests/test_plain_text.py::test_baseline_warnings_quote_header_strings`, `tests/test_plain_text.py::test_a_baseline_file_cannot_forge_or_flood_standard_error`, `tests/test_plain_text.py::test_a_budget_file_cannot_flood_a_line`, `tests/test_plain_text.py::test_a_scene_name_cannot_flood_a_sentence`, `tests/test_plain_text.py::test_markdown_makes_each_unprinted_character_a_space` |
+| INV-110 | `tests/test_plain_text.py::test_header_text_cannot_forge_or_flood_a_line`, `tests/test_plain_text.py::test_path_text_cannot_forge_a_line` (not on Windows, which cannot name its files), `tests/test_plain_text.py::test_path_text_is_escaped_with_no_file`, `tests/test_plain_text.py::test_a_windows_path_keeps_its_backslashes_single`, `tests/test_plain_text.py::test_each_kind_of_unprinted_character_is_shown`, `tests/test_plain_text.py::test_joining_characters_print_as_written`, `tests/test_plain_text.py::test_no_header_string_forges_or_floods`, `tests/test_plain_text.py::test_baseline_warnings_quote_header_strings`, `tests/test_plain_text.py::test_a_baseline_file_cannot_forge_or_flood_standard_error`, `tests/test_plain_text.py::test_a_budget_file_cannot_flood_a_line`, `tests/test_plain_text.py::test_a_scene_name_cannot_flood_a_sentence`, `tests/test_plain_text.py::test_no_table_row_is_widened_by_an_escape`, `tests/test_plain_text.py::test_markdown_makes_each_unprinted_character_a_space` |
 | INV-111 | `tests/test_presentmon.py::test_capture_becomes_a_run`, `tests/test_presentmon.py::test_commands_read_an_import`, `tests/test_presentmon.py::test_zero_between_presents`, `tests/test_presentmon.py::test_start_order`, `tests/test_presentmon.py::test_a_bom_and_crlf_are_read` |
 | INV-112 | `tests/test_presentmon.py::test_refusals`, `tests/test_presentmon.py::test_an_existing_run_is_kept`, `tests/test_presentmon.py::test_a_run_made_during_the_import_is_kept`, `tests/test_presentmon.py::test_picking_a_process_and_swap_chain` |
 | INV-113 | `tests/test_presentmon.py::test_header` |

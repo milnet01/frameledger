@@ -3835,11 +3835,13 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: fix.
   Source: frameledger-2026-12-22.
 
-- 📋 [FLED-0147] **A name holding control characters can widen a text table past 100 columns.**
+- ✅ [FLED-0147] **A name holding control characters can widen a text table past 100 columns.**
   Found 2026-12-22 by the review of FLED-0136: the text cuts a cell to its
   width, then writes each control character as an escape such as \x01,
   which is longer. floor's windows table is fixed (FLED-0136); the other
   cells cut by render._fitter are not. FLED-0001 § 4.8 allows 100.
+  Shipped 2026-12-23: a cell is cut as shown, escapes counted. FLED-0001
+  § 4.8 (docs/specs/FLED-0001-run-file-format.md), INV-110.
   **Layman:** Reports with odd characters in a name still fit the screen.
   Kind: fix.
   Source: frameledger-2026-12-22.

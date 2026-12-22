@@ -233,6 +233,36 @@ def test_a_scene_name_cannot_flood_a_sentence(capsys, tmp_path):
     assert HOSTILE in [scene["scene"] for scene in out["result"]["scenes"]]
 
 
+def test_no_table_row_is_widened_by_an_escape(capsys, tmp_path):
+    """INV-110: a table's cell is cut as it is shown, escapes included, so
+    names of control characters leave each row within 100 columns. Rows are
+    indented; the title over them is not, and is shown whole."""
+    name = "\x01" * 30  # 30 characters, 120 as shown
+
+    def named(text: str) -> str:
+        return text.replace("view:1", f"{name}:1")
+
+    def runs(label: str, texts: list[str]) -> list[str]:
+        return write_runs(tmp_path, label, [named(text) for text in texts])
+
+    # A second segment kind puts the kind in compare's names; a pass in the new runs alone is unmatched.
+    olds = runs("old", old([10.0] * 3, static={name: "a"}, spots=120))
+    news = runs("new", new([alike(14.0) | {("gpu", "added"): 1.0}] * 3, static={name: "b"}, spots=120))
+    files = Files(tmp_path)
+    scenes = [[files.write(named(Path(p).read_text(encoding="utf-8"))) for p in files.runs(name, [value] * 3)]
+              for value in (10.0, 14.0)]
+    for args in (["report", olds[0]],
+                 ["floor", olds[0], "--fps", "90", "--warmup-s", "0"],
+                 ["survey", *olds, "--fps", "60", "--warmup-s", "0"],
+                 ["compare", "--old", *olds, "--new", *news],
+                 ["compare", "--old", *olds, "--new", *news, "--measure", "gpu/opaque"],
+                 ["compare", "--by-scene", "--old", *scenes[0], "--new", *scenes[1]]):
+        cli.main(args)
+        lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")]
+        assert any("\\x01" in line for line in lines), args[0]
+        assert all(len(line) <= 100 for line in lines), (args[0], max(lines, key=len))
+
+
 def test_markdown_makes_each_unprinted_character_a_space(capsys, tmp_path):
     """INV-110: Markdown has plain text's list (FLED-0073). A direction
     mark in a pull-request comment would reorder a sentence as rendered."""
