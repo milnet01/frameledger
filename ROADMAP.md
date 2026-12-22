@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=144 -->
+<!-- ants-roadmap-id-high-water: FLED=145 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3725,6 +3725,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   that report goes per segment.
   2026-12-22: planned; the user named it next. First step is the check
   above: does floor --kind per call already answer it.
+  2026-12-22, checked: floor has no --kind and no --segment, so the two
+  notes above saying it does are wrong. Asked Vestige what is still
+  needed.
+  2026-12-22, design agreed by Vestige: each window names the segments
+  it covers, in the text on failing windows only, in JSON on all. No new
+  flag and no verdict per segment: any failing window already fails the
+  run, and the single-frame check catches a room shorter than a window.
+  Vestige would use it once its flythrough logs write segments.
   **Layman:** One heavy room failing its frame rate is caught, even when the rest of the run hides it.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3798,3 +3806,12 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** The report says when most of a slow frame is time the game did not measure, so nobody blames the wrong part.
   Kind: enhancement.
   Source: doom-ants-2026-12-22.
+
+- 📋 [FLED-0145] **The report page's graph is unreadable when the browser forces dark mode.**
+  Found 2026-12-22 taking v0.9.0's page with Chrome's forced dark mode
+  (WebContentsForceDark): the page turns dark, but the graph's axis
+  labels, segment names and line stay dark on dark. Give the page its own
+  dark colours, or opt out with color-scheme.
+  **Layman:** People who make every web page dark can still read the graph and its labels.
+  Kind: fix.
+  Source: frameledger-2026-12-22.
