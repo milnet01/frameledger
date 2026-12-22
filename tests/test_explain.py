@@ -221,6 +221,20 @@ def test_text_names_five_depth_0_rows(tmp_path, capsys):
     assert line.startswith("Frame 30 in view:1 took 30.000 ms, against a median of 16.000 ms over 60 neighbours: ")
 
 
+def test_no_depth_0_row_grew(tmp_path, capsys):
+    """INV-161: with no depth-0 row grown the text says no single row shows
+    where the excess went, and never that no row grew when a nested one
+    did; a frame no slower than its neighbours has no excess to place
+    (UT Ants, 2026-12-22)."""
+    frames = steady(81, f30=frame(51.1), f60=frame(40.0, {("gpu", "decals", 1): 2.0}))
+    path = put(tmp_path, frames)
+    none = "no depth-0 row compared grew by 0.100 ms or more"
+    out = text(capsys, path)
+    assert f"{none}, so no single row shows where its extra 35.100 ms went." in out
+    assert f"{none}, so no single row shows where its extra 24.000 ms went; 1 more row in --json." in out
+    assert f"{none}." in text(capsys, path, "--frame", "10")
+
+
 def test_events_on_frame_and_before(tmp_path, capsys):
     """INV-161: every event row on the frame and on the frame numbered one
     less, apart, cut included; none from the frame after, nor across a hole."""

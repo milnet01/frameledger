@@ -3433,7 +3433,9 @@ output. It reads frames as § 4.20 says: by default, the application's.
   `(of which gpu/cascade3 +5.800)`: from the depth-0 row, step each
   time to the child that grew most, while that child grew by more than
   half the depth-0 row's growth. So no millisecond is counted twice
-  (Vestige, DOOM Ants). Then the frame's events, those of the frame
+  (Vestige, DOOM Ants). With no depth-0 row listed, the line says none
+  compared grew by 0.100 ms, and, where the excess is 0.100 ms or more,
+  that no single row shows where it went (UT Ants). Then the frame's events, those of the frame
   before, and how many more listed rows `--json` holds. Milliseconds
   have three places.
 - **Bounds:** `--top` a whole number from 1 to 1000, default 10;
@@ -5877,16 +5879,20 @@ breaks.
 - **INV-161** — The text names up to five depth-0 rows per frame, each
   with the deepest row under it holding more than half its growth, the
   events on the frame and on the frame before, and how many more rows
-  `--json` holds.
+  `--json` holds. With no such row, it says no single row shows where
+  the excess went.
   *Test:* `tests/test_explain.py::test_of_which_chain`: 6 ms under
   shadows, 5 of it in cascade3 and 2.8 in cull below it, names cascade3;
   a child holding exactly half is not named.
   `test_text_names_five_depth_0_rows`: of seven, five are named and two
   counted. `test_events_on_frame_and_before`: the frame's events, cut
   included, and the frame before's, never the frame after's or across
-  a hole.
+  a hole. `test_no_depth_0_row_grew`: a slow frame whose rows are flat,
+  and one where only a nested row grew, each give the excess no
+  single row shows.
   *Breaks when:* the chain steps on half of the child above, a child at
-  exactly half is named, or the events come from another frame.
+  exactly half is named, the events come from another frame, or the
+  text says no row grew where only a nested one did.
 - **INV-162** — `--frame K` explains frame K whatever its time; `--top`
   with `--frame`, a `--top` outside 1 to 1000, and a `--frame` naming
   no frame, one with no wall or a generated one are exit 3 with nothing
@@ -6204,7 +6210,7 @@ it on each release they pin.
 | INV-158 | `tests/test_explain.py::test_neighbours_clipped_at_segment_edge`, `tests/test_explain.py::test_cut_frames_are_not_neighbours`, `tests/test_explain.py::test_too_few_neighbours` |
 | INV-159 | `tests/test_explain.py::test_one_and_a_half_times_is_not_slow`, `tests/test_explain.py::test_even_count_median`, `tests/test_explain.py::test_ties_and_top` |
 | INV-160 | `tests/test_explain.py::test_missing_row_counts_zero`, `tests/test_explain.py::test_no_gpu_result_is_not_zero`, `tests/test_explain.py::test_parent_by_file_order`, `tests/test_explain.py::test_ext_rows_apart`, `tests/test_explain.py::test_waits_are_depth_0` |
-| INV-161 | `tests/test_explain.py::test_of_which_chain`, `tests/test_explain.py::test_text_names_five_depth_0_rows`, `tests/test_explain.py::test_events_on_frame_and_before` |
+| INV-161 | `tests/test_explain.py::test_of_which_chain`, `tests/test_explain.py::test_text_names_five_depth_0_rows`, `tests/test_explain.py::test_events_on_frame_and_before`, `tests/test_explain.py::test_no_depth_0_row_grew` |
 | INV-162 | `tests/test_explain.py::test_frame_and_top_refusals`, `tests/test_explain.py::test_generated_frame_and_unread_file`, `tests/test_explain.py::test_frame_explains_a_fast_frame`, `tests/test_explain.py::test_wall_unknown_under_generated_reading` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |

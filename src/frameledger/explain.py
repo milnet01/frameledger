@@ -235,7 +235,13 @@ def _explained(run: ledger.Run, judged: Judged, segments: dict[int, str]) -> tup
         deepest = of_which(top, grown)
         named.append(top.label() + (f" (of which {deepest.label()})" if deepest else ""))
         shown |= {(top.category, top.name)} | ({(deepest.category, deepest.name)} if deepest else set())
-    line += f": {', '.join(named)}" if named else f": no row grew by {run_report.ms(LISTED_MS):.3f} ms or more"
+    if named:
+        line += f": {', '.join(named)}"
+    else:
+        line += f": no depth-0 row compared grew by {run_report.ms(LISTED_MS):.3f} ms or more"
+        excess = judged.wall - judged.median
+        if excess >= LISTED_MS:
+            line += f", so no single row shows where its extra {run_report.ms(excess):.3f} ms went"
     if events:
         line += f"; events: {_events_text(events)}"
     if before:

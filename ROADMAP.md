@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=141 -->
+<!-- ants-roadmap-id-high-water: FLED=144 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3337,8 +3337,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: fix.
   Source: doom-ants-files-2026-12-15.
 
-- 💭 [FLED-0140] **Read big runs faster and in less memory.**
+- 📋 [FLED-0140] **Read big runs faster and in less memory.**
   Measured 2026-12-17 (load average 2.7, so rough): 50,000-frame runs, 8.8 MB each. report 1.7 s, 136 MB; compare of three against three 9.4 s, 524 MB peak. cProfile: about 80% of compare's time is reading rows (ledger._read_row, _field_problem's per-field regex). Memory is one object per row, about ten times the file size. Kept exact: every check a row passes today, and every verdict. Refute: rerun perf numbers on an idle machine.
+  2026-12-22: planned; measured, and nothing it waits on.
   **Layman:** Long runs load in a fraction of the time and memory, with the same answers.
   Kind: perf.
   Source: frameledger-2026-12-17.
@@ -3670,7 +3671,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 🚧 [FLED-0134] **Explain a slow frame: the rows that grew most, and its events.**
+- ✅ [FLED-0134] **Explain a slow frame: the rows that grew most, and its events.**
   Vestige, 2026-12-15: finding why a frame was slow took gdb and
   strace. For each slow frame, the rows that grew most against the
   median of nearby frames ("gpu/shadows +6.1 ms, cpu/upload +2.0 ms")
@@ -3684,6 +3685,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   grown from 0.100 ms with an "of which" child, events on the frame and
   the one before, and recommended event names in § 4.4. UT Ants asked by
   inbox. review-code on the built code, folded.
+  2026-12-22: all three engines clear on the built command; Vestige and
+  DOOM Ants ran it on real runs. UT Ants' note folded: with no depth-0
+  row grown, the text says the rows do not show where the time went.
+  Follow-ups: FLED-0142, FLED-0143, FLED-0144.
   **Layman:** Each slow frame names what took longer than usual, such as shadows or an upload, so finding the cause needs no debugger.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3709,7 +3714,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-12-15.
 
-- 💭 [FLED-0136] **floor judged per segment kind.**
+- 📋 [FLED-0136] **floor judged per segment kind.**
   Vestige, 2026-12-15: a flythrough has segments, and one heavy room
   can fail while the run's other windows hide it. floor already takes
   --kind and --segment to judge one; this item is one verdict per kind
@@ -3718,6 +3723,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Rank 2026-12-15: last and low (Vestige): floor --kind already judges
   one kind per call, so it can be scripted today. Fold into FLED-0134 if
   that report goes per segment.
+  2026-12-22: planned; the user named it next. First step is the check
+  above: does floor --kind per call already answer it.
   **Layman:** One heavy room failing its frame rate is caught, even when the rest of the run hides it.
   Kind: feature.
   Source: vestige-2026-12-15.
@@ -3762,3 +3769,32 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** The guide walks through testing one change: two builds, run in turn, ending in compare's verdict.
   Kind: doc.
   Source: ut-ants-2026-12-15.
+
+- 📋 [FLED-0142] **explain leaves out or marks warm-up frames.**
+  Vestige, 2026-12-22, on real runs: 3 of 3 slow frames in one run were
+  frames 0 to 2, start-up, which crowd mid-run hitches out of --top.
+  Mark the frames inside a warm-up, or take --warmup-s as floor does.
+  **Layman:** Slow frames while a game is still starting no longer hide the stutters that happen during play.
+  Kind: enhancement.
+  Source: vestige-2026-12-22.
+
+- 📋 [FLED-0143] **explain names the frame before's GPU work when fence_wait grew.**
+  DOOM Ants, 2026-12-22: with frames_in_flight 2 a fence_wait pays for
+  the GPU work of the frame before, but explain names only the slow
+  frame's own GPU rows. In its d0642/b6/time/start-base-3.csv, frame
+  854's fence_wait of 81.317 ms matches frame 853's gpu_span of 81.648;
+  854's own is 46.200. Name the frame before's grown gpu rows, or its
+  gpu_span.
+  **Layman:** When a frame was slow because it waited for the previous one, the report says which earlier work it waited for.
+  Kind: enhancement.
+  Source: doom-ants-2026-12-22.
+
+- 📋 [FLED-0144] **explain says how much of a slow frame no row accounts for.**
+  DOOM Ants, 2026-12-22, widening UT Ants' note: an ExperiRays frame is
+  115 ms over and its rows name about 9 ms; the rest lies outside
+  cpu_span and nothing says so. FLED-0134 says it only when no depth-0
+  row grew. Settle first what counts as accounted for: cpu and gpu rows
+  overlap in time, so their growths cannot simply be summed.
+  **Layman:** The report says when most of a slow frame is time the game did not measure, so nobody blames the wrong part.
+  Kind: enhancement.
+  Source: doom-ants-2026-12-22.

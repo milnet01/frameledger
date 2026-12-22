@@ -2,8 +2,8 @@
 
 ## Where this project is
 
-**State:** 5 — Building FLED-0134.
-**In flight:** FLED-0134, explain a slow frame. FLED-0015 waits on FLED-0014, the engines' own work. FLED-0116 stays queued (the owner, 2026-12-03).
+**State:** 4 — Between items.
+**In flight:** nothing. FLED-0015 waits on FLED-0014, the engines' own work. FLED-0116 stays queued (the owner, 2026-12-03).
 
 > Keep these two lines true, and no `Next:` line. Why:
 > `~/.claude/workflow.md` § 1, *State 5 has no sub-states*.
