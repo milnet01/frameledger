@@ -3822,11 +3822,15 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: fix.
   Source: frameledger-2026-12-22.
 
-- 📋 [FLED-0146] **The report page's graph is cut off when printed.**
+- ✅ [FLED-0146] **The report page's graph is cut off when printed.**
   Found 2026-12-22 printing the page from Chrome for FLED-0145: the graph
   is 75rem wide in a box that scrolls sideways, so A4 paper holds only its
   left part and shows a scroll bar. Fit it to the paper under
   @media print.
+  Shipped 2026-12-23: the page prints landscape, with the graph shrunk to
+  the paper's width. FLED-0001 § 4.21
+  (docs/specs/FLED-0001-run-file-format.md), INV-130. Seen printed from
+  Chrome and Firefox. A table wider than the paper is still cut off.
   **Layman:** Printing a report shows the whole graph, not just its left side.
   Kind: fix.
   Source: frameledger-2026-12-22.

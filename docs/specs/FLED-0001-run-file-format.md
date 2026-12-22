@@ -3301,6 +3301,12 @@ replacing the 20 px default the engines had agreed.
   the page alone: one left the graph's labels dark on dark. Where the
   browser darkens pages but asks for light, the page stays light
   (FLED-0145).
+- **In print the graph fits the paper**, which cannot scroll: the page
+  is landscape, and a graph wider than the paper shrinks to its width,
+  keeping its shape. Its labels and lines shrink with it, below the
+  sizes this section gives for the screen, and the switch grows only the
+  sentences and tables. A table wider than the paper is cut off
+  (FLED-0146).
 
 ### 4.22 A quiet GPU before a run
 
@@ -5364,7 +5370,8 @@ breaks.
   style sheet leaves the root text at the browser's size. Every length
   with a unit in the style sheet, and the graph's width and height,
   are in `em` or `rem`, the width 75rem over a 1200-unit view box;
-  nothing in the page is in `px`. No label in the graph sets a font
+  nothing in the page is in `px`. In print alone the graph is at most
+  100% of the paper's width, on a landscape page, its shape kept. No label in the graph sets a font
   size of its own, by a style rule or an attribute. The data line, the budget line and the markers'
   outlines are at least 2 units wide. The graph's box scrolls
   sideways. A "Larger text and lines" checkbox with its label is first
@@ -5378,8 +5385,11 @@ breaks.
   grid lines.
   *Test:* `tests/test_html.py::test_normal_vision_first`,
   `tests/test_html.py::test_larger_text_and_lines`,
-  `tests/test_html.py::test_contrast`.
-  *Breaks when:* the default text is set larger, the switch needs
+  `tests/test_html.py::test_contrast`,
+  `tests/test_html.py::test_printed_graph_fits_the_paper`. How the
+  printed page looks was seen by hand in Chrome and Firefox, 2026-12-23.
+  *Breaks when:* the default text is set larger, the printed graph is
+  cut off at the paper's edge, the switch needs
   script or `prefers-contrast: more` changes nothing, a length is in
   `px`, a line is under 2 units, or a colour falls under its contrast,
   one set as an SVG attribute included.
@@ -6221,7 +6231,7 @@ it on each release they pin.
 | INV-127 | `tests/test_html.py::test_graph_of_a_run`, `tests/test_html.py::test_band_labels`, `tests/test_html.py::test_markers`, `tests/test_html.py::test_budget_line`, `tests/test_html.py::test_a_missing_wall_stops_the_graph`, `tests/test_html.py::test_generated_frames_on_the_graph`, `tests/test_html.py::test_no_graph_without_walls` |
 | INV-128 | `tests/test_html.py::test_long_runs_in_columns` |
 | INV-129 | `tests/test_html.py::test_outside_text_is_escaped` |
-| INV-130 | `tests/test_html.py::test_normal_vision_first`, `tests/test_html.py::test_larger_text_and_lines`, `tests/test_html.py::test_contrast` |
+| INV-130 | `tests/test_html.py::test_normal_vision_first`, `tests/test_html.py::test_larger_text_and_lines`, `tests/test_html.py::test_contrast`, `tests/test_html.py::test_printed_graph_fits_the_paper` |
 | INV-131 | `tests/test_html.py::test_band_cap`, `tests/test_html.py::test_the_band_list_is_cut`, `tests/test_html.py::test_no_band_list_without_segments` |
 | INV-132 | `tests/test_noisy_run.py::test_noisy_run`, `tests/test_noisy_run.py::test_short_kind_is_unjudged`, `tests/test_noisy_run.py::test_segments_of_a_kind_are_pooled`, `tests/test_noisy_run.py::test_generated_frames`, `tests/test_noisy_run.py::test_base_run_is_named_once`, `tests/test_noisy_run.py::test_only_compare_judges_it` |
 | INV-133 | `tests/test_html.py::test_page_replaces_only_a_page` |

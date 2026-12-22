@@ -404,10 +404,13 @@ def _named(colours: dict[str, str]) -> str:
 _LARGER_RULE = "font-size:1.25rem;" + _named(_LARGER)
 # No px anywhere: a length in the style sheet is in em or rem, and one
 # with no unit, on an SVG shape, is in view-box units. No rule sets a font
-# size but the larger one, so every label in the graph is the page's text
-# size. This is an f-string: a rule's own braces are doubled. The dark rules
-# come last, so they win over the light ones; they set no size. They are for
-# the screen: printed without its background, pale text would be lost.
+# size but the larger one, so on screen every label in the graph is the
+# page's text size. This is an f-string: a rule's own braces are doubled.
+# The dark rules come after the light ones, so they win; they set no size.
+# They are for the screen: printed without its background, pale text would
+# be lost. The print rules fit the graph to the paper, which cannot scroll;
+# landscape keeps its labels as large as they can be (FLED-0146). Tables
+# keep their boxes: let out of them, a wide one makes Chrome shrink the page.
 _STYLE = f""":root{{color-scheme:only light;{_named(_USUAL)}}}
 :root:has(#larger:checked){{{_LARGER_RULE}}}
 @media (prefers-contrast:more){{:root{{{_LARGER_RULE}}}}}
@@ -436,6 +439,8 @@ table{{border-collapse:collapse;font-family:ui-monospace,Menlo,Consolas,"DejaVu 
 caption{{text-align:left;font-family:system-ui,sans-serif;font-weight:600;padding-bottom:0.25rem}}
 th,td{{padding:0.125rem 0.75rem;text-align:left;white-space:pre;border-bottom:0.0625rem solid var(--grid)}}
 .number{{text-align:right}}
+@media print{{@page{{size:landscape}}
+svg{{max-width:100%;height:auto}}}}
 """
 
 # How every page starts, in every version: is_page reads it, so a change

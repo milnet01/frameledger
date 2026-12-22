@@ -29,6 +29,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CHARACTER_EM = 0.7  # § 4.21: the width a label is given for each character
 LARGER = ":root:has(#larger:checked)"
 MORE_CONTRAST = "@media (prefers-contrast:more)"
+PRINT = "@media print{"
 DARK = "@media screen and (prefers-color-scheme:dark){"
 DARK_MORE_CONTRAST = "@media screen and (prefers-color-scheme:dark) and (prefers-contrast:more){"
 
@@ -732,7 +733,8 @@ def test_normal_vision_first(capsys, tmp_path):
     sheet, graph = style_sheet(page), Graph(page)
     assert "font-size" not in rule(sheet, ":root")
     assert not re.search(r"(?:^|[{},])\s*(?:html|body)\s*\{[^}]*font-size", sheet)
-    colourless = re.sub(r"#[0-9a-f]{6}\b", "", sheet)
+    # The one other unit is the print rules' 100%, the paper's width.
+    colourless = re.sub(r"#[0-9a-f]{6}\b", "", sheet).replace("max-width:100%", "")
     units = set(re.findall(r"\d([a-z%]+)", colourless))
     assert units and units <= {"em", "rem"}
     assert not re.search(r"\dpx", page)
@@ -758,6 +760,19 @@ def test_larger_text_and_lines(capsys, tmp_path):
     assert ET.fromstring(page).find("body")[0].get("id") == "larger" and "<script" not in page
     assert "font-size:1.25rem" in rule(sheet, LARGER)
     assert "font-size:1.25rem" in rule(sheet[sheet.index(MORE_CONTRAST):], ":root")
+
+
+def test_printed_graph_fits_the_paper(capsys, tmp_path):
+    """INV-130: in print the page is landscape, and the graph shrinks to
+    the paper's width, keeping its shape. No rule follows the print ones,
+    so none undoes them."""
+    sheet = style_sheet(write_page(capsys, tmp_path, hundred(), "--fps", "60"))
+    assert PRINT in sheet
+    _usual, printed = sheet.split(PRINT)
+    assert printed.rstrip().endswith("}}") and printed.count("}}") == 1  # the block's own end
+    assert "size:landscape" in rule(printed, "@page")
+    graph = rule(printed, "svg")
+    assert "max-width:100%" in graph and "height:auto" in graph
 
 
 def luminance(colour: str) -> float:

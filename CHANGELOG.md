@@ -92,6 +92,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `report --html`'s page prints its whole graph. It prints landscape,
+  with the graph shrunk to the paper's width; the graph had been cut off
+  at the paper's edge (FLED-0146).
+
 - `report --html`'s page is readable in dark mode. It has dark colours
   of its own for a system set to dark, at the same contrast, and tells a
   browser that darkens every page to leave it alone; Chrome's forced
