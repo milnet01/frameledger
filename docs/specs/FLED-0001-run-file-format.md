@@ -3294,6 +3294,13 @@ replacing the 20 px default the engines had agreed.
   the usual default, so the graph and everything in it grows by 1.25
   too. Every contrast named above is then at least 7:1, and grid lines
   at least 3:1. The same applies under `prefers-contrast: more`.
+- **The page has dark colours of its own**, used on screen under
+  `prefers-color-scheme: dark` and never in print, at the same contrasts, the switch and
+  `prefers-contrast: more` included. Each set names its scheme with
+  `color-scheme: only`, so a browser that darkens pages itself leaves
+  the page alone: one left the graph's labels dark on dark. Where the
+  browser darkens pages but asks for light, the page stays light
+  (FLED-0145).
 
 ### 4.22 A quiet GPU before a run
 
@@ -5929,6 +5936,18 @@ breaks.
   *Breaks when:* a window names the segment of a frame it does not hold,
   sorts or repeats them, or the windows table names a passing window's.
 
+- **INV-164** — On screen under `prefers-color-scheme: dark` the page sets every
+  colour of INV-130 again, on a background of relative luminance under
+  0.02, and each meets INV-130's contrasts: by default, under the
+  switch and under `prefers-contrast: more`. The root's
+  `color-scheme` is `only light`, and `only dark` with the dark
+  colours.
+  *Test:* `tests/test_html.py::test_dark_colours`. How a browser that
+  darkens pages draws it was seen by hand in Chrome with
+  `WebContentsForceDark`, 2026-12-22; nothing here checks that.
+  *Breaks when:* a colour has no dark value, a dark pair falls under its
+  contrast, or a scheme loses its `only`.
+
 ## 6. Failure modes
 
 - **A run with no frames**, a header and a close line alone, is judged
@@ -6009,6 +6028,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0135: INV-154 to INV-157.
 - FLED-0134: INV-158 to INV-162.
 - FLED-0136: INV-163.
+- FLED-0145: INV-164.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6235,6 +6255,7 @@ it on each release they pin.
 | INV-161 | `tests/test_explain.py::test_of_which_chain`, `tests/test_explain.py::test_text_names_five_depth_0_rows`, `tests/test_explain.py::test_events_on_frame_and_before`, `tests/test_explain.py::test_no_depth_0_row_grew` |
 | INV-162 | `tests/test_explain.py::test_frame_and_top_refusals`, `tests/test_explain.py::test_generated_frame_and_unread_file`, `tests/test_explain.py::test_frame_explains_a_fast_frame`, `tests/test_explain.py::test_wall_unknown_under_generated_reading` |
 | INV-163 | `tests/test_floor.py::test_windows_name_their_segments`, `tests/test_floor.py::test_failing_windows_segments_in_text` |
+| INV-164 | `tests/test_html.py::test_dark_colours`; a browser that darkens pages: **`Partial:`** opened by hand, nothing here |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

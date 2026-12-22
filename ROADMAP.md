@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=145 -->
+<!-- ants-roadmap-id-high-water: FLED=147 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3809,11 +3809,33 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: enhancement.
   Source: doom-ants-2026-12-22.
 
-- 📋 [FLED-0145] **The report page's graph is unreadable when the browser forces dark mode.**
+- ✅ [FLED-0145] **The report page's graph is unreadable when the browser forces dark mode.**
   Found 2026-12-22 taking v0.9.0's page with Chrome's forced dark mode
   (WebContentsForceDark): the page turns dark, but the graph's axis
   labels, segment names and line stay dark on dark. Give the page its own
   dark colours, or opt out with color-scheme.
+  Shipped 2026-12-22: the page has its own dark colours on screen, and
+  opts out of a browser's own darkening. FLED-0001 § 4.21
+  (docs/specs/FLED-0001-run-file-format.md), INV-164. Seen in Chrome,
+  forced dark and not, and in Firefox set to dark.
   **Layman:** People who make every web page dark can still read the graph and its labels.
+  Kind: fix.
+  Source: frameledger-2026-12-22.
+
+- 📋 [FLED-0146] **The report page's graph is cut off when printed.**
+  Found 2026-12-22 printing the page from Chrome for FLED-0145: the graph
+  is 75rem wide in a box that scrolls sideways, so A4 paper holds only its
+  left part and shows a scroll bar. Fit it to the paper under
+  @media print.
+  **Layman:** Printing a report shows the whole graph, not just its left side.
+  Kind: fix.
+  Source: frameledger-2026-12-22.
+
+- 📋 [FLED-0147] **A name holding control characters can widen a text table past 100 columns.**
+  Found 2026-12-22 by the review of FLED-0136: the text cuts a cell to its
+  width, then writes each control character as an escape such as \x01,
+  which is longer. floor's windows table is fixed (FLED-0136); the other
+  cells cut by render._fitter are not. FLED-0001 § 4.8 allows 100.
+  **Layman:** Reports with odd characters in a name still fit the screen.
   Kind: fix.
   Source: frameledger-2026-12-22.

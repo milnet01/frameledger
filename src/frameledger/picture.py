@@ -386,6 +386,14 @@ _USUAL = {"paper": "#ffffff", "ink": "#1a1a1a", "line": "#0b3d91", "budget": "#8
 # and grid lines 3:1.
 _LARGER = {"ink": "#000000", "line": "#000000", "budget": "#000000", "marker": "#000000",
            "band-edge": "#000000", "grid": "#767676"}
+# The same two sets where the browser asks for dark, at the same contrasts
+# (INV-164). Each names its scheme with "only", which stops a browser that
+# darkens pages itself: it darkened the background and left the graph's
+# text dark (FLED-0145).
+_DARK = {"paper": "#121212", "ink": "#e8e8e8", "line": "#8ab4f8", "budget": "#f28b82", "marker": "#e8e8e8",
+         "band-edge": "#8a8a8a", "band-fill": "#3a3a3a", "grid": "#3a3a3a"}
+_DARK_LARGER = {"ink": "#ffffff", "line": "#ffffff", "budget": "#ffffff", "marker": "#ffffff",
+                "band-edge": "#ffffff", "grid": "#8a8a8a"}
 
 
 def _named(colours: dict[str, str]) -> str:
@@ -397,10 +405,15 @@ _LARGER_RULE = "font-size:1.25rem;" + _named(_LARGER)
 # No px anywhere: a length in the style sheet is in em or rem, and one
 # with no unit, on an SVG shape, is in view-box units. No rule sets a font
 # size but the larger one, so every label in the graph is the page's text
-# size. This is an f-string: a rule's own braces are doubled.
-_STYLE = f""":root{{{_named(_USUAL)}}}
+# size. This is an f-string: a rule's own braces are doubled. The dark rules
+# come last, so they win over the light ones; they set no size. They are for
+# the screen: printed without its background, pale text would be lost.
+_STYLE = f""":root{{color-scheme:only light;{_named(_USUAL)}}}
 :root:has(#larger:checked){{{_LARGER_RULE}}}
 @media (prefers-contrast:more){{:root{{{_LARGER_RULE}}}}}
+@media screen and (prefers-color-scheme:dark){{:root{{color-scheme:only dark;{_named(_DARK)}}}
+:root:has(#larger:checked){{{_named(_DARK_LARGER)}}}}}
+@media screen and (prefers-color-scheme:dark) and (prefers-contrast:more){{:root{{{_named(_DARK_LARGER)}}}}}
 body{{margin:1.5rem;background:var(--paper);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.5}}
 label{{margin-left:0.25em}}
 p,ul{{max-width:60rem}}

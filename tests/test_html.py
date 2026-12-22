@@ -29,6 +29,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 CHARACTER_EM = 0.7  # § 4.21: the width a label is given for each character
 LARGER = ":root:has(#larger:checked)"
 MORE_CONTRAST = "@media (prefers-contrast:more)"
+DARK = "@media screen and (prefers-color-scheme:dark){"
+DARK_MORE_CONTRAST = "@media screen and (prefers-color-scheme:dark) and (prefers-contrast:more){"
 
 
 def run_text(walls: list[float], segment=lambda frame: "", no_wall=(), missing=(), generated=(),
@@ -774,6 +776,15 @@ def colours(declarations: str) -> dict[str, str]:
     return dict(re.findall(r"--([a-z-]+):(#[0-9a-f]{6})\b", declarations))
 
 
+def check_contrast(named: dict[str, str], least: float) -> None:
+    """Text at 4.5:1 or `least`, the data and the band edges at `least`."""
+    assert contrast(named["ink"], named["paper"]) >= max(least, 4.5)
+    for data in ("line", "budget", "marker"):
+        assert contrast(named[data], named["paper"]) >= least, data
+        assert contrast(named[data], named["band-fill"]) >= least, data
+    assert contrast(named["band-edge"], named["paper"]) >= least
+
+
 def test_contrast(capsys, tmp_path):
     """INV-130: every colour the page sets is one of the style sheet's
     named colours, and each pair meets its contrast: AA by default, 7:1
@@ -792,14 +803,29 @@ def test_contrast(capsys, tmp_path):
     painted = {element.get(name) for element in graph.svg.iter() for name in ("fill", "stroke", "color", "style")}
     assert painted <= {None, "url(#band-a)", "url(#band-b)"}
 
-    def check(named: dict[str, str], least: float) -> None:
-        assert contrast(named["ink"], named["paper"]) >= max(least, 4.5)
-        for data in ("line", "budget", "marker"):
-            assert contrast(named[data], named["paper"]) >= least, data
-            assert contrast(named[data], named["band-fill"]) >= least, data
-        assert contrast(named["band-edge"], named["paper"]) >= least
-
-    check(usual, 3)
+    check_contrast(usual, 3)
     for named_colours in larger:
-        check(named_colours, 7)
+        check_contrast(named_colours, 7)
         assert contrast(named_colours["grid"], named_colours["paper"]) >= 3
+
+
+def test_dark_colours(capsys, tmp_path):
+    """INV-164: the page names the one scheme it is drawn in, so a browser
+    that darkens pages leaves it alone; the dark colours replace every
+    light one and meet the same contrasts, the switch and prefers-contrast
+    included, on a dark background. On screen only: paper is white."""
+    sheet = style_sheet(write_page(capsys, tmp_path, hundred(), "--fps", "60"))
+    light, dark = sheet.split(DARK, 1)
+    assert "color-scheme:only light;" in rule(light, ":root")
+    dark, dark_more = dark.split(DARK_MORE_CONTRAST, 1)
+    assert "color-scheme:only dark;" in rule(dark, ":root")
+    usual = colours(rule(dark, ":root"))
+    assert set(usual) == set(colours(rule(light, ":root")))
+    assert luminance(usual["paper"]) < 0.02
+    check_contrast(usual, 3)
+    for larger in (rule(dark, LARGER), rule(dark_more, ":root")):
+        assert set(colours(larger)) == set(colours(rule(light, LARGER)))
+        assert "font-size" not in larger  # the light rules set it, for both
+        named = usual | colours(larger)
+        check_contrast(named, 7)
+        assert contrast(named["grid"], named["paper"]) >= 3

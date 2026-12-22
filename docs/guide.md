@@ -606,7 +606,8 @@ shows one. Read it top down:
 
 Each table is per segment kind. `--html PAGE` also writes a web page
 of the run as a graph, with its slowest frames marked; `--fps 60` draws
-a 60 fps budget line on it.
+a 60 fps budget line on it. The page is dark where your system asks for
+dark.
 
 ### Reading an explain
 

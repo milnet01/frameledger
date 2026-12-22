@@ -92,6 +92,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `report --html`'s page is readable in dark mode. It has dark colours
+  of its own for a system set to dark, at the same contrast, and tells a
+  browser that darkens every page to leave it alone; Chrome's forced
+  dark mode had left the graph's labels dark on dark (FLED-0145).
+
 - A `compare` measure named with `:median` has `suffixed` true in the
   JSON, as the spec says; only a `:p99` one did (FLED-0137, found by
   ExperiRays).
