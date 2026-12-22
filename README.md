@@ -7,8 +7,29 @@
 > [UT Ants](https://github.com/milnet01/UT_Ants) and
 > [DOOM Ants](https://github.com/milnet01/DOOM_Ants) engines.
 
-Those are the maintainer's own engines. frameledger needs none of them:
-any program that writes the run-file format works.
+A game draws many still pictures a second, called frames. When some take
+too long, the game stutters. frameledger is a command-line tool that
+helps find out why. The game engine writes down how long each frame, and
+each step of drawing it, took. frameledger reads that file and says
+where the time went, whether the game held its frame rate, and whether
+a new build got slower than the old one.
+
+It is for people who build games or game engines. An engine must first
+be taught to write the file, called a run file; the
+[guide](docs/guide.md) shows how. frameledger can also convert a
+recording made with
+[PresentMon](https://github.com/GameTechDev/PresentMon), a free
+frame-timing tool for Windows. That needs no change to the game, but
+times whole frames only, not the steps in them.
+
+To get it, with Python 3.10 or newer and
+[pipx](https://pipx.pypa.io/), run `pipx install frameledger`.
+[Install](#install) has the other ways, and the
+[quick start](docs/guide.md#quick-start) leads to a first report. It is
+free and open source.
+
+The three engines named above are the maintainer's own. frameledger
+needs none of them: any program that writes the run-file format works.
 
 ## Status
 
@@ -34,13 +55,17 @@ These commands are built:
   flags those with a frame over the budget you give it, as `--fps N` or
   `--budget-ms B`.
 - `import presentmon` turns a PresentMon capture into a run file.
-- `quiet` says whether the graphics card is idle enough to start a
-  timed run, and names the programs keeping it busy.
-- `explain` names what took longer than usual on a run's slow
-  frames, such as shadows or an upload, and the events on them.
 - `kit` writes the files that prove a writer (any code that writes run
   files) made from the spec alone, checked with `check --expect` and
   `check --strict`.
+
+Built since 0.9.0, and in the next release:
+
+- `quiet` says whether the graphics card is idle enough to start a
+  timed run, and names the programs keeping it busy. It needs Linux
+  and an AMD card.
+- `explain` names what took longer than usual on a run's slow
+  frames, such as shadows or an upload, and the events on them.
 
 The [roadmap](ROADMAP.md) lists what comes next.
 
@@ -88,7 +113,8 @@ holds:
 - `include/frameledger.h` — the optional writer, one header for C and
   C++.
 - `include/frameledger_gpu.h` — optional, on Linux: measures other
-  programs' GPU use during a run, for the header.
+  programs' GPU use during a run, for the header. Releases up to
+  0.9.0 have none.
 - `schemas/` — the JSON Schema of each command's `--json` result.
 - `LICENSE`.
 
