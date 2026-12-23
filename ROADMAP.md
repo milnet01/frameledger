@@ -4080,6 +4080,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   and MB share no axis. report's page (FLED-0001 § 4.21) already draws SVG
   by hand, with its colours, text sizes and print rules. Ask the engines
   first whether the table is enough.
+  2026-12-23: Vestige, UT Ants and DOOM Ants each say FLED-0158's table
+  is enough. None had run it yet. Build this only if one of them asks.
   **Layman:** A picture of how much slower the game gets with each step up in a setting.
   Kind: feature.
   Source: split from FLED-0158, 2026-12-23.
