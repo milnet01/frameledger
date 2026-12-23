@@ -114,16 +114,21 @@ def test_a_key_only_the_last_step_or_variant_names_is_checked_in_all(capsys, tmp
         assert [entry["field"] for entry in first["refused"]] == ["extra.timing"]
 
 
-@pytest.mark.parametrize("raw", ["1e400", "[-1e400]", "[" * 3000 + "]" * 3000], ids=["large", "within", "deep"])
+@pytest.mark.parametrize("raw", ["1e400", "[-1e400]", *("[" * n + "]" * n for n in (900, 3000))],
+                         ids=["large", "within", "deep", "deeper"])
 def test_a_named_value_that_cannot_be_compared_says_so(capsys, tmp_path, raw):
-    """INV-180: a number past a double, and nesting too deep to walk; the
-    file itself still reads, since extra is the engine's own."""
+    """INV-180: a number past a double, and nesting too deep to walk. The
+    Python version decides whether reading the JSON or comparing the value
+    finds the nesting."""
     header = dict(must_match=TIMING, extra={"timing": "RAW"})
     before = [text.replace('"RAW"', raw) for text in old([10.0] * 3, **header)]
     code, result = compare(capsys, tmp_path, before, new([10.0] * 3, **header))
     said = compare.stderr + " ".join(result["summary"] if result else [])
+    refusals = ["the header's extra.timing holds a number too large"]
+    if raw.startswith("[["):
+        refusals.append("not valid JSON: it is nested too deep to read")
     assert code == 3 and "Traceback" not in said
-    assert "old-1.csv, line 1: the header's extra.timing holds a number too large" in said
+    assert any(f"old-1.csv, line 1: {refusal}" in said for refusal in refusals)
 
 
 @pytest.mark.parametrize("value, bad", [
