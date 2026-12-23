@@ -13,7 +13,8 @@ import pytest
 import cli
 import compare as comparing
 import render
-from compare_runs import alike, compare, new, old, run_text, runs
+import run_files
+from compare_runs import HEADER, alike, compare, new, old, run_text, runs
 from run_files import write_runs
 
 
@@ -68,6 +69,19 @@ def test_pass_judged_by_own_spread(capsys, tmp_path):
     assert any(s.startswith("Every segment kind is short") and "view" in s for s in result["summary"])
 
 
+@pytest.mark.parametrize("frames, code", [(100, 2), (99, 0)])
+def test_a_kind_of_100_frames_is_judged(capsys, tmp_path, frames, code):
+    """A noisy kind beside a long steady one: judged from 100 frame/wall
+    values on, passed over below that."""
+    def set_of(walls, start):
+        return [run_files.run_text(
+            {**HEADER, "run_id": f"r{start}{i}", "started_utc": f"2026-10-26T12:{start + 2 * i:02d}:00Z"},
+            [("view:1", alike(10.0, wall=wall))] * frames + [("spot:1", alike(10.0))] * 150)
+            for i, wall in enumerate(walls)]
+    got, _ = compare(capsys, tmp_path, set_of([24.9, 28.0, 32.6], 0), set_of([25.9, 29.0, 33.6], 1))
+    assert got == code
+
+
 def test_floor(capsys, tmp_path):
     """INV-32: a change beyond the spread but under the floor is unchanged;
     gpu_tick_ns raises the floor of gpu passes and frame/gpu_span."""
@@ -82,11 +96,24 @@ def test_floor(capsys, tmp_path):
     code, result = compare(capsys, tmp_path, ticked, new([10.04] * 3), *flags)
     assert code == 0 and verdicts(result)[("gpu", "opaque", "median")] == "unchanged"
 
+    # The largest tick among all the runs counts, so a new run's does too.
+    after = new([10.04] * 3)
+    after[0] = after[0].replace('"schema": 1', '"schema": 1, "gpu_tick_ns": 100000')
+    code, result = compare(capsys, tmp_path, old([10.0] * 3), after, *flags)
+    assert code == 0 and verdicts(result)[("gpu", "opaque", "median")] == "unchanged"
+
     span = new([alike(10.0, gpu_span=12.04)] * 3)
     code, result = compare(capsys, tmp_path, old([10.0] * 3), span, *flags)
     assert verdicts(result)[("frame", "gpu_span", "median")] == "slower"
     code, result = compare(capsys, tmp_path, ticked, span, *flags)
     assert verdicts(result)[("frame", "gpu_span", "median")] == "unchanged"
+
+
+@pytest.mark.parametrize("slower, verdict", [(1.049, "unchanged"), (1.05, "slower")])
+def test_the_default_floor_on_a_small_pass(capsys, tmp_path, slower, verdict):
+    """At a centre of 1 ms the 3% is 0.030, so the default --min-ms, 0.050, is the floor."""
+    _, result = compare(capsys, tmp_path, old([1.0] * 3), new([slower] * 3))
+    assert verdicts(result)[("gpu", "opaque", "median")] == verdict
 
 
 def test_huge_min_pct_is_exit_3(capsys, tmp_path):
@@ -406,6 +433,9 @@ def test_header_matching(capsys, tmp_path):
            {"name": "b", "hash": "md5:" + "2" * 32, "bytes": 2}]
     code, _ = compare(capsys, tmp_path, old(same, inputs=two), new(same, inputs=two[::-1]))
     assert code == 0
+    for other in ({"hash": "md5:" + "3" * 32}, {"name": "c"}):  # the name and the hash each tell
+        code, result = compare(capsys, tmp_path, old(same, inputs=two), new(same, inputs=[two[0], two[1] | other]))
+        assert code == 3 and [r["field"] for r in result["result"]["refused"]] == ["inputs"], other
     tiered = new(same)
     tiered[1] = tiered[1].replace('"schema": 1', '"schema": 1, "tier": "high"')
     code, result = compare(capsys, tmp_path, old(same), tiered)

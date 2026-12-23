@@ -132,6 +132,11 @@ def test_too_few_frames(capsys, tmp_path):
     assert any("too few, 999 frames" in line for line in table)
     assert max(len(line) for line in table) <= 100, table  # § 4.8, with the frames in the verdict cell
 
+    old, new = sets(tmp_path)
+    new[0] = write(tmp_path, "short", "8.000", holding=999)  # a short run in the new set counts too
+    code, out = compare(capsys, old, new, "gpu/X:p99")
+    assert (code, entry(out, "p99")["verdict"]) == (2, "too_few")
+
     old, new = sets(tmp_path, holding=1000)
     code, out = compare(capsys, old, new, "gpu/X:p99")
     assert (code, entry(out, "p99")["verdict"]) == (1, "slower")

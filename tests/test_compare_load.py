@@ -127,6 +127,10 @@ def test_side_differs_warnings(capsys, tmp_path, code_name):
         assert code == 0
         codes = [w["code"] for w in result["warnings"]]
         assert (code_name in codes) == warned, (new_value, codes)
+    far = {"load_differs": 0.9, "gpu_busy_differs": 90, "gpu_clock_differs": 1000}[code_name]
+    outlier = [span(old_value), span(old_value), span(far)]  # moves the old side's mean, not its median
+    code, result = compare(capsys, tmp_path, *sets(16.0, 16.0, outlier, [span(old_value)] * 3))
+    assert code == 0 and code_name not in [w["code"] for w in result["warnings"]]
     lacking = [span(new_over), {}, span(new_over)]  # new-2 has no such field
     code, result = compare(capsys, tmp_path, *sets(16.0, 16.0, [span(old_value)] * 3, lacking))
     assert code == 0 and code_name not in [w["code"] for w in result["warnings"]]

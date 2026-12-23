@@ -37,6 +37,9 @@ def sets(old_header, new_header):
     (dict(must_match=TIMING, extra={"timing": 1}), dict(must_match=TIMING, extra={"timing": "n1"}), 1, "n1"),
     (dict(must_match=TIMING, extra={"timing": [0.5]}), dict(must_match=TIMING, extra={"timing": ["1/2"]}),
      [0.5], ["1/2"]),
+    # Two whole numbers one float holds as one.
+    (dict(must_match=TIMING, extra={"timing": 2**53}), dict(must_match=TIMING, extra={"timing": 2**53 + 1}),
+     2**53, 2**53 + 1),
 ])
 def test_a_named_key_that_differs_refuses(capsys, tmp_path, old_header, new_header, old_value, new_value):
     """INV-180: whichever run names it; a key left out matches only one left

@@ -7018,8 +7018,8 @@ it on each release they pin.
 | INV-28 | `tests/writer/test_writer.c::test_failed_open` |
 | INV-29 | `tests/writer/test_writer.c::test_escape_opens`, `tests/writer/test_writer.c::test_escape_mends_utf8` |
 | INV-30 | `tests/test_compare.py::test_same_build_and_known_slowdown`, `tests/test_compare.py::test_largest_slower_measure_is_named` |
-| INV-31 | `tests/test_compare.py::test_pass_judged_by_own_spread`, `tests/test_compare.py::test_spread_is_the_wider_set`, `tests/test_compare.py::test_short_kind_missing_from_the_first_run` |
-| INV-32 | `tests/test_compare.py::test_floor`, `tests/test_compare.py::test_verdict_edges`, `tests/test_compare.py::test_zero_floor` |
+| INV-31 | `tests/test_compare.py::test_pass_judged_by_own_spread`, `tests/test_compare.py::test_spread_is_the_wider_set`, `tests/test_compare.py::test_short_kind_missing_from_the_first_run`, `tests/test_compare.py::test_a_kind_of_100_frames_is_judged` |
+| INV-32 | `tests/test_compare.py::test_floor`, `tests/test_compare.py::test_verdict_edges`, `tests/test_compare.py::test_zero_floor`, `tests/test_compare.py::test_the_default_floor_on_a_small_pass` |
 | INV-33 | `tests/test_compare.py::test_refusal_and_override`, `tests/test_compare.py::test_header_matching`, `tests/test_compare.py::test_equal_numbers_match`, `tests/test_compare.py::test_overrides_stay_first` |
 | INV-34 | `tests/test_compare.py::test_incomplete_run` |
 | INV-35 | `tests/test_compare.py::test_interleaving`, `tests/test_compare.py::test_set_warnings` |
