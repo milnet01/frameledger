@@ -7,15 +7,35 @@
  *   set:PATH=TEXT    writes TEXT to PATH (a busy file, an fdinfo, a stat)
  *   mkdir:PATH       makes the folder PATH
  *   link:PATH=TARGET makes PATH a symbolic link to TARGET
+ *   files:N          allows N open files, 0 for none more
  *   finish:NS        fled_gpu_finish, prints "finish BITS PEAK NAME MS"
+ * FAIL_FROM and FAIL_COUNT, when defined, make that many opendir calls,
+ * from that one counted from 0, fail as if no file could be opened.
  */
 #define _POSIX_C_SOURCE 200809L /* symlink and mkdir under -std=c99 */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#ifdef FAIL_FROM
+#include <dirent.h>
+#include <errno.h>
+static DIR *failing_opendir(const char *path)
+{
+    static int calls;
+    int call = calls++;
+    if (call >= FAIL_FROM && call < FAIL_FROM + FAIL_COUNT) {
+        errno = EMFILE;
+        return NULL;
+    }
+    return opendir(path);
+}
+#define opendir failing_opendir
+#endif
 
 #include "frameledger_gpu.h"
 
@@ -54,6 +74,13 @@ int main(int argc, char **argv)
                 return 2;
             *target++ = '\0';
             if (symlink(target, step + 5) != 0)
+                return 2;
+        } else if (strncmp(step, "files:", 6) == 0) {
+            struct rlimit limit;
+            if (getrlimit(RLIMIT_NOFILE, &limit) != 0)
+                return 2;
+            limit.rlim_cur = (rlim_t)strtol(step + 6, NULL, 10);
+            if (setrlimit(RLIMIT_NOFILE, &limit) != 0)
                 return 2;
         } else if (strncmp(step, "finish:", 7) == 0) {
             double peak = -1, ms = -1;

@@ -253,16 +253,26 @@ def test_the_launcher_runs_a_source_checkout(tmp_path):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
 def test_a_copied_launcher_says_it_cannot_find_the_analyser(tmp_path):
-    """A copy, not a link, has no analyser beside it: a plain message and 127,
+    """A copy, not a link, has no analyser beside it: a plain message and 128,
     which git bisect run cannot read as a verdict."""
     copy = tmp_path / "copied" / "frameledger"
     copy.parent.mkdir()
     copy.write_bytes((ROOT / "launcher" / "frameledger").read_bytes())
     copy.chmod(0o755)
     launched = on_path(tmp_path, copy)("--version")
-    assert launched.returncode == 127
+    assert launched.returncode == 128
     assert launched.stdout == ""
     assert "no frameledger.pyz beside" in launched.stderr and "do not copy it" in launched.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
+def test_the_launcher_without_python_stops_a_bisect(tmp_path):
+    for tool in ("dirname", "readlink"):
+        (tmp_path / tool).symlink_to(shutil.which(tool))
+    launched = subprocess.run([str(ROOT / "launcher" / "frameledger"), "bisect"], capture_output=True, text=True,
+                              env={"PATH": str(tmp_path)})
+    assert (launched.returncode, launched.stdout) == (128, "")
+    assert "no python3 on PATH" in launched.stderr
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")
@@ -274,7 +284,7 @@ def test_a_copied_windows_launcher_names_its_folder_whole(tmp_path):
     copy = folder / "frameledger.cmd"
     copy.write_bytes((ROOT / "launcher" / "frameledger.cmd").read_bytes())
     launched = subprocess.run([str(copy), "--version"], capture_output=True, text=True)
-    assert launched.returncode == 9009
+    assert launched.returncode == 128
     assert str(folder) in launched.stderr and "keep the launcher beside it" in launched.stderr
 
 

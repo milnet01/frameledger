@@ -698,8 +698,8 @@ size_t fled_json_escape (char *dst, size_t cap, const char *src);
 - `fled_close` appends the close line. It is never dropped: `fled_open`
   keeps room for it.
 - No allocation, no file I/O, no `printf` family, no locale. It may
-  call `memmove`, `memcpy`, `strlen` and `llround`. One thread: the
-  caller's; one writer may be used from C and C++ files of the same
+  call `memmove`, `memcpy`, `strlen`, `memchr`, `memcmp`, `strcmp` and
+  `llround`. One thread: the caller's; one writer may be used from C and C++ files of the same
   program. Compiles as C99 and as C++17.
 - `FLED_VERSION` is a string literal: the version of the release the
   header shipped in, as that release's `frameledger --version` prints
@@ -765,10 +765,13 @@ call may come from any thread.
   a frame thread included. It reads the busy percent at most once in
   100 ms; most calls only compare the clock. A failed read is skipped,
   never an error. It returns 1 when the window is due to close: it has
-  a reading and began 1 s or more ago. The first window begins at
-  `fled_gpu_start`.
+  a reading and began 1 s or more ago. It also returns 1 until a close
+  has begun the first window: `fled_gpu_start`'s scans take time, which
+  belongs to no window.
 - **`fled_gpu_close`** is the costly call, made after a tick returns 1;
-  at any other time it does nothing. It reads the run's own clients'
+  at any other time it does nothing. The first begins the first window.
+  With no file descriptor left to read the run's own clients, it leaves
+  the window open for the next. It reads the run's own clients'
   files, up to about 2 ms (below), so it goes on a thread of the
   engine's own, or between timed frames, never inside one: there it
   shows as a slow frame once a second (UT Ants, DOOM Ants). The
@@ -802,9 +805,12 @@ call may come from any thread.
   files: measured on the same day as part of a tick, every 2 ms for
   3.5 s, the slowest took 1.2 to 2 ms in two runs, against a program
   with four such files.
-- **Capacity:** `FLED_GPU_OWN_MAX` files of the run's own and
-  `FLED_GPU_CLIENT_MAX` other clients; past either, the rest are left
-  out. Once the start's list is full, a client missing from it is left
+- **Capacity:** `FLED_GPU_OWN_MAX` clients of the run's own and
+  `FLED_GPU_CLIENT_MAX` others. With more of its own, or with a file of
+  the first scan it had no descriptor to read, `fled_gpu_start` returns
+  0: a client left out would count as another program's. Past the
+  others, the rest are left out, as are any the second scan had no
+  descriptor for. Once the start's list is full, a client missing from it is left
   out at the finish too, since its time at the start is unknown.
 - C99 and C++17, every function `static inline`, as `frameledger.h`.
   It allocates nothing itself; the C library's `opendir` may. Its file
@@ -1758,7 +1764,8 @@ A Python older than 3.10 is one sentence on standard error, exit 3, and
 
 Not covered: a failure before the analyser's own code runs, such as a
 missing `python3` or a broken archive. A shell exits 127
-when it cannot find `python3`, which reads as bad. Running the dry run
+when it cannot find `python3`, which reads as bad; the Linux launcher
+exits 128 there, and both launchers do for a missing analyser. Running the dry run
 below by hand first shows these.
 
 A script builds, runs the benchmark, then calls `bisect`. A build that
@@ -6321,7 +6328,10 @@ breaks.
   of 60 and 20, 60 is kept. `test_own_client_closing`: an own client
   closing, or its file number reused by another client, adds nothing,
   so the peak is 60 and not 100; a client with no engine line yet is
-  still the run's own.
+  still the run's own. `test_the_first_window_begins_after_the_scans`,
+  `test_zero_is_this_process_alone`,
+  `test_many_files_of_one_client_leave_room` and
+  `test_no_descriptor_left_at_a_close` hold the rest of § 4.6.1.
   *Breaks when:* own work counts as other, a client counts twice, the
   wrong device is read, or a negative peak is kept.
 - **INV-153** — `fled_gpu_finish` names the other process whose GPU
@@ -6343,7 +6353,8 @@ breaks.
   1 s and close none; a close after them sets the peak.
   `test_whose_growth`: a child of `own_root` started mid-run is named
   as another program; a client handed to a new process counts only its
-  growth, under that process.
+  growth, under that process. `test_no_descriptor_left_in_a_starting_scan`:
+  a client the start could not read is never named.
   *Breaks when:* a field is set with no reading, the busiest is the
   run's own, the busy file is read on every tick, or a tick closes a
   window.
@@ -7113,8 +7124,8 @@ it on each release they pin.
 | INV-149 | `tests/test_phases.py::test_min_far_below_median_warns` |
 | INV-150 | `tests/test_gpu_other.py::test_busiest_other_shape` |
 | INV-151 | `tests/test_compare_load.py::test_under_load_names_busiest` |
-| INV-152 | `tests/test_gpu_helper.py::test_peak`, `tests/test_gpu_helper.py::test_device_and_highest_window`, `tests/test_gpu_helper.py::test_own_client_closing` |
-| INV-153 | `tests/test_gpu_helper.py::test_busiest_and_no_reading`, `tests/test_gpu_helper.py::test_busy_read_at_most_every_100_ms`, `tests/test_gpu_helper.py::test_only_close_reads_own_time`, `tests/test_gpu_helper.py::test_whose_growth`, `tests/test_gpu_helper.py::test_no_reading` |
+| INV-152 | `tests/test_gpu_helper.py::test_peak`, `tests/test_gpu_helper.py::test_device_and_highest_window`, `tests/test_gpu_helper.py::test_own_client_closing`, `tests/test_gpu_helper.py::test_the_first_window_begins_after_the_scans`, `tests/test_gpu_helper.py::test_zero_is_this_process_alone`, `tests/test_gpu_helper.py::test_many_files_of_one_client_leave_room`, `tests/test_gpu_helper.py::test_no_descriptor_left_at_a_close` |
+| INV-153 | `tests/test_gpu_helper.py::test_busiest_and_no_reading`, `tests/test_gpu_helper.py::test_busy_read_at_most_every_100_ms`, `tests/test_gpu_helper.py::test_only_close_reads_own_time`, `tests/test_gpu_helper.py::test_whose_growth`, `tests/test_gpu_helper.py::test_no_reading`, `tests/test_gpu_helper.py::test_no_descriptor_left_in_a_starting_scan` |
 | INV-154 | `tests/test_quiet.py::test_windows_and_verdict`, `tests/test_quiet.py::test_late_reading_keeps_its_place`, `tests/test_quiet.py::test_suspended_device_is_idle`, `tests/test_quiet.py::test_sentences` |
 | INV-155 | `tests/test_quiet.py::test_wait` |
 | INV-156 | `tests/test_quiet.py::test_processes`, `tests/test_quiet.py::test_named_when` |

@@ -183,6 +183,17 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 - A budget line with a quote never closed is refused, and several
   tracebacks on extreme numbers are now sentences.
 
+- `frameledger_gpu.h` counts the run's own GPU work as another program's in
+  fewer cases: its first window begins at the first `fled_gpu_close`, not
+  before `fled_gpu_start`'s scans, so `fled_gpu_tick` now returns 1 until
+  then; a compositor holding many files leaves room for the engine's; and
+  running out of file descriptors no longer reads as no work. With
+  `own_root` 0, a child process now counts as another program, as the spec
+  says.
+- The launchers exit 128, not 127 or 9009, when they cannot find the
+  analyser, and the Linux one when there is no `python3`, so `git bisect
+  run` stops instead of reading a bad commit.
+
 - An inconclusive `compare` no longer says to re-run with more runs a
   set. A measure is noisy when the change is within the runs' range, and
   more runs only widen a range. It now says steadier runs, or `--settle`

@@ -28,6 +28,7 @@
 #if defined(__linux__) && !defined(FLED_GPU_STUB)
 #define FLED_GPU_LIVE 1
 #include <dirent.h>    /* opendir, readdir, closedir */
+#include <errno.h>     /* EMFILE, ENFILE, ENOMEM */
 #include <fcntl.h>     /* open */
 #include <unistd.h>    /* read, close, readlink, getpid */
 #include <sys/types.h> /* ssize_t */
@@ -49,7 +50,7 @@ enum { FLED_GPU_PEAK = 1, FLED_GPU_BUSIEST = 2 };
 
 #define FLED_GPU_PATH_MAX 160 /* a path under FLED_GPU_PROC or FLED_GPU_SYS */
 #define FLED_GPU_PDEV_MAX 32  /* a drm-pdev, such as 0000:30:00.0 */
-#define FLED_GPU_OWN_MAX 32   /* the run's own DRM files followed */
+#define FLED_GPU_OWN_MAX 32   /* the run's own clients, and the DRM files followed for them */
 #define FLED_GPU_CLIENT_MAX 512 /* other programs' clients remembered from the start */
 #define FLED_GPU_READ_NS 100000000LL   /* at most one busy read in this */
 #define FLED_GPU_WINDOW_NS 1000000000LL /* a window is due after this */
@@ -73,6 +74,9 @@ typedef struct fled_gpu {
     /* contents private */
     int live;
     long own_root;
+    int own_alone; /* own_root was given as 0: this process, and none under it */
+    int own_full;  /* the run has more clients than FLED_GPU_OWN_MAX */
+    int scan_short; /* a scan could not open a file for want of descriptors or memory */
     char pdev[FLED_GPU_PDEV_MAX]; /* the device measured */
     char busy_path[FLED_GPU_PATH_MAX];
     /* The run's own files, open at the start, each with its client. */
@@ -86,6 +90,7 @@ typedef struct fled_gpu {
     /* Other programs' clients on the device at the start. */
     fled_gpu_client others_at_start[FLED_GPU_CLIENT_MAX];
     int others_at_start_count, others_at_start_full;
+    int begun; /* the first window has begun */
     long long window_start, last_read;
     double busy_sum;
     int busy_reads;
@@ -127,6 +132,14 @@ static inline void fled_gpu_i_pdev_copy(char *dst, const char *src)
         i++;
     }
     dst[i] = '\0';
+}
+
+/* Did the last call fail for want of file descriptors or memory? Then the
+   file is there, unread, where any other failure means it has gone or is
+   not ours to read. */
+static inline int fled_gpu_i_starved(void)
+{
+    return errno == EMFILE || errno == ENFILE || errno == ENOMEM;
 }
 
 /* Reads up to cap - 1 bytes of a small file into buf; -1 on failure. */
@@ -217,16 +230,18 @@ static inline const char *fled_gpu_i_field(const char *text, const char *key)
     return NULL;
 }
 
-/* One DRM file's client: 0 when the file names no drm-client-id and
-   drm-pdev. amdgpu leaves out an engine line whose time is still 0, so a
+/* One DRM file's client: 0 when the file has gone or names no
+   drm-client-id and drm-pdev, -1 when it could not be opened for want of
+   descriptors or memory. amdgpu leaves out an engine line whose time is still 0, so a
    missing one reads as 0. */
 static inline int fled_gpu_i_client(const char *fdinfo, char *pdev, fled_gpu_client *client)
 {
     char text[4096];
     const char *id, *where, *v;
     size_t i = 0;
-    if (fled_gpu_i_slurp(fdinfo, text, sizeof text) <= 0)
-        return 0;
+    long n = fled_gpu_i_slurp(fdinfo, text, sizeof text);
+    if (n <= 0)
+        return n < 0 && fled_gpu_i_starved() ? -1 : 0;
     id = fled_gpu_i_field(text, "drm-client-id");
     where = fled_gpu_i_field(text, "drm-pdev");
     if (id == NULL || where == NULL)
@@ -268,10 +283,13 @@ static inline long fled_gpu_i_parent(long pid)
     return (long)fled_gpu_i_number(name_end + 4);
 }
 
-/* Is pid own_root, or under it at any depth? */
+/* Is pid own_root, or, unless own_root was given as 0, under it at any
+   depth? */
 static inline int fled_gpu_i_under_root(const fled_gpu *g, long pid)
 {
     int depth;
+    if (g->own_alone)
+        return pid == g->own_root;
     for (depth = 0; depth < 64 && pid > 1; depth++) {
         if (pid == g->own_root)
             return 1;
@@ -284,13 +302,17 @@ typedef void (*fled_gpu_i_visit)(fled_gpu *g, void *ctx, long pid, const char *f
                                  const char *pdev, const fled_gpu_client *client);
 
 /* Calls visit for each GPU client file in /proc that can be read: a file
-   whose link names /dev/dri/, then its fdinfo. */
+   whose link names /dev/dri/, then its fdinfo. Sets scan_short when a
+   file that is there could not be read. */
 static inline void fled_gpu_i_scan(fled_gpu *g, void *ctx, fled_gpu_i_visit visit)
 {
     DIR *procs = opendir(FLED_GPU_PROC);
     struct dirent *pe;
-    if (procs == NULL)
+    if (procs == NULL) {
+        if (fled_gpu_i_starved())
+            g->scan_short = 1;
         return;
+    }
     while ((pe = readdir(procs)) != NULL) {
         char dir[FLED_GPU_PATH_MAX];
         DIR *fds;
@@ -298,13 +320,17 @@ static inline void fled_gpu_i_scan(fled_gpu *g, void *ctx, fled_gpu_i_visit visi
         if (!fled_gpu_i_digits(pe->d_name) || !fled_gpu_i_join(dir, FLED_GPU_PROC "/", pe->d_name, "/fd"))
             continue;
         fds = opendir(dir);
-        if (fds == NULL)
+        if (fds == NULL) {
+            if (fled_gpu_i_starved())
+                g->scan_short = 1;
             continue;
+        }
         while ((fe = readdir(fds)) != NULL) {
             char link[FLED_GPU_PATH_MAX], target[64], fdinfo[FLED_GPU_PATH_MAX], pdev[FLED_GPU_PDEV_MAX];
             const char *dri = "/dev/dri/";
             fled_gpu_client client;
             long n, i;
+            int found;
             if (!fled_gpu_i_digits(fe->d_name) || !fled_gpu_i_join(link, dir, "/", fe->d_name))
                 continue;
             n = (long)readlink(link, target, sizeof target - 1);
@@ -318,7 +344,10 @@ static inline void fled_gpu_i_scan(fled_gpu *g, void *ctx, fled_gpu_i_visit visi
             if (!fled_gpu_i_join(fdinfo, FLED_GPU_PROC "/", pe->d_name, "/fdinfo/")
                 || !fled_gpu_i_join(fdinfo, fdinfo, fe->d_name, NULL))
                 continue;
-            if (fled_gpu_i_client(fdinfo, pdev, &client))
+            found = fled_gpu_i_client(fdinfo, pdev, &client);
+            if (found < 0)
+                g->scan_short = 1;
+            else if (found)
                 visit(g, ctx, (long)fled_gpu_i_number(pe->d_name), fdinfo, pdev, &client);
         }
         closedir(fds);
@@ -326,14 +355,39 @@ static inline void fled_gpu_i_scan(fled_gpu *g, void *ctx, fled_gpu_i_visit visi
     closedir(procs);
 }
 
-/* Start, first scan: the run's own files and their clients. */
+/* The place of the first of the run's own files holding this client on
+   this device; own_file_count when none does. */
+static inline int fled_gpu_i_own_file(const fled_gpu *g, long long id, const char *pdev)
+{
+    int i;
+    for (i = 0; i < g->own_file_count; i++)
+        if (g->own_file_client[i].id == id && fled_gpu_i_strcmp(g->own_file_pdev[i], pdev) == 0)
+            break;
+    return i;
+}
+
+/* Start, first scan: the run's own files and their clients. A client's
+   further files are followed too, in case the first closes, but give up
+   their places to a client with none yet. */
 static inline void fled_gpu_i_find_own(fled_gpu *g, void *ctx, long pid, const char *fdinfo,
                                        const char *pdev, const fled_gpu_client *client)
 {
     int i = g->own_file_count;
     (void)ctx;
-    if (i >= FLED_GPU_OWN_MAX || !fled_gpu_i_under_root(g, pid))
+    if (!fled_gpu_i_under_root(g, pid))
         return;
+    if (i >= FLED_GPU_OWN_MAX) {
+        if (fled_gpu_i_own_file(g, client->id, pdev) < i)
+            return;
+        for (i = 0; i < FLED_GPU_OWN_MAX; i++)
+            if (fled_gpu_i_own_file(g, g->own_file_client[i].id, g->own_file_pdev[i]) < i)
+                break;
+        if (i == FLED_GPU_OWN_MAX) {
+            g->own_full = 1;
+            return;
+        }
+        g->own_file_count--; /* counted again below */
+    }
     fled_gpu_i_join(g->own_files[i], fdinfo, NULL, NULL);
     fled_gpu_i_pdev_copy(g->own_file_pdev[i], pdev);
     g->own_file_client[i] = *client;
@@ -410,28 +464,34 @@ static inline void fled_gpu_i_remember(fled_gpu *g, void *ctx, long pid, const c
 /* The run's own GPU time since the last call: each own client's growth,
    read through any of its files still open. A client that has closed
    adds nothing, and a time never counts backwards, so a reused file
-   number cannot make the share negative. */
+   number cannot make the share negative. -1, nothing taken, when a file
+   could not be opened for want of descriptors or memory. */
 static inline long long fled_gpu_i_own_growth(fled_gpu *g)
 {
-    long long total = 0;
+    long long read[FLED_GPU_OWN_MAX], total = 0;
     int i, k;
     for (k = 0; k < g->own_count; k++) {
-        long long now = -1;
+        read[k] = -1;
         for (i = 0; i < g->own_file_count; i++) {
             char pdev[FLED_GPU_PDEV_MAX];
             fled_gpu_client client;
-            if (g->own_file_client[i].id != g->own[k].id
-                || !fled_gpu_i_client(g->own_files[i], pdev, &client)
-                || client.id != g->own[k].id || fled_gpu_i_strcmp(pdev, g->pdev) != 0)
+            int found;
+            if (g->own_file_client[i].id != g->own[k].id)
                 continue;
-            if (client.ns > now)
-                now = client.ns;
-        }
-        if (now > g->own[k].ns) {
-            total += now - g->own[k].ns;
-            g->own[k].ns = now;
+            found = fled_gpu_i_client(g->own_files[i], pdev, &client);
+            if (found < 0)
+                return -1;
+            if (!found || client.id != g->own[k].id || fled_gpu_i_strcmp(pdev, g->pdev) != 0)
+                continue;
+            if (client.ns > read[k])
+                read[k] = client.ns;
         }
     }
+    for (k = 0; k < g->own_count; k++)
+        if (read[k] > g->own[k].ns) {
+            total += read[k] - g->own[k].ns;
+            g->own[k].ns = read[k];
+        }
     return total;
 }
 
@@ -524,19 +584,27 @@ static inline int fled_gpu_start(fled_gpu *g, long long now_ns, long own_root)
     g->busy_reads = 0;
     g->peak = 0;
     g->have_peak = 0;
+    g->own_full = 0;
+    g->scan_short = 0;
+    g->begun = 0;
     g->window_start = now_ns;
     g->last_read = now_ns - FLED_GPU_READ_NS;
 #if FLED_GPU_LIVE
     {
         double busy;
+        g->own_alone = own_root == 0;
         g->own_root = own_root != 0 ? own_root : (long)getpid();
         fled_gpu_i_scan(g, NULL, fled_gpu_i_find_own);
         fled_gpu_i_pick_device(g);
-        if (g->own_count == 0
+        /* With one of the run's own clients left out, its work would count as
+           another program's. */
+        if (g->own_count == 0 || g->own_full || g->scan_short
             || !fled_gpu_i_join(g->busy_path, FLED_GPU_SYS "/bus/pci/devices/", g->pdev, "/gpu_busy_percent")
             || !fled_gpu_i_read_busy(g, &busy))
             return 0;
         fled_gpu_i_scan(g, NULL, fled_gpu_i_remember);
+        if (g->scan_short) /* some client's time now is unknown, as past the capacity */
+            g->others_at_start_full = 1;
         g->live = 1;
         return 1;
     }
@@ -547,7 +615,8 @@ static inline int fled_gpu_start(fled_gpu *g, long long now_ns, long own_root)
 }
 
 /* The cheap call: at most one busy read in FLED_GPU_READ_NS. Returns 1
-   when the window is due to close, which fled_gpu_close does. */
+   when fled_gpu_close has work: to begin the first window, as the scans
+   of fled_gpu_start take time of their own, or to close one that is due. */
 static inline int fled_gpu_tick(fled_gpu *g, long long now_ns)
 {
 #if FLED_GPU_LIVE
@@ -557,10 +626,16 @@ static inline int fled_gpu_tick(fled_gpu *g, long long now_ns)
     if (now_ns - g->last_read >= FLED_GPU_READ_NS) {
         g->last_read = now_ns;
         if (fled_gpu_i_read_busy(g, &busy)) {
+            if (!g->begun) { /* only the last reading before the first window is its own */
+                g->busy_sum = 0;
+                g->busy_reads = 0;
+            }
             g->busy_sum += busy;
             g->busy_reads++;
         }
     }
+    if (!g->begun)
+        return 1;
     return g->busy_reads > 0 && now_ns - g->window_start >= FLED_GPU_WINDOW_NS;
 #else
     (void)g;
@@ -569,16 +644,28 @@ static inline int fled_gpu_tick(fled_gpu *g, long long now_ns)
 #endif
 }
 
-/* The costly call: reads the run's own clients and closes a window that
-   is due; otherwise does nothing. Up to about 2 ms, so the engine
+/* The costly call: reads the run's own clients and begins the first
+   window, or closes one that is due; otherwise does nothing. With no
+   descriptor left to read them it does nothing either, and the next call
+   tries again. Up to about 2 ms, so the engine
    chooses where it runs: a thread of its own, or outside timed work. */
 static inline void fled_gpu_close(fled_gpu *g, long long now_ns)
 {
 #if FLED_GPU_LIVE
     double share, other;
-    if (g == NULL || !g->live || g->busy_reads == 0 || now_ns - g->window_start < FLED_GPU_WINDOW_NS)
+    long long own;
+    if (g == NULL || !g->live
+        || (g->begun && (g->busy_reads == 0 || now_ns - g->window_start < FLED_GPU_WINDOW_NS)))
         return;
-    share = (double)fled_gpu_i_own_growth(g) * 100.0 / (double)(now_ns - g->window_start);
+    own = fled_gpu_i_own_growth(g);
+    if (own < 0)
+        return;
+    if (!g->begun) {
+        g->begun = 1;
+        g->window_start = now_ns;
+        return;
+    }
+    share = (double)own * 100.0 / (double)(now_ns - g->window_start);
     other = g->busy_sum / g->busy_reads - share;
     if (other < 0)
         other = 0;
