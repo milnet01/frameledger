@@ -40,21 +40,22 @@ class Lines:
 @dataclass(frozen=True)
 class Difference:
     kind: str  # "header", "static", "row" or "close"
-    where: str  # a header or static key, a row line, or "" for a whole line
+    where: str | None  # a header or static key, a row line, or None for a whole line
     expected: object  # a JSON value, ABSENT, or how many times the row is there
     found: object
 
     def entry(self) -> dict:
         """§ 4.19's JSON entry: a key is named as `header.KEY`, a whole line
         by its part. JSON has no absent value, so an absent one is null."""
-        where = self.where if self.kind == "row" else f"{self.kind}.{self.where}" if self.where else self.kind
+        where = self.where if self.kind == "row" else f"{self.kind}.{self.where}" if self.where is not None else self.kind
         return {"where": where, "expected": _json_value(self.expected), "found": _json_value(self.found)}
 
     def sentence(self) -> str:
         if self.kind == "row":
             return (f"the row '{quoting.quoted(self.where, quoting.LONG_QUOTE)}' is there {_times(self.expected)} "
                     f"in the expected file and {_times(self.found)} in this one")
-        what = f"the {self.kind} line's '{quoting.quoted(self.where)}'" if self.where else f"the {self.kind} line"
+        what = f"the {self.kind} line's '{quoting.quoted(self.where)}'" if self.where is not None \
+            else f"the {self.kind} line"
         return f"{what} is {_shown(self.expected)} in the expected file and {_shown(self.found)} in this one"
 
 
@@ -75,7 +76,7 @@ def compare(expected_path: str, path: str) -> list[Difference]:
                                                                     found.rows[line]))
     differences += [difference for group in by_key.values() for difference in group]
     if not same(expected.close, found.close):
-        differences.append(Difference("close", "", expected.close, found.close))
+        differences.append(Difference("close", None, expected.close, found.close))
     return differences
 
 
@@ -138,7 +139,7 @@ def _json_differences(part: str, expected, found) -> list[Difference]:
         keys = [*expected, *(key for key in found if key not in expected)]
         return [Difference(part, key, expected.get(key, ABSENT), found.get(key, ABSENT))
                 for key in keys if key not in expected or key not in found or not same(expected[key], found[key])]
-    return [] if same(expected, found) else [Difference(part, "", expected, found)]
+    return [] if same(expected, found) else [Difference(part, None, expected, found)]
 
 
 def _read(path: str, strict: bool) -> Lines:
@@ -168,9 +169,12 @@ def _read(path: str, strict: bool) -> Lines:
 def _json(text: str):
     """The line's JSON value; its text when it does not parse, or nests
     deeper than DEPTH_MOST, which `same` and the result's JSON would
-    recurse too deep to walk."""
+    recurse too deep to walk. A number past a double, NaN or Infinity is
+    kept as its text, as the static line keeps one: two such differ as
+    they are written, and the result's JSON has no way to hold one."""
     try:
-        value = json.loads(text)
+        value = json.loads(text, parse_float=ledger.float_or_text, parse_int=ledger.int_or_text,
+                           parse_constant=ledger.TooLarge)
     except (ValueError, RecursionError):
         return text
     return text if _deeper_than(value, DEPTH_MOST) else value

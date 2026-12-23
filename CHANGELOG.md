@@ -336,6 +336,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   silently lost the rows after it, and a number too large to hold; it reads a
   date with a one-digit month, day or hour, says when starts did not read, and
   writes a year below 1000 in four digits.
+- `check --expect` no longer matches two numbers past a double's range, or
+  stops as at a fault on one; it gives the whole result when the expected
+  file cannot be read, gzipped `FILE` or not, and names an empty key.
+- Ctrl-C ends a command with one sentence, not a traceback.
 
 ### Changed
 

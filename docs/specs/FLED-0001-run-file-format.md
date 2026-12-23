@@ -823,6 +823,8 @@ instead of text, and `--markdown`, printing the text as Markdown
 (§ 4.8). Given both, it is a bad argument. An error inside the
 analyser exits 3 on every command but `bisect` (§ 4.11), its traceback
 on standard error: exit 1 would read as a regression (FLED-0089).
+An interrupt (Ctrl-C) is one sentence on standard error, exit 3, or
+128 under `bisect`.
 
 | Command | Does | Exit |
 |---|---|---|
@@ -3108,7 +3110,8 @@ judges it. Then the two files match when:
   more than 100 arrays or objects deep is compared as its text, since
   walking it would recurse too deep (FLED-0089). Only the expected
   file's first header, static and close line count; a later one is
-  compared as a row line (FLED-0090).
+  compared as a row line (FLED-0090). A number past a double, `NaN` or
+  `Infinity` is kept as its text.
 - **the rows are the same multiset of row lines**, each compared as
   text, without its line ending (Vestige, DOOM Ants). Row order is free
   (§ 4.1). So a repeated row, a missing one of two identical rows, an

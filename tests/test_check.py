@@ -321,6 +321,14 @@ def test_header_breaches(capsys, tmp_path, header):
     assert found(out) == [(1, "header")]
 
 
+def copies(tmp_path, path: Path, count: int) -> list[str]:
+    """`count` files with `path`'s content, each its own file."""
+    paths = [tmp_path / f"copy-{i}.csv" for i in range(count)]
+    for copy in paths:
+        copy.write_bytes(path.read_bytes())
+    return [str(copy) for copy in paths]
+
+
 def edited(tmp_path, edit):
     lines = (FIXTURES / "schema-1.csv").read_text(encoding="utf-8").splitlines()
     edit(lines)
@@ -353,10 +361,10 @@ def test_started_utc_is_a_real_time(capsys, tmp_path, started):
     assert (code, found(out)) == (1, [(1, "header")])
     assert "started_utc" in out["result"]["files"][0]["breaches"][0]["message"]
 
-    good = str(FIXTURES / "schema-1.csv")
-    assert cli.main(["compare", "--json", "--old", str(path), good, good, "--new", good, good, good]) == 3
+    good = copies(tmp_path, FIXTURES / "schema-1.csv", 5)  # one file given twice in a set is refused
+    assert cli.main(["compare", "--json", "--old", str(path), *good[:2], "--new", *good[2:]]) == 3
     assert json.loads(capsys.readouterr().out)["verdict"] == "error"
-    assert cli.main(["compare", "--json", "--old", good, good, good, "--new", good, str(path), good]) == 3
+    assert cli.main(["compare", "--json", "--old", *good[:3], "--new", good[3], str(path), good[4]]) == 3
     assert json.loads(capsys.readouterr().out)["verdict"] == "error"
     assert cli.main(["report", "--json", str(path)]) == 3
     assert json.loads(capsys.readouterr().out)["verdict"] == "error"
@@ -704,8 +712,8 @@ def test_a_compared_runs_warnings_keep_their_count_and_rule(capsys, tmp_path):
     def edit(lines):
         per_row_faults(lines)
         lines.insert(2, 'r1,vi"ew:1,0,event,cut,0,1.000')
-    path = str(edited(tmp_path, edit))
-    assert cli.main(["compare", "--old", path, path, path, "--new", path, path, path, "--json"]) in (0, 2)
+    runs = copies(tmp_path, edited(tmp_path, edit), 6)
+    assert cli.main(["compare", "--old", *runs[:3], "--new", *runs[3:], "--json"]) in (0, 2)
     warnings = json.loads(capsys.readouterr().out)["warnings"]
     shown = {(w["code"], w.get("count"), w.get("rule")) for w in warnings if w["message"].startswith("old-1: ")}
     assert shown >= {("negative_value", 2, None), ("forgiven_breach", None, "row_quoting")}
@@ -803,3 +811,56 @@ def test_several_files(capsys, tmp_path):
     code, out = run_check(capsys, good, bad, tmp_path / "absent.csv")
     assert (code, out["verdict"]) == (3, "error")
     assert [w["code"] for w in out["warnings"]] == ["file_error"]
+
+
+# Review findings A22 and A44 to A47
+
+def with_static(tmp_path, expected: str, found: str) -> tuple[Path, Path]:
+    """schema-1.csv twice, one edit each: the expected file and the FILE."""
+    text = (FIXTURES / "schema-1.csv").read_text(encoding="utf-8")
+    paths = tmp_path / "expected.csv", tmp_path / "found.csv"
+    for path, static in zip(paths, (expected, found), strict=True):
+        lines = text.split("\n")
+        lines.insert(1, f"# frameledger-static {static}")
+        path.write_text("\n".join(line for i, line in enumerate(lines)
+                                  if i == 1 or not line.startswith("# frameledger-static")), encoding="utf-8")
+    return paths
+
+
+@pytest.mark.parametrize("expected, written", [("1e400", "1e500"), ('"5"', "1e400"), ("NaN", "1.0")])
+def test_expect_keeps_a_number_that_is_not_finite_as_its_text(capsys, tmp_path, expected, written):
+    paths = with_static(tmp_path, f'{{"tris":{expected}}}', f'{{"tris":{written}}}')
+    code, out = run_check(capsys, "--expect", *paths)
+    assert code == 1
+    assert [d["where"] for d in out["result"]["expect"]["differences"]] == ["static.tris"]
+
+
+def test_expect_names_an_empty_key_as_a_key(capsys, tmp_path):
+    paths = with_static(tmp_path, '{"":"1"}', '{"":"2"}')
+    code, out = run_check(capsys, "--expect", *paths)
+    assert code == 1
+    assert [d["where"] for d in out["result"]["expect"]["differences"]] == ["static."]
+    assert any("the static line's ''" in s for s in out["summary"]), out["summary"]
+
+
+@pytest.mark.parametrize("gzipped", [False, True])
+def test_expect_that_cannot_be_read_gives_the_whole_result(capsys, tmp_path, gzipped):
+    data = (FIXTURES / "schema-1.csv").read_bytes()
+    path = tmp_path / "run.csv"
+    path.write_bytes(gzip.compress(data) if gzipped else data)
+    code, out = run_check(capsys, "--expect", tmp_path / "missing.csv", path)
+    assert (code, out["verdict"]) == (3, "error")
+    assert [w["code"] for w in out["warnings"]][-1] == "file_error"
+    assert any("missing.csv" in s for s in out["summary"]), out["summary"]
+
+
+@pytest.mark.parametrize("command, code", [(["check", "run.csv"], 3), 
+    (["bisect", "--tested", "run.csv", "--measure", "frame/wall", "--kind", "view", "--bad-above", "1"], 128)])
+def test_an_interrupt_is_a_sentence_not_a_traceback(capsys, monkeypatch, command, code):
+    def interrupted(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_check", interrupted)
+    monkeypatch.setattr(cli, "_bisect", interrupted)
+    assert cli.main(command) == code
+    assert capsys.readouterr().err == "frameledger: stopped by an interrupt\n"

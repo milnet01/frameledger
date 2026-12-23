@@ -398,7 +398,7 @@ class _Reader:
         keeps a number past a double as TooLarge text: the static line's
         rule alone, since TooLarge is a str and would pass a header's
         string checks (UT Ants, DOOM Ants)."""
-        parse_float, parse_int = (_float_or_text, _int_or_text) if large_as_text else (float, int)
+        parse_float, parse_int = (float_or_text, int_or_text) if large_as_text else (float, int)
         try:
             value = json.loads(text, parse_constant=_reject_constant, parse_float=parse_float,
                                parse_int=parse_int)
@@ -833,12 +833,12 @@ class TooLarge(str):
     text: a result's JSON has no infinity to write it as (FLED-0090)."""
 
 
-def _float_or_text(text: str) -> float | TooLarge:
+def float_or_text(text: str) -> float | TooLarge:
     value = float(text)
     return value if math.isfinite(value) else TooLarge(text)
 
 
-def _int_or_text(text: str) -> int | TooLarge:
+def int_or_text(text: str) -> int | TooLarge:
     """A whole number, or TooLarge past a double's range, such as 10**400.
     int() still refuses past 4300 digits, which json.loads reports."""
     value = int(text)

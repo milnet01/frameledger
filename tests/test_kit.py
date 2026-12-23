@@ -241,7 +241,7 @@ def test_expect(capsys, tmp_path):
     assert cli.main(["check", "--expect", str(expected), str(alike), str(alike)]) == 3
     assert "--expect takes exactly one FILE" in capsys.readouterr().err
     assert cli.main(["check", "--expect", str(tmp_path / "absent.csv"), str(alike)]) == 3
-    assert "absent.csv" in capsys.readouterr().err
+    assert "absent.csv" in capsys.readouterr().out  # a result, as for any unreadable file
 
 
 def test_expect_names_counts_and_values(capsys, tmp_path):
@@ -291,7 +291,7 @@ def test_an_expected_file_not_utf8_is_refused(capsys, tmp_path):
     expected = tmp_path / "expected.csv"
     expected.write_bytes(found.read_bytes().replace(b'"s"', b'"s\xff"'))
     assert cli.main(["check", "--expect", str(expected), str(found)]) == 3
-    assert f"{expected}, line 1: the line is not UTF-8 text" in capsys.readouterr().err
+    assert f"{expected}, line 1: the line is not UTF-8 text" in capsys.readouterr().out
 
 
 def test_a_file_not_utf8_is_compared(capsys, tmp_path):

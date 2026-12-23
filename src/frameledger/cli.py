@@ -62,6 +62,7 @@ VERSION = "0.9.0"
 PASS, FAIL, INCONCLUSIVE, ERROR = 0, 1, 2, 3
 VERDICT_EXITS = {"pass": PASS, "fail": FAIL, "inconclusive": INCONCLUSIVE, "error": ERROR}
 STOP = bisecting.VERDICT_CODES["stop"]
+INTERRUPTED = "frameledger: stopped by an interrupt"
 EXPECT_LISTED = 20  # § 4.19: check --expect's JSON lists this many differences
 # The commands _parser defines: each in schemas.COMMANDS but selftest, which
 # is a flag, and also schema, which prints a schema, not a result. test_cli
@@ -615,6 +616,9 @@ def main(argv: list[str] | None = None) -> int:
     except ledger.LedgerError as error:
         _complain(error)
         return ERROR
+    except KeyboardInterrupt:
+        standard_error.say(INTERRUPTED)
+        return ERROR
     except SystemExit as stop:  # --help prints and stops
         return stop.code if isinstance(stop.code, int) else ERROR
     except _WriteFailed as failed:  # standard output closed early, or the disk is full
@@ -679,6 +683,8 @@ def _bisect_main(argv: list[str]) -> int:
         return result["exit_code"]
     except ledger.LedgerError as error:
         _complain(error)
+    except KeyboardInterrupt:  # STOP ends the bisect, and marks no commit
+        standard_error.say(INTERRUPTED)
     except SystemExit as stop:  # --help prints and stops; anything else says so
         if stop.code:
             standard_error.say(f"frameledger: stopped ({stop.code})")
@@ -824,11 +830,19 @@ def _check(args: argparse.Namespace) -> dict:
 
     result: dict = {"files": files}
     differences = []
+    expected_unread = False
     gzipped = bool(files) and files[0]["breaches"][:1] == [{"line": 1, "rule": "header", "message": ledger.GZIPPED}]
-    if args.expect is not None and gzipped:  # no lines to compare (FLED-0074)
-        result["expect"] = {"matches": False, "differences": []}
-    elif args.expect is not None and not unreadable:
-        differences = expect.compare(args.expect, paths[0])
+    if args.expect is not None and not unreadable:
+        # EXPECTED is read even for a gzipped FILE: one that cannot be read is exit 3.
+        try:
+            differences = expect.compare(args.expect, paths[0])
+        except ledger.LedgerError as error:
+            expected_unread = True
+            summary.append(f"{error}.")
+            warnings.append(_file_error_warning(error))
+    if args.expect is not None and not unreadable and not expected_unread:
+        if gzipped:  # no lines to compare (FLED-0074)
+            differences = []
         # § 4.19: FILE must first meet the format, so a file that breaks it
         # never matches; its differences are still named.
         result["expect"] = {"matches": not failed and not differences,
@@ -842,6 +856,8 @@ def _check(args: argparse.Namespace) -> dict:
     if unreadable:
         verdict, code = "error", ERROR
         summary.append(f"{unreadable} of {total} files could not be read, so they were not checked.")
+    elif expected_unread:
+        verdict, code = "error", ERROR
     elif failed or flagged or differences:
         verdict, code = "fail", FAIL
         if failed:
