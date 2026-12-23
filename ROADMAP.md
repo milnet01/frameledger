@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=168 -->
+<!-- ants-roadmap-id-high-water: FLED=170 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3437,6 +3437,26 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: enhancement.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
   Priority: 3 — A loaded run can mark a good commit bad with nothing said.
+
+- 📋 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
+  Mostly one-sided cases: a short run, a clock tick or a short set tried
+  only among the old runs; a slower scene never beside an inconclusive
+  one; --max-load never given with --by-scene or --variant; nothing below
+  zero. Not reviewed yet: the C writer's tests, shown, schemas, explain,
+  report, HTML, release and hook tests.
+  **Layman:** Adds checks so that a future mistake in the judging code cannot slip through unseen.
+  Kind: test.
+  Source: review-tests-2026-12-23 (partial, at fbeb6ff).
+  Priority: 2 — 24 of them guard a verdict; 49 of 50 planted faults went unseen by the likeliest tests.
+
+- 💭 [FLED-0170] **bisect can skip a commit whose runs were taken under load.**
+  An opt-in flag that exits 125 for a loaded tested run. It needs
+  compare's --max-load and --max-gpu-busy too: DOOM Ants' machine is
+  nearly always past the defaults. FLED-0168 gives the warning first.
+  **Layman:** Lets an automatic search for a slow change skip test runs that other programs disturbed.
+  Kind: enhancement.
+  Source: vestige and doom-ants, 2026-12-24.
+  Priority: 4 — Vestige and DOOM Ants would welcome it; neither waits on it.
 
 ## After 1.0 — plugins and more
 
