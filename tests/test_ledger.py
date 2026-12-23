@@ -179,3 +179,51 @@ def test_a_notice_listed_under_another_name_keeps_its_rule_and_count(notice):
     entry = notice.entry()
     renamed = ledger.Notice.from_entry(entry, "scene: ").entry()
     assert renamed == {**entry, "message": f"scene: {entry['message']}"}
+
+
+# Review findings A35 to A39
+
+def read_with(header: dict, rows: list[str], close: str | None = None) -> ledger.Run:
+    """small-run.csv's header with `header`'s fields, then `rows`."""
+    first, _, columns, *_ = (FIXTURES / "small-run.csv").read_text(encoding="utf-8").splitlines()
+    fields = {**json.loads(first.split(" ", 2)[2]), **header}
+    lines = [f"# frameledger {json.dumps(fields)}", columns, *rows,
+             close or '# frameledger-close {"rows_dropped":0,"frames":1}']
+    return ledger.read_bytes(("\n".join(lines) + "\n").encode(), "run.csv")
+
+
+def forgiven(run: ledger.Run) -> list:
+    assert run.breaches == []
+    return [n.rule for n in run.notices if n.code == "forgiven_breach"]
+
+
+@pytest.mark.parametrize("seed", [10 ** 400, -(10 ** 400)])
+def test_a_whole_number_past_a_double_cannot_be_compared(seed):
+    run = read_with({"extra": {"seed": seed}}, ["r1,,0,frame,cpu_span,0,1.000"])
+    with pytest.raises(ledger.LedgerError, match="too large"):
+        ledger.extra_value(run, "extra.seed")
+
+
+@pytest.mark.parametrize("odd", ["\r", "\x00"])
+def test_a_quoted_row_with_an_odd_segment_is_read_as_the_unquoted_one_is(odd):
+    run = read_with({"run_id": 'a,"b'}, [f'"a,""b",view:x{odd}y,0,frame,cpu_span,0,1.000'])
+    assert forgiven(run) == ["segment_control"]
+    assert run.frames[0][("frame", "cpu_span")].segment == f"view:x{odd}y"
+
+
+@pytest.mark.parametrize("row", ['r1,"view:1",0,frame,cpu_span,0,1.000\r', 'r1,view:1,0,frame,cpu_span,0,"1.000"\r'])
+def test_a_quoted_row_ending_in_a_carriage_return_is_forgiven(row):
+    # A CRLF after it, so the row keeps the one carriage return.
+    assert forgiven(read_with({}, [row + "\r"])) == ["row_quoting"]
+
+
+def test_a_run_id_opening_with_a_hash_is_forgiven():
+    run = read_with({"run_id": "#r1"}, ['"#r1",,0,frame,cpu_span,0,1.000'])
+    assert forgiven(run) == ["run_id_hash"]
+
+
+def test_a_huge_count_of_dropped_rows_is_cut_short():
+    run = read_with({}, ["r1,,0,frame,cpu_span,0,1.000"],
+                    close=f'# frameledger-close {{"rows_dropped":{"9" * 4000},"frames":1}}')
+    (notice,) = [n for n in run.notices if n.code == "rows_dropped"]
+    assert len(notice.message) < 120

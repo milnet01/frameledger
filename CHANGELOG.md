@@ -340,6 +340,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   stops as at a fault on one; it gives the whole result when the expected
   file cannot be read, gzipped `FILE` or not, and names an empty key.
 - Ctrl-C ends a command with one sentence, not a traceback.
+- `check` warns `forgiven_breach` on a quoted `run_id` opening with `#`
+  (rule `run_id_hash`) and on a quoted row ending in a stray carriage
+  return; a quoted row whose segment holds a carriage return or NUL is read
+  as the unquoted one is, not a breach. A `must_match` key holding a whole
+  number past a double is refused, and a huge dropped-row count is cut short.
 
 ### Changed
 

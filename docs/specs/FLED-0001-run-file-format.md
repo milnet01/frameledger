@@ -468,7 +468,7 @@ as before.
 
 | Column | Rule |
 |---|---|
-| `run_id` | equals the header's; never begins with `#` (4.1) |
+| `run_id` | equals the header's; never begins with `#` (4.1); a quoted one that does warns `forgiven_breach` in schema 1 |
 | `segment` | `<kind>:<id>` (`view:3`, `move:3-4`, `leg:2`, `spot:e1m1-a`), or empty. It splits at its first colon, and neither part is empty. It holds no control character, U+0000 to U+001F or U+007F to U+009F. A line feed ends the row, so a segment holding one is a breach; any other warns `forgiven_breach` in schema 1 (§ 4.8), unless the row breaches another rule |
 | `frame` | non-negative integer, at most 20 digits; the frame that submitted the work |
 | `category` | `frame`, `cpu`, `gpu`, `mem`, `event`, or `ext.<engine>`, `<engine>` made of the characters `name` allows |
@@ -490,7 +490,8 @@ closing quote, passed before FLED-0090: in schema 1 the row is
 read as before, with the warning `forgiven_breach`, unless the row
 itself breaches another rule; then it is that breach alone. A breach of
 its frame's rules, such as a missing `frame/cpu_span`, is the frame's and
-leaves the warning.
+leaves the warning. A quoted row that keeps a carriage return after its
+line ending is taken off warns `row_quoting` the same way.
 
 Units by category: `frame`, `cpu`, `gpu` — milliseconds; `mem` —
 megabytes; `event` — a count; `ext.<engine>` — the engine's own unit.
@@ -972,8 +973,8 @@ For `bisect`, whose verdicts are the last four: § 4.11. For `budget`:
 null, is in the command's schema
 ([FLED-0041](FLED-0041-json-result-schemas.md)). A `forgiven_breach`
 warning also holds `rule`, the rule the file breaks: `static_number`
-(§ 4.3), `row_quoting` or `segment_control` (§ 4.4), or `run_id_length`
-(§ 4.2). No other warning holds it.
+(§ 4.3), `row_quoting` or `segment_control` (§ 4.4), `run_id_length`
+(§ 4.2), or `run_id_hash` (§ 4.4). No other warning holds it.
 A warning a file may give on each of many rows or frames —
 `negative_value`, `unknown_frame_name`, `forgiven_breach` for
 `row_quoting` or `segment_control`, `frame_missing`, `cpu_span_missing`, `wall_missing`

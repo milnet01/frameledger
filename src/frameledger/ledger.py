@@ -60,6 +60,7 @@ HASH_RE = re.compile(r"sha256:[0-9A-Fa-f]{64}|md5:[0-9A-Fa-f]{32}")
 # with a quote inside written twice, or holding no quote at all.
 _FIELD = r'(?:"[^"]*(?:""[^"]*)*"|[^,"]*)'
 QUOTED_ROW_RE = re.compile(rf"{_FIELD}(?:,{_FIELD})*")
+ROW_FIELD_RE = re.compile(rf"(?:\A|,)({_FIELD})")  # one field of a row QUOTED_ROW_RE matches
 UTC_RE = re.compile(rf"[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:[0-9]{{2}}(\.[0-9]{{1,{DIGITS_MAX}}})?Z")
 
 
@@ -450,6 +451,9 @@ class _Reader:
         self.run.header = header
         if isinstance(header.get("run_id"), str):
             self.run_id = header["run_id"]
+            if self.run_id.startswith("#"):  # only a quoted row can carry it
+                self.notice("forgiven_breach", "the run_id begins with #, which a writer must not write; schema 1 "
+                            "forgives it", number, "run_id_hash")
             # Releases before FLED-0128 read a longer one, so it warns, never a breach.
             # surrogatepass: JSON can hold a lone surrogate, which a CSV field cannot.
             if len(self.run_id.encode("utf-8", "surrogatepass")) > RUN_ID_MAX:
@@ -486,8 +490,8 @@ class _Reader:
                 return
         self.run.close = close
         if close["rows_dropped"]:
-            self.notice("rows_dropped", f"the writer dropped {close['rows_dropped']} rows because its "
-                        "buffer was full", number)
+            self.notice("rows_dropped", f"the writer dropped {quoting.clip(str(close['rows_dropped']))} "
+                        "rows because its buffer was full", number)
 
     def _usual_row(self, number: int, text: str) -> bool:
         """Read a row that breaks no rule and gives no warning, and whose
@@ -522,7 +526,13 @@ class _Reader:
         the file, are not the row's."""
         before = len(self.run.breaches)
         self._read_row(number, text)
-        if len(self.run.breaches) == before and '"' in text and not QUOTED_ROW_RE.fullmatch(text):
+        if len(self.run.breaches) != before or '"' not in text:
+            return
+        if text.endswith("\r") and QUOTED_ROW_RE.fullmatch(text):
+            # csv drops it here, where the same row unquoted would breach on it
+            self.row_notice("forgiven_breach", f"the row '{quoting.clip(text, quoting.LONG_QUOTE)}' ends in a "
+                            "carriage return beyond its line ending; schema 1 forgives it", number, "row_quoting")
+        elif not QUOTED_ROW_RE.fullmatch(text):
             # read as releases before FLED-0090 read it
             self.row_notice("forgiven_breach", f"the row '{quoting.clip(text, quoting.LONG_QUOTE)}' has a quote "
                             "that RFC 4180 does not allow, outside a quoted field or after its closing quote; "
@@ -530,7 +540,7 @@ class _Reader:
 
     def _read_row(self, number: int, text: str) -> None:
         try:
-            fields = next(csv.reader([text])) if '"' in text else text.split(",")
+            fields = _fields(text)
         except csv.Error as error:  # such as a field longer than csv's limit (ExperiRays)
             self.breach(number, "row", f"the row cannot be read as CSV: {quoting.clip(str(error), 60)}")
             return
@@ -660,7 +670,7 @@ def extra_value(run: Run, name: str) -> object:
     double, read as infinity, and any nesting json.loads can follow."""
     value = run.header.get("extra", {}).get(name.removeprefix("extra."))
     try:
-        unusable = _holds(value, lambda item: isinstance(item, float) and math.isinf(item))
+        unusable = _holds(value, lambda item: isinstance(item, (int, float)) and not _is_number(item))
     except RecursionError:
         unusable = True
     if unusable:
@@ -809,6 +819,19 @@ def _thousandths(parts: re.Match) -> int:
     sign, whole, places = parts.groups()
     magnitude = int(whole) * 1000 + int(places)
     return -magnitude if sign else magnitude
+
+
+def _fields(text: str) -> list[str]:
+    """A row line's fields. csv refuses a NUL (before 3.11) or an inner
+    carriage return that a row without a quote may hold, so a well quoted
+    row holding one is split here."""
+    if '"' not in text:
+        return text.split(",")
+    body = text.rstrip("\r")
+    if ("\r" in body or "\x00" in body) and QUOTED_ROW_RE.fullmatch(body):
+        return [field[1:-1].replace('""', '"') if field.startswith('"') else field
+                for field in ROW_FIELD_RE.findall(body)]
+    return next(csv.reader([text]))
 
 
 def _reject_constant(name: str) -> None:
