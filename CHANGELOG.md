@@ -92,6 +92,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `report` shows a pass's share that rounds to zero as `0.0%`, never
+  `-0.0%`, and `--json` gives `0.0`, never `-0.0`. A remainder just
+  under zero, from rounding, had kept its minus sign (FLED-0139).
+
 - A segment, scene, static fact or path holding control characters no
   longer takes a table's row past 100 columns: a cell is cut as it is
   shown, escapes included (FLED-0147).

@@ -3328,11 +3328,13 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 📋 [FLED-0139] **report prints a pass's share as -0.0%.**
+- ✅ [FLED-0139] **report prints a pass's share as -0.0%.**
   A gpu_remainder of about -0.0001 ms (rounding in the GPU sum) prints
   its share as "-0.0%" in report's GPU pass table (render.py, the
   share cell). Found on DOOM Ants' first FLED-0132 files, 2026-12-15
   (d0752/new2.fl). A share that rounds to zero should print 0.0%.
+  Shipped 2026-12-23: a share that rounds to zero prints as 0.0% and is
+  0.0 in the JSON.
   **Layman:** A timing table can show a meaningless minus sign on a share that is zero.
   Kind: fix.
   Source: doom-ants-files-2026-12-15.

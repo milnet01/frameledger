@@ -257,7 +257,7 @@ def _report_body(result: dict) -> list[Block]:
         blocks += [Table(f"{category.upper()} passes in {_frames_in(kind)}, by time spent:",
                          _timing_columns("pass", "share"),
                          [["  " * p["depth"] + p["name"], f"{p['median_ms']:.3f}", f"{p['p99_ms']:.3f}",
-                           "-" if p["share"] is None else f"{p['share'] * 100:.1f}%", str(p["frames"])]
+                           "-" if p["share"] is None else _share(p["share"]), str(p["frames"])]
                           for p in passes]), ""]
     # § 4.8: each pacing figure sits under the measure it is the change of.
     pacing = {("wall", p["segment_kind"]): p for p in report["pacing"]}
@@ -289,6 +289,12 @@ def _report_body(result: dict) -> list[Block]:
     if report["static"]:
         blocks += _static_blocks(report["static"])
     return _trimmed(blocks)
+
+
+def _share(share: float) -> str:
+    """A share as a percent. A remainder just under zero reads 0.0%, never
+    -0.0%: adding 0.0 to -0.0 gives 0.0."""
+    return f"{round(share * 100, 1) + 0.0:.1f}%"
 
 
 def _timing_columns(name: str, share: str) -> list[Column]:

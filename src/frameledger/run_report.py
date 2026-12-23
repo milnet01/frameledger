@@ -161,7 +161,8 @@ class Costs:
             span_total = self.span_totals[(kind, category)]
             median, p99 = stats.percentiles(values, 50, 99)
             total = self.pass_totals[(kind, category, name, depth)]
-            share = round(total / span_total, 4) if span_total > 0 else None
+            # + 0.0: a remainder just under zero rounds to -0.0, which is 0.0 here.
+            share = round(total / span_total, 4) + 0.0 if span_total > 0 else None
             entries.append({
                 "category": category, "name": name, "segment_kind": kind, "depth": depth,
                 "median_ms": ms(median), "p99_ms": ms(p99), "share": share,

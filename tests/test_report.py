@@ -9,6 +9,8 @@ halves.
 import json
 from pathlib import Path
 
+import pytest
+
 import cli
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -64,6 +66,30 @@ def test_remainder(capsys):
     nested = entry(passes, name="shadows/cascade0")
     assert nested["depth"] == 1
     assert entry(passes, name="cpu_remainder")["median_ms"] == 8.0
+
+
+@pytest.mark.parametrize("over, share, shown", [
+    ("0.001", 0.0, "0.0%"),  # -0.00001 of the span: rounded to four places it was -0.0
+    ("0.040", -0.0004, "0.0%"),  # the JSON keeps the sign, the text's one place has none left
+    ("0.100", -0.001, "-0.1%"),  # a share that does show below zero still does
+])
+def test_a_share_that_rounds_to_zero_has_no_sign(capsys, tmp_path, over, share, shown):
+    """FLED-0139: passes summing just over their span leave a remainder just
+    under zero, which printed its share as -0.0%."""
+    header = (FIXTURES / "nested.csv").read_text(encoding="utf-8").splitlines()[0]
+    path = tmp_path / "over.csv"
+    path.write_text("\n".join([
+        header, "run_id,segment,frame,category,name,depth,value",
+        "r1,view:1,0,frame,cpu_span,0,8.000", "r1,view:1,0,frame,gpu_span,0,100.000",
+        f"r1,view:1,0,gpu,shadows,0,{100 + float(over):.3f}",
+        '# frameledger-close {"rows_dropped":0,"frames":1}']) + "\n", encoding="utf-8")
+    code, out = run_report(capsys, path)
+    assert code == 0
+    remainder = entry(out["result"]["passes"], name="gpu_remainder")
+    assert str(remainder["share"]) == str(share)  # str tells -0.0 from 0.0
+    assert cli.main(["report", str(path)]) == 0
+    line = next(s for s in capsys.readouterr().out.splitlines() if s.strip().startswith("gpu_remainder"))
+    assert line.split()[-2] == shown
 
 
 def test_static_exact(capsys):
