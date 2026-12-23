@@ -888,6 +888,13 @@
           "type": "number",
           "description": "The smallest change that counts for this measure, from the --min flags."
         },
+        "smallest_change": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The smallest change these runs could have called: the larger of spread and floor. A change equal to spread is not called; one above spread and equal to floor is. Null for a too_few measure."
+        },
         "verdict": {
           "$ref": "#/$defs/measure_verdict"
         },
@@ -910,6 +917,7 @@
         "old_centre",
         "old_frames",
         "segment_kind",
+        "smallest_change",
         "spread",
         "statistic",
         "suffixed",

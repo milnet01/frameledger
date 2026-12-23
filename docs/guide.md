@@ -894,6 +894,13 @@ Before timing your own builds, hold everything but the change still:
      view: frame/wall p99                          13.600      14.390      +0.790       0.030  slower
      view: gpu/shadows                              3.060       3.850      +0.790       0.030  slower
    4 of 8 measures unchanged.
+
+   Unchanged measures, with the runs' spread and the smallest change that would be called:
+     measure                                       old ms      change      spread    smallest
+     view: frame/cpu_span                           6.000      +0.000       0.000       0.180
+     view: cpu/cpu_remainder                        6.000      +0.000       0.000       0.180
+     view: gpu/lighting                             4.500      +0.000       0.000       0.135
+     view: gpu/gpu_remainder                        1.000      +0.000       0.000       0.050
    ```
 
    While it works, `alternate` names each run on standard error, such
@@ -907,7 +914,8 @@ Before timing your own builds, hold everything but the change still:
    All four slower measures rose by the same 0.790 ms, so it names the
    one with the largest change in percent: `gpu/shadows`, +25.8%.
    The second says the whole frame, `frame/wall`, got slower too. The
-   table lists only what moved; `lighting` and `cpu_span` did not.
+   first table lists what moved; the second, what did not, such as
+   `lighting` and `cpu_span`.
    [Reading a compare](#reading-a-compare) explains each column.
 
 4. **Act on the exit code.** Here it is 1: a measure got slower. Fix
@@ -1077,6 +1085,13 @@ Measures that moved, are too noisy to judge or have too few frames, old and new 
   view: frame/wall p99                          16.020      16.910      +0.890       0.090  slower
   view: gpu/opaque                               4.020       4.910      +0.890       0.090  slower
 4 of 8 measures unchanged.
+
+Unchanged measures, with the runs' spread and the smallest change that would be called:
+  measure                                       old ms      change      spread    smallest
+  view: frame/cpu_span                           8.000      +0.000       0.000       0.240
+  view: cpu/sim                                  5.000      +0.000       0.000       0.150
+  view: cpu/cpu_remainder                        3.000      +0.000       0.000       0.090
+  view: gpu/gpu_remainder                        8.000      +0.000       0.000       0.240
 ```
 
 These runs are an illustration; the guide does not give their files.
@@ -1093,8 +1108,19 @@ ms. Here all four slower measures rose by the same 0.890 ms, so the
 one with the largest change in percent is named: `gpu/opaque`, at
 +22.1%.
 
-It exits 1 here, because a measure got slower. Unchanged measures are
-counted, not listed; `--json` lists every measure with its verdict.
+It exits 1 here, because a measure got slower. `--json` lists every
+measure with its verdict.
+
+The unchanged measures follow in a table of their own, up to 20 of
+them, and memory in another. `smallest` is the smallest change that
+would be called: nothing under it is. For an unchanged measure it is
+the floor, the larger of `--min-ms` (`--min-mb` for memory) and
+`--min-pct` percent of the old value; for a GPU pass, never finer than
+the GPU's clock. To find smaller changes, lower those flags. That
+helps while `spread`, how far the runs of one build differ, is well
+under `smallest`; below the spread a measure turns `noisy`, and only
+steadier runs help. A real slowdown of about the smallest size may
+still be missed.
 
 ## Checking every build
 

@@ -34,6 +34,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   says how much of a slow frame at least lies outside `cpu_span` and the
   waits it records, where no row can show it (FLED-0144).
 
+- `compare` and `alternate` say how small a change they would have
+  called. Each measure gives it as `smallest_change` in `--json`, the
+  larger of the runs' spread and the floor. The text says it for the
+  `frame/wall` median, and lists the unchanged measures in a new table
+  with it and their spread. No verdict changes (FLED-0149, asked by UT
+  Ants and DOOM Ants).
+
 - `quiet` says whether the graphics card is idle enough to start a
   timed run, on Linux with an amdgpu card. It reads each card's busy
   percent for 15 s and exits 0 when every second averaged

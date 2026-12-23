@@ -1071,7 +1071,7 @@ code are the text's.
   `report`'s static facts `fact | value`.
 - **No width limit.** Nothing is cut short, and the per-run table of
   § 4.10 is one table. The row limits stay: 10 frames over budget, 20
-  static facts, then the text's line saying how many more the JSON
+  static facts, 20 unchanged measures a unit, then the text's line saying how many more the JSON
   holds.
 - **Depth.** A nested pass or measure is indented by two no-break
   spaces (U+00A0) per level, which Markdown keeps.
@@ -1407,6 +1407,18 @@ away from zero.
 A `mem` measure has no speed, so its `slower` is `larger` and its
 `faster` is `smaller`.
 
+**The smallest change it would have called** (FLED-0149, asked for by
+UT Ants and DOOM Ants) is the larger of the spread and the floor. A
+change equal to the spread is not called; one above it and equal to the
+floor is. By the table it is always the floor on an `unchanged` measure
+and the spread on a `noisy` one. So the text gives an `unchanged`
+measure's spread beside it: a spread far under the floor means a lower
+floor would find smaller changes. It decides no verdict. It is read from
+these runs' own scatter, so it is no promise: a real slowdown of about
+that size may be called in one compare and missed in the next. A
+`too_few` entry has none. The text rounds it up to three places, so a
+change left uncalled never prints as large.
+
 So each measure is judged by its own spread (S16): a pass that moved
 is found even when `frame/wall` is `noisy`. The floor stops a pass
 whose runs happen not to overlap from counting as a change: between
@@ -1563,10 +1575,14 @@ why it is inconclusive); the `larger` `mem` measure with the largest
 change in MB, ties by percent, which is the verdict sentence when no
 measure is `slower`; the segment kinds step 3 skipped, when
 `frame/wall` is judged (DOOM Ants); the `frame/wall`
-median per segment kind, old centre against new. A refusal ends the
+median per segment kind, old centre against new, and, where it is
+`unchanged` or `noisy` and the figure is above 0, the smallest change
+that would have been called. A refusal ends the
 compare after its warning sentences; a file that cannot be read still
 opens with the overrides. Then a table of every ms measure not `unchanged`, one of
-every such `mem` measure in MB, a count of those that are, with
+every such `mem` measure in MB, a count of those that are and a table of
+them, in ms and then in MB, each with its spread and smallest change, the
+first 20 of each table and a count of the rest, with
 `--measure` each run's values (below), then the static diff.
 
 **Each run's values** (FLED-0031). With `--measure`, a table gives one
@@ -1596,7 +1612,8 @@ is cut to fit, as a measure's name is (Vestige). The JSON adds nothing for it: `
                 "old": [], "new": [], "old_frames": [], "new_frames": [],
                 "old_medians": [], "new_medians": [],
                 "old_centre", "new_centre",
-                "change", "change_pct", "spread", "floor", "verdict", "suffixed"}],
+                "change", "change_pct", "spread", "floor", "smallest_change",
+                "verdict", "suffixed"}],
   "unmatched": [{"segment_kind", "category", "name", "depth", "statistic", "unit",
                  "present_in": []}],
   "static_diff": [{"key", "values": {}}],
@@ -1620,7 +1637,8 @@ above zero (§ 4.4).
 suffix included, and is empty without it. A measure's `suffixed` is
 true when a `--measure` named its statistic with a suffix (DOOM Ants). `old_frames` and
 `new_frames` give each run's frames holding the measure, in run order.
-`verdict` is the table's, or `too_few`.
+`verdict` is the table's, or `too_few`. `smallest_change` is the larger
+of `spread` and `floor`, or null when `verdict` is `too_few`.
 `old_medians` and `new_medians`, on a `min` entry only, give each run's
 median of the measure, in run order.
 `statistic` is `median`, `p99` or `min`; `unit` is `ms` or `MB`, as under
@@ -6048,6 +6066,22 @@ breaks.
   `test_the_text_names_the_waits_recorded`: none, either and both.
   *Breaks when:* the text says a wait never recorded is ruled out, GPU growth is taken off as well as the wait for it, a
   `cpu_span` that shrank adds time, or a missing one counts 0.
+- **INV-168** — A compare's measure gives as `smallest_change` the larger
+  of its spread and its floor, null for a `too_few` one. The text says it
+  of an `unchanged` or `noisy` `frame/wall` median, unless it is 0, and
+  lists the unchanged measures with it and their spread, 20 a unit. The
+  text rounds it up.
+  *Test:* `tests/test_compare.py::test_smallest_change`: with a floor of
+  0.300 deciding, a change of 0.299 is missed and 0.300 called; with a
+  spread of 0.800, 0.800 is missed and 0.801 called.
+  `test_smallest_change_of_an_unjudged_p99`,
+  `test_wall_sentence_gives_the_smallest_change`,
+  `test_a_smallest_change_of_zero_is_not_said`,
+  `test_smallest_change_is_shown_rounded_up` and
+  `test_unchanged_measures_table`.
+  *Breaks when:* it is the floor alone, so a `noisy` measure reads as
+  finely judged, a `too_few` entry gives one, or a change left uncalled
+  prints as large as it.
 
 ## 6. Failure modes
 
@@ -6130,6 +6164,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0134: INV-158 to INV-162.
 - FLED-0136: INV-163.
 - FLED-0145: INV-164.
+- FLED-0149: INV-168.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6360,6 +6395,7 @@ it on each release they pin.
 | INV-165 | `tests/test_explain.py::test_warmup_leaves_out_start_up_frames`, `tests/test_explain.py::test_a_frame_ending_as_the_warmup_does_is_ranked`, `tests/test_explain.py::test_a_frame_past_a_hole_is_ranked`, `tests/test_explain.py::test_the_text_says_which_frames_follow`, `tests/test_explain.py::test_frame_explains_one_in_the_warmup` |
 | INV-166 | `tests/test_explain.py::test_gpu_work_of_the_frames_before`, `tests/test_explain.py::test_frames_in_flight_says_how_far_back`, `tests/test_explain.py::test_when_earlier_gpu_work_is_named`, `tests/test_explain.py::test_earlier_gpu_work_against_its_own_segment`, `tests/test_explain.py::test_an_earlier_frame_needs_ten_neighbours` |
 | INV-167 | `tests/test_explain.py::test_time_outside_cpu_span_and_the_waits`, `tests/test_explain.py::test_the_text_names_the_waits_recorded`, `tests/test_explain.py::test_outside_is_never_more_than_the_frames_own`, `tests/test_explain.py::test_outside_is_unknown`, `tests/test_explain.py::test_outside_is_unknown_in_an_unfinished_run` |
+| INV-168 | `tests/test_compare.py::test_smallest_change`, `tests/test_compare.py::test_smallest_change_of_an_unjudged_p99`, `tests/test_compare.py::test_wall_sentence_gives_the_smallest_change`, `tests/test_compare.py::test_a_smallest_change_of_zero_is_not_said`, `tests/test_compare.py::test_smallest_change_is_shown_rounded_up`, `tests/test_compare.py::test_unchanged_measures_table` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

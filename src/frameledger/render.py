@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import ROUND_CEILING, Decimal
 
 # § 4.8: no text line wider than this. The list layouts fit to it; nothing
 # fits a column table to it, so a column widened by hand can break the rule.
@@ -20,6 +21,7 @@ WIDTH = 100
 GAP = 2  # spaces between a per-run table's columns
 MEASURE_WIDTH = 40  # a compare's measure column, unless a long verdict needs some of it
 STATIC_LINES = 20  # the text lists this many static facts; --json lists every one
+UNCHANGED_LINES = 20  # a compare's unchanged measures shown per unit; --json has every one
 RUN_COLUMN = 8  # a run name's width in the text, as wide as tested-1; bisect widens it for tested-10 on
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
 WINDOW_SEGMENTS = 64  # a failing window's segments: what floor's three columns before it leave of WIDTH
@@ -366,8 +368,24 @@ def _compare_body(result: dict) -> list[Block]:
                  Column("verdict")],
                 [[_row_name(m), f"{m['old_centre']:.3f}", f"{m['new_centre']:.3f}", f"{m['change']:+.3f}",
                   f"{m['spread']:.3f}", verdict] for m, verdict in zip(rows, verdicts, strict=True)]))
-    unchanged = len(compared["measures"]) - len(changed)
-    blocks += [f"{unchanged} of {len(compared['measures'])} measures unchanged.", ""]
+    unchanged = [m for m in compared["measures"] if m["verdict"] == "unchanged"]
+    blocks += [f"{len(unchanged)} of {len(compared['measures'])} measures unchanged.", ""]
+    for unit, title in (("ms", "Unchanged measures"), ("MB", "Unchanged memory measures")):
+        rows = [m for m in unchanged if m["unit"] == unit]
+        if not rows:
+            continue
+        # The spread beside the smallest change says whether a lower floor would show more.
+        blocks.append(Table(
+            f"{title}, with the runs' spread and the smallest change that would be called:",
+            [Column("measure", MEASURE_WIDTH, fit=_fitter(MEASURE_WIDTH)), Column(f"old {unit}", 10, True),
+             Column("change", 10, True), Column("spread", 10, True), Column("smallest", 10, True)],
+            [[_row_name(m), f"{m['old_centre']:.3f}", f"{m['change']:+.3f}", f"{m['spread']:.3f}",
+              # Rounded up, as compare._wall_sentences rounds it: an uncalled change never prints as large.
+              str(Decimal(str(m["smallest_change"])).quantize(Decimal("0.001"), ROUND_CEILING))]
+             for m in rows[:UNCHANGED_LINES]]))
+        if len(rows) > UNCHANGED_LINES:
+            blocks.append(f"  {len(rows) - UNCHANGED_LINES} more: see --json.")
+        blocks.append("")
     if compared.get("named_measures") and compared["measures"]:
         blocks += [_per_run_table(compared), ""]
     if compared["unmatched"]:

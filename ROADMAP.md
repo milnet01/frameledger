@@ -3875,22 +3875,29 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: fix.
   Source: frameledger-2026-12-22.
 
-- 💭 [FLED-0148] **explain says what the slow frames have in common.**
+- 📋 [FLED-0148] **explain says what the slow frames have in common.**
   explain names what grew on each slow frame, one frame at a time.
   Add a closing count over every slow frame judged, not only the ten
   shown: "gpu/shadows grew most on 31 of 40; event/asset_load was on 12".
   One pass behind most hitches is then seen without reading each line.
   Builds on FLED-0134.
+  2026-12-23, the engines, next after FLED-0149: time no row explains gets
+  a line of its own (Vestige); say when nothing dominates, since another
+  program on the GPU makes every GPU pass grow (DOOM Ants); count per scene
+  as well as overall (UT Ants).
   **Layman:** Instead of reading ten slow frames one by one, you are told which part of the game causes most of the stutters.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
 
-- 💭 [FLED-0149] **compare says the smallest change it could have seen.**
+- ✅ [FLED-0149] **compare says the smallest change it could have seen.**
   A pass means "no change larger than the runs' own scatter", but the
   result does not give that size. Print it per measure, worked out by
   § 4.10's own rule: "a slowdown under 0.4 ms would not show in these
   runs". It never decides a verdict. FLED-0054 is the other half: how many
   more runs a noisy compare needs.
+  2026-12-23: chosen first by UT Ants and DOOM Ants. It is the floor on an
+  unchanged measure and the spread on a noisy one, so the text shows the
+  spread beside it. FLED-0001 § 4.10, INV-168.
   **Layman:** When a comparison says nothing got slower, it also says how small a slowdown it could have missed.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
@@ -3911,6 +3918,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   workload repeats, and warn above the usual floors. The header's throttled
   and temperature fields say it only where an engine writes them. Not
   judged where no segment is seen twice: a changing scene is not a drift.
+  2026-12-23, UT Ants: third choice, since its frame times drift between
+  runs. Vestige names no segments yet, so it would hear nothing.
   **Layman:** Notices when the computer slowed down during a test, for example from heat, so the result is not blamed on the game.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
@@ -3931,6 +3940,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   same range on every run, named in the result. Tracy's users asked for the same in
   its trace compare (https://github.com/wolfpld/tracy/issues/554).
   The default stays every frame, so no verdict changes unasked.
+  2026-12-23, Vestige: second choice; its frame rate gate leaves out a 2 s
+  warm-up and compare --baseline does not, so the two judge different
+  frames of one file. UT Ants: close behind FLED-0151.
   **Layman:** Leave the loading screen or the first seconds out of a comparison without editing the files.
   Kind: feature.
   Source: competitor-research-2026-12-23.
@@ -3983,6 +3995,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   the cost per step. hyperfine varies one parameter this way
   (https://github.com/sharkdp/hyperfine). compare --variant judges each
   value against a base but does not order them by number.
+  2026-12-23, DOOM Ants: third choice, for render scale; runs with a dynamic
+  scale should be refused or marked, since theirs moves mid-run.
   **Layman:** See how much slower the game gets with each extra light, or with each step up in resolution.
   Kind: feature.
   Source: competitor-research-2026-12-23.

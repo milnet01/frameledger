@@ -296,6 +296,85 @@ def test_verdict_edges(capsys, tmp_path):
     assert opaque_verdict(result) == "noisy"
 
 
+def _measure(result, name, statistic="median"):
+    return next(m for m in result["result"]["measures"] if (m["name"], m["statistic"]) == (name, statistic))
+
+
+@pytest.mark.parametrize("old_opaque, smallest, missed, called", [
+    ([10.0, 10.0, 10.0], 0.3, 10.299, 10.3),  # the floor, 3% of 10 ms: a change equal to it counts
+    ([9.6, 10.0, 10.4], 0.8, 10.8, 10.801),  # the spread: only a change above it counts
+])
+def test_smallest_change(capsys, tmp_path, old_opaque, smallest, missed, called):
+    """INV-168: `smallest_change` is the larger of the spread and the floor,
+    where § 4.10's table starts to call a change."""
+    for value, verdicts_allowed in ((missed, {"unchanged", "noisy"}), (called, {"slower"})):
+        _, result = compare(capsys, tmp_path, old(old_opaque), new([value] * 3))
+        assert _measure(result, "opaque")["smallest_change"] == smallest
+        assert opaque_verdict(result) in verdicts_allowed
+
+
+def test_smallest_change_of_an_unjudged_p99(capsys, tmp_path):
+    """INV-168: a too_few entry is not judged, so it has none."""
+    _, result = compare(capsys, tmp_path, old([10.0] * 3), new([10.0] * 3), "--measure", "gpu/opaque:p99")
+    entry = _measure(result, "opaque", "p99")
+    assert (entry["verdict"], entry["smallest_change"]) == ("too_few", None)
+
+
+def _text(capsys, tmp_path, *flags) -> list[str]:
+    """The text of the runs the last compare() wrote."""
+    paths = sorted(str(p) for p in tmp_path.glob("*.csv"))
+    cli.main(["compare", "--old", *[p for p in paths if "old-" in p], "--new", *[p for p in paths if "new-" in p],
+              *flags])
+    return capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize("walls, said", [
+    ([16.0, 16.0, 16.0], "(unchanged); a change above 0.480 ms would have been called."),
+    ([15.0, 16.0, 17.0], "(noisy); a change above 2.000 ms would have been called."),
+    ([17.0, 17.0, 17.0], "(slower)."),
+])
+def test_wall_sentence_gives_the_smallest_change(capsys, tmp_path, walls, said):
+    """INV-168: the frame/wall sentence says it where no change was called."""
+    _, result = compare(capsys, tmp_path, old([10.0] * 3), new([alike(10.0, wall=wall) for wall in walls]))
+    assert [s for s in result["summary"] if "the median frame/wall went" in s][0].endswith(said)
+
+
+def test_a_smallest_change_of_zero_is_not_said(capsys, tmp_path):
+    """INV-168: with no floor and no spread every change shows."""
+    _, result = compare(capsys, tmp_path, old([10.0] * 3), new([10.0] * 3), "--min-ms", "0", "--min-pct", "0")
+    assert _measure(result, "wall")["smallest_change"] == 0
+    assert not any("would have been called" in s for s in result["summary"])
+
+
+def test_smallest_change_is_shown_rounded_up(capsys, tmp_path):
+    """INV-168: 3% of 12.345 is 0.37035; shown as 0.370, a change of 0.370
+    left uncalled would read as large enough (review-code, 2026-12-23)."""
+    _, result = compare(capsys, tmp_path, old([alike(10.0, wall=12.345)] * 3),
+                        new([alike(10.0, wall=12.715)] * 3))
+    assert _measure(result, "wall")["verdict"] == "unchanged"
+    assert any("a change above 0.371 ms" in s for s in result["summary"])
+    row = next(line for line in _text(capsys, tmp_path) if line.split()[:2] == ["view:", "frame/wall"])
+    assert row.split()[2:] == ["12.345", "+0.370", "0.000", "0.371"]
+
+
+def test_unchanged_measures_table(capsys, tmp_path):
+    """INV-168: the text lists the unchanged measures with their smallest
+    change, a mem one in MB, and says how many of more than 20 are left out."""
+    rows = {**alike(10.0), ("mem", "heap"): 100.0, **{("cpu", f"p{i:02d}"): 0.1 for i in range(20)}}
+    compare(capsys, tmp_path, old([rows] * 3), new([{**rows, ("gpu", "opaque"): 11.0}] * 3))
+    text = _text(capsys, tmp_path)
+    title = "measures, with the runs' spread and the smallest change that would be called:"
+    start = text.index(f"Unchanged {title}")
+    assert text[start + 1].split() == ["measure", "old", "ms", "change", "spread", "smallest"]
+    assert ["view:", "frame/wall", "16.000", "+0.000", "0.000", "0.480"] in [line.split() for line in text[start:]]
+    assert len([line for line in text[start + 2:] if line.startswith("  view: ")]) == 20 + 1  # and the mem one
+    memory = text.index(f"Unchanged memory {title}")
+    assert text[memory - 2:memory] == ["  6 more: see --json.", ""]
+    assert text[memory + 2].split() == ["view:", "mem/heap", "100.000", "+0.000", "0.000", "3.000"]
+    assert not any("gpu/opaque" in line for line in text[start:])
+    assert all(len(line) <= render.WIDTH for line in text[start:])
+
+
 def test_even_sets_and_rounding(capsys, tmp_path):
     """An even set's centre is the mean of its two middle runs, and JSON
     rounds half away from zero: a change of -0.0005 ms on 10.000 ms is

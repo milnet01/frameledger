@@ -95,7 +95,8 @@ def test_mem_sentences(capsys, tmp_path):
     paths = [str(tmp_path / name) for name in args]
     assert cli.main(["compare", "--old", *paths[:3], "--new", *paths[3:]]) == 1
     text = capsys.readouterr().out
-    assert "Memory measures that moved" in text and "old MB" in text and "old ms" not in text
+    moved = text.partition("Unchanged measures")[0]  # the ms measures, which did not move, come after
+    assert "Memory measures that moved" in moved and "old MB" in moved and "old ms" not in moved
 
     code, result = compare(capsys, tmp_path, old([rows(500.0)] * 3), new([rows(520.0, opaque=11.0)] * 3))
     slower = next(i for i, s in enumerate(result["summary"]) if s.startswith("The new runs are slower"))

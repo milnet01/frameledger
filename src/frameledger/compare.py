@@ -15,7 +15,7 @@ import json
 import statistics
 from collections import Counter
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from fractions import Fraction
 from typing import NamedTuple
 
@@ -764,7 +764,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
         named = (measure.category, measure.name, measure.statistic) in named_with_suffix
         judged = _judge(measure, old, new, frames["old"], frames["new"], floor, named)
         if by_suffix and min(frames["old"] + frames["new"]) < P99_NEEDS_FRAMES:
-            judged["verdict"] = "too_few"
+            judged["verdict"], judged["smallest_change"] = "too_few", None
         if measure.statistic == "min":
             median = measure._replace(statistic="median")
             medians = [values[median].value for values in per_run]
@@ -859,6 +859,7 @@ def _judge(measure: Measure, old: list[int], new: list[int], old_frames: list[in
         "change_pct": None if old_centre == 0 else _round(change / old_centre * 100, 2),
         "spread": _four_places(spread),
         "floor": _four_places(floor),
+        "smallest_change": _four_places(max(spread, floor)),  # where change_verdict starts to call one
         "verdict": verdict,
         "suffixed": suffixed,
     }
@@ -1070,9 +1071,19 @@ def _worse_sentence(opening: str, word: str, measures: list[dict]) -> str:
 
 
 def _wall_sentences(measures: list[dict]) -> list[str]:
-    return [f"In {run_report.kinds_phrase([m['segment_kind']])} the median frame/wall went from "
-            f"{m['old_centre']:.3f} ms to {m['new_centre']:.3f} ms ({m['verdict']})."
-            for m in measures if (m["category"], m["name"], m["statistic"]) == ("frame", "wall", "median")]
+    """The frame/wall median per segment kind. Where no change was called,
+    each says above what size one would have been, unless any would."""
+    sentences = []
+    for m in measures:
+        if (m["category"], m["name"], m["statistic"]) != ("frame", "wall", "median"):
+            continue
+        uncalled = m["verdict"] in ("unchanged", "noisy") and m["smallest_change"]
+        # Rounded up, as render.py's table rounds it: an uncalled change never prints as large.
+        smallest = Decimal(str(m["smallest_change"] or 0)).quantize(Decimal("0.001"), ROUND_CEILING)
+        limit = f"; a change above {smallest} ms would have been called" if uncalled else ""
+        sentences.append(f"In {run_report.kinds_phrase([m['segment_kind']])} the median frame/wall went from "
+                         f"{m['old_centre']:.3f} ms to {m['new_centre']:.3f} ms ({m['verdict']}){limit}.")
+    return sentences
 
 
 def absent_sentence(absent: list[str], all_read: bool = True) -> str:
