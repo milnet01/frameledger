@@ -68,6 +68,11 @@ esac
 
 step() { printf '\n=== %s ===\n' "$1" >&2; }
 
+# Tells the owner's job queue how far a run is; nothing where it is not
+# installed, as on GitHub.
+tasks() { command -v quiet-machine >/dev/null 2>&1 && quiet-machine tasks "$1" || true; }
+FULL_RUNS=8  # how many `run` lines the full gate has, docs included
+
 # py_on VERSION ARGS... — run a command under the pinned uv and that Python,
 # with the pinned tools on hand. --no-project: pyproject.toml configures
 # pytest and ruff only; there is no package to install.
@@ -106,6 +111,7 @@ run() {
     "$@" >"$log" 2>&1 || rc=$?
     if (( rc == 0 )); then
         printf 'ok    %s\n' "$name" >&2
+        tasks +1
         return 0
     fi
     printf 'FAIL  %s (exit %d) — last 40 lines; full log: %s\n' "$name" "$rc" "$log" >&2
@@ -119,6 +125,7 @@ run() {
 # uv is the one tool taken from PATH; without it no check can run, so the
 # gate fails rather than reporting checks it skipped.
 need uvx || exit 1
+(( DOCS_ONLY )) || tasks "$FULL_RUNS"
 
 step 'documentation'
 # Links, anchors and cited tests in every tracked Markdown file. No test
