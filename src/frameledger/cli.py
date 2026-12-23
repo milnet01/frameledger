@@ -492,7 +492,7 @@ def _positive(text: str) -> Decimal:
 def _above_one(text: str) -> Decimal:
     """--hitch-over's K: at 1 or less, half of a steady run would be hitches."""
     value = _bounded(text)
-    if value <= 1:
+    if float(value) <= 1:  # as the result will show it
         raise argparse.ArgumentTypeError(f"'{text}' must be above 1")
     return value
 

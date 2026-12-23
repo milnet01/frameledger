@@ -3,8 +3,9 @@
 
 A frame is measured against its neighbours as `explain` measures it, so at
 the default limits the two commands name the same frames of the same run.
-They part near the end of a warm-up: `report` leaves its frames out before
-this runs, and `explain` keeps them as neighbours. Kinds of segment
+Under --warmup-s they may part: `report` leaves out the warm-up and every
+frame with no wall before this runs, so a frame near either can have other
+neighbours than `explain` gives it. Kinds of segment
 are never added together: a still view and a moving one hitch differently
 (UT Ants). It judges nothing.
 """

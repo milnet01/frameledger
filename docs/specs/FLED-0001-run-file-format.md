@@ -1052,8 +1052,9 @@ The `report` result, agreed with the three engines for FLED-0003:
   `--hitch-over` K times their median `frame/wall`, 1.5 unless given, and
   at least `--hitch-min-ms` M more than it, 0 unless given: at 2 ms a
   frame, 1.5 times is 1 ms, which nobody sees (DOOM Ants). So by default
-  they are the frames `explain` calls slow in the same frames; it reads
-  the warm-up's too, which `--warmup-s` takes from `report`. Per segment
+  they are the frames `explain` calls slow in the same frames; under
+  `--warmup-s` they may part near the warm-up's end or a frame with no
+  `frame/wall`, which `report` then leaves out before neighbours are picked. Per segment
   kind, never added together (UT Ants): `frames` judged, those with
   `too_few_neighbours`, `hitches`, how many `per_1000` judged, and
   `time_pct`, their percent of the judged frames' time, both to two

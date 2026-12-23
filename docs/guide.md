@@ -620,8 +620,9 @@ shows one. Read it top down:
   0.1% lows are the slowest frame's, and a warning says so.
 - **Hitches** are the frames that took over 1.5 times the median of the
   frames around them, the stutters a median hides. The table gives how
-  many, how many in 1000 and their share of the time, and names the worst
-  one, for `explain --frame` to take apart. `not judged` counts frames
+  many, how many in 1000 of the frames judged and their share of those
+  frames' time, and names the worst one, for `explain --frame` to take
+  apart. `not judged` counts frames
   with fewer than 10 neighbours, as [explain](#reading-an-explain) picks
   them. `--hitch-over 2` asks for twice the
   median. Where frames are very short, `--hitch-min-ms 4` leaves out

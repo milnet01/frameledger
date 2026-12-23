@@ -111,7 +111,10 @@ def test_report_and_explain_name_the_same_frames(capsys, tmp_path):
     assert explained["frames"][0]["frame"] == result["kinds"][0]["worst"]["frame"] == 91
 
 
-@pytest.mark.parametrize("flag, value", [("--hitch-over", "1"), ("--hitch-over", "nan"), ("--hitch-min-ms", "-1")])
+@pytest.mark.parametrize("flag, value", [
+    ("--hitch-over", "1"), ("--hitch-over", "1.00000000000000000001"), ("--hitch-over", "nan"),
+    ("--hitch-min-ms", "-1"),
+])
 def test_a_limit_that_means_nothing_is_refused(capsys, tmp_path, flag, value):
     """INV-189: exit 3, naming the flag."""
     path = tmp_path / "run.csv"
