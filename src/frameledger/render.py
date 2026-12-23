@@ -449,10 +449,12 @@ def _second_look_table(looked: list[dict], unit: str) -> Table:
         cell = (f"{look['fewest_runs']}+" if look["low"] is None else "-" if needed is None else
                 f"{MOST_RUNS}+" if needed > MOST_RUNS else str(needed))
         rows.append([_row_name(m), f"{m['change']:+.3f}", low, high, cell, _verdict_cell(m)])
+    # Besides the measure and the verdict a line is 48 wide, so a long verdict narrows the measure.
+    named = max(8, min(MEASURE_WIDTH, WIDTH - 48 - max(len(row[-1]) for row in rows)))
     noun = "measure" if len(looked) == 1 else "measures"
     return Table(f"The second look at {len(looked)} noisy {noun}, in {unit}: the change's range, and the runs "
                  "that may settle it:",
-                 [Column("measure", MEASURE_WIDTH, fit=_fitter(MEASURE_WIDTH)), Column("change", 10, True),
+                 [Column("measure", named, fit=_fitter(named)), Column("change", 10, True),
                   Column("low", 10, True), Column("high", 10, True), Column("runs", 6, True), Column("verdict")], rows)
 
 
@@ -616,6 +618,8 @@ def _static_blocks(static: dict) -> list[Block]:
 
 
 def _flatten(value, prefix: str = "") -> list[tuple[str, str]]:
+    if prefix and isinstance(value, (dict, list)) and not value:  # listed, not lost
+        return [(prefix, json.dumps(value))]
     if isinstance(value, dict):
         items = value.items()
     elif isinstance(value, list):
@@ -720,16 +724,21 @@ def _variants_body(compared: dict) -> list[Block]:
     same in every row."""
     units = {v["measure"]["unit"] for v in compared["variants"] if v["measure"]}
     unit = units.pop() if units else "ms"
+    statistics = {v["measure"]["statistic"] for v in compared["variants"] if v["measure"]}
+    statistic = statistics.pop() if len(statistics) == 1 else "median"
     rows = []
     for v in compared["variants"]:
         m = v["measure"]
         figures = ["-"] * 4 if m is None else [
             f"{m['new_centre']:.3f}", f"{m['change']:+.3f}",
-            "-" if m["change_pct"] is None else f"{m['change_pct']:+.2f}%", m["verdict"]]
+            "-" if m["change_pct"] is None else f"{m['change_pct']:+.2f}%", _verdict_cell(m)]
         rows.append([str(v["rank"] or "-"), v["name"], v["verdict"], *figures])
+    # Besides the variant and the last verdict a line is 58 wide. 32: § 4.16's longest name,
+    # cut only when a long verdict needs the room.
+    named = min(32, WIDTH - 58 - max((len(row[-1]) for row in rows), default=0))
     return [Table('Variants, the largest saving first; "measure" is the rank measure\'s verdict:',
-                  [Column("rank", 4, True), Column("variant", 32), Column("verdict", 12),  # 32: § 4.16's longest name
-                   Column(f"median {unit}", 10, True), Column(f"change {unit}", 10, True),
+                  [Column("rank", 4, True), Column("variant", named, fit=_fitter(named)), Column("verdict", 12),
+                   Column(f"{statistic} {unit}", 10, True), Column(f"change {unit}", 10, True),
                    Column("change %", 8, True), Column("measure")], rows)]
 
 

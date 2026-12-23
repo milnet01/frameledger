@@ -1269,20 +1269,21 @@ def _static_diff(runs: list[Named]) -> list[dict]:
     for key in keys:
         values = {r.name: facts.get(key) for r, facts in zip(runs, flat, strict=True)}
         if len({json.dumps(v, sort_keys=True) for v in values.values()}) > 1:
-            diff.append({"key": key, "values": values})
+            diff.append({"key": ".".join(key), "values": values})
     return diff
 
 
-def _flatten(value: dict, prefix: str = "") -> dict:
-    """Objects become dotted keys; anything else, an array included, is one
-    value."""
+def _flatten(value: dict, prefix: tuple[str, ...] = ()) -> dict:
+    """Objects become paths of keys; anything else, an array included, is
+    one value. A path is kept in parts, so a key "a.b" and b inside a stay
+    two facts."""
     facts = {}
     for key, item in value.items():
-        dotted = f"{prefix}.{key}" if prefix else key
+        path = (*prefix, key)
         if isinstance(item, dict):
-            facts.update(_flatten(item, dotted))
+            facts.update(_flatten(item, path))
         else:
-            facts[dotted] = item
+            facts[path] = item
     return facts
 
 

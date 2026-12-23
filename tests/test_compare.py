@@ -577,3 +577,13 @@ def test_a_steady_negative_min_is_not_far_below_its_median(capsys, tmp_path):
     code, result = compare(capsys, tmp_path, runs([alike(14.0)] * 3, 0), runs([alike(14.0)] * 3, 1),
                            "--measure", "gpu/gpu_remainder:min")
     assert code == 0 and "min_far_below_median" not in {w["code"] for w in result["warnings"]}
+
+
+def test_static_diff_tells_a_dotted_name_from_a_nested_one(capsys, tmp_path):
+    """Review finding A52: the fact "a.b" does not hide b inside a."""
+    static = {"a": {"b": "1"}, "a.b": "9"}
+    sets = old([10.0] * 3, static=static), new([10.0] * 3, static=static)
+    sets = sets[0], [run.replace(json.dumps(static), json.dumps({"a": {"b": "2"}, "a.b": "9"})) for run in sets[1]]
+    _, result = compare(capsys, tmp_path, *sets)
+    assert [(d["key"], d["values"]["old-1"], d["values"]["new-1"])
+            for d in result["result"]["static_diff"]] == [("a.b", "1", "2")]

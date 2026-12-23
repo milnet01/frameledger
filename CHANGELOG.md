@@ -345,6 +345,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   return; a quoted row whose segment holds a carriage return or NUL is read
   as the unquoted one is, not a breach. A `must_match` key holding a whole
   number past a double is refused, and a huge dropped-row count is cut short.
+- The text keeps the second look's and the variants' tables within 100
+  columns, heads the variants' figures with the ranked statistic and words
+  `too_few` as `compare` does, lists an empty static fact as `[]` or
+  `{}`, and no longer loses a static difference where one key holds a dot.
 
 ### Changed
 
