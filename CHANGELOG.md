@@ -45,6 +45,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   longer be shortened, to `--warm` say (FLED-0153, asked by Vestige and
   UT Ants).
 
+- `compare` and `alternate` show what a setting costs as it goes up.
+  `--varies render_scale` with three or more `--step VALUE` judges each
+  value's runs against the value before, and gives the change, the cost
+  per 1 more and the change from the first. A header field is checked in
+  every run; any other name, such as `lights`, is taken as typed.
+  `alternate` runs the steps forwards, then backwards. It never exits 1:
+  a cost is not a failure. `--variant` can no longer be shortened to
+  `--v`, `--va`, `--var` or `--vari` (FLED-0158, asked by DOOM Ants).
+
 - `compare` and `alternate` say how small a change they would have
   called. Each measure gives it as `smallest_change` in `--json`, the
   larger of the runs' spread and the floor. The text says it for the

@@ -66,6 +66,8 @@ Four parts. The format spec is the only thing the other three share.
     then compares the files they wrote. It times nothing.
   - `variants.py` — named variants against one base (S23): each
     variant one `compare.py` compare against the base, then ranked.
+  - `stepping.py` — cost as one setting changes, `--varies`: each step
+    one `compare.py` compare against the step before (FLED-0001 § 4.25).
   - `baseline.py` — reads a baseline file into the run paths it names
     (S24).
   - `presentmon.py` — turns a PresentMon capture into a run file (S25).
@@ -189,11 +191,12 @@ tool, not by any one part.
   built from the spec alone (S7) meets the same contract as ours.
 - **Inside the analyser, imports run one way:** `cli.py` →
   `bisecting.py`, `budgeting.py`, `scenes.py`, `alternate.py`,
-  `variants.py` → `compare.py`, `survey.py` → `floor_check.py` →
+  `variants.py`, `stepping.py` → `compare.py`, `survey.py` → `floor_check.py` →
   `run_report.py` → `trust.py`, `stats.py`, `ledger.py`. `compare.py` and
   `survey.py` may import `run_report.py`; it imports neither. `bisecting.py` may import
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
-  `scenes.py`, `alternate.py` and `variants.py`.
+  `scenes.py`, `alternate.py`, `variants.py` and `stepping.py`, which
+  also imports `variants.py`, for its rule on names.
   `explain.py` imports `floor_check.py`, `run_report.py`, `stats.py` and
   `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
@@ -217,7 +220,7 @@ tool, not by any one part.
   every command reads a run the same way.
 - **`warmup.py` imports `generated.py`, `floor_check.py`,
   `run_report.py` and `ledger.py`.** `compare.py`, `bisecting.py`,
-  `scenes.py`, `variants.py` and `cli.py` import it.
+  `scenes.py`, `variants.py`, `stepping.py` and `cli.py` import it.
 - **`standard_error.py` imports no other analyser file.** `cli.py` and
   `alternate.py` print on standard error only through it.
 - **Only `__main__.py` and the tests import `cli.py`.** The reports

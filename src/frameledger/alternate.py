@@ -1,6 +1,7 @@
 """`alternate`: run the old and new builds' commands in turn, each into its
 own run file (docs/specs/FLED-0001-run-file-format.md § 4.15); or a base's
-command and each named variant's (§ 4.16). Each of those is a side.
+command and each named variant's (§ 4.16); or each step's of one setting
+(§ 4.25). Each of those is a side.
 
 This module only plans and runs the commands. It times nothing and reads
 no run file: cli.py compares the files once every run has finished.
@@ -76,12 +77,13 @@ def _run(out: str, side: str, number: int, timed: bool) -> Run:
     return Run(name, side, number, timed, os.path.join(out, f"{name}.csv"))
 
 
-def check_setup(commands: dict[str, str], out: str, planned: list[Run]) -> None:
+def check_setup(commands: dict[str, str], out: str, planned: list[Run], flags: dict[str, str] | None = None) -> None:
     """Every setup error, found before any command starts. `commands` maps
-    each side to its command."""
+    each side to its command; `flags` maps a side to the flag that gave it,
+    where it is not --SIDE or --variant SIDE."""
     for side, command in commands.items():
         if PLACEHOLDER not in command:
-            flag = f"--{side}" if side in FLAG_SIDES else f"--variant {side}"
+            flag = (flags or {}).get(side) or (f"--{side}" if side in FLAG_SIDES else f"--variant {side}")
             raise ledger.LedgerError(f"{flag} must hold {PLACEHOLDER}, where its run file's path goes")
     if not os.path.isdir(out):
         raise ledger.LedgerError(f"--out {out} is not an existing folder")

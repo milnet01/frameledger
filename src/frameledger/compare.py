@@ -264,7 +264,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
-    short, every_kind_short = _short_kinds(runs)
+    short, every_kind_short = short_kinds(runs)
     # Step 3 skips a short kind only beside a kind with enough frames (FLED-0137).
     skipped = [] if every_kind_short else short
     verdict, sentences, reason = _verdict(_incomplete_reason(runs), loaded, measures, skipped, bool(named_measures),
@@ -949,7 +949,7 @@ def _rank(entry: dict) -> tuple:
             -entry.get("old_centre", 0), entry["name"], entry["depth"], entry["statistic"])
 
 
-def _short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
+def short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
     """Segment kinds where some run has fewer than trust.FEWEST_FRAMES frames
     with a wall: their frame time is noisy almost every time (Vestige). A
     run without the kind has 0 of them. And whether every kind is short,
@@ -1002,8 +1002,9 @@ def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], sk
         # Each name once, though unmatched lists it per kind, depth and statistic.
         missing = joined(dict.fromkeys(f"{m['category']}/{m['name']}" for m in unmatched or []))
         # No missing name means no run has any: a plain compare refuses
-        # that first, so only a scene's or a variant's compare reaches the
-        # last reason, and scenes.py and variants.py relabel it LACKS_NAMED.
+        # that first, so only a scene's, a variant's or a step's compare
+        # reaches the last reason; scenes.py and variants.py relabel it
+        # LACKS_NAMED, and stepping.py gives it as it is.
         if not named:
             reason = "no measure is in every run, so nothing was judged"
         elif missing:

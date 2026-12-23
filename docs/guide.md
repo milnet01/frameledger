@@ -990,6 +990,45 @@ Name a measure every variant has: with `--measure gpu/bloom`,
 Runs are named by the order their files are given: `base-1`,
 `base-2`, and so on.
 
+### What a setting costs as it goes up
+
+To see what each step up in one setting costs, such as render scale or
+the number of lights, name the setting with `--varies` and give three or
+more values, each as a `--step`:
+
+```sh
+frameledger alternate --varies lights --step 0 './engine --lights=0 --frame-log={run}' --step 8 './engine --lights=8 --frame-log={run}' --step 16 './engine --lights=16 --frame-log={run}' --measure gpu/lighting --out lights
+frameledger compare --varies render_scale --step 0.5 a1.csv a2.csv a3.csv --step 0.75 b1.csv b2.csv b3.csv --step 1 c1.csv c2.csv c3.csv --measure gpu/opaque
+```
+
+Prefer `alternate`: it runs the steps forwards, then backwards, so a
+machine that slows down as it works does not make the last step look
+dear. A table a measure follows:
+
+```
+view: gpu/opaque, each render_scale against the one before:
+                value   centre ms    spread   change ms   per 1 more  from first  verdict
+                  0.5       3.110     0.020           -            -           -  -
+                 0.75       5.210     0.020      +2.100         +8.4      +2.100  slower
+                    1       9.410     0.020      +4.200        +16.8      +6.300  slower
+```
+
+- **`per 1 more`** is the change divided by the difference in value. It
+  holds only between those two steps. Render scale's cost grows with its
+  square, so there it rises from step to step. A label holding the
+  megapixels drawn may read better; the scale then needs
+  `--override render_scale=REASON`.
+- **A header field is checked.** Every run's header must say the
+  `render_scale` its step does. A name of your own, such as `lights`, is
+  taken as typed. Where each step is a scene of its own, add
+  `--override scene=REASON` and `--override inputs=REASON`.
+- **Name the pass the setting works.** Without `--measure` the
+  `frame/wall` median is judged, and vsync, a frame cap or a slower
+  processor can hide a cost there.
+- **Exit 0** means every step was judged, however dear; 2 means one was
+  not, such as for noise, or a pass that runs in only one of the two
+  steps; 3 means a refusal. It is never 1.
+
 ### A saved baseline
 
 To check each new build against runs you kept, list the kept run

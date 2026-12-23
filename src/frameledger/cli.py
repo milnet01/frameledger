@@ -2,7 +2,8 @@
 § 4.7, § 4.10 and § 4.14 for `compare`, § 4.11 for `bisect`, § 4.12 for `budget`
 § 4.15 for `alternate`, § 4.16 for the `--base` and `--variant` form of both,
 § 4.18 for `import`, § 4.19 for `kit` and `check`'s `--strict` and `--expect`, § 4.22
-for `quiet`, and § 4.23 for `explain`).
+for `quiet`, § 4.23 for `explain`, and § 4.25 for the `--varies` and `--step` form
+of `compare` and `alternate`).
 
 The only module that prints or decides an exit code. Every command
 builds one result dict in the shape of § 4.8, and render.py turns it
@@ -44,6 +45,7 @@ import schemas
 import selftest
 import standard_error
 import stats
+import stepping
 import strict
 import survey
 import variants
@@ -161,6 +163,10 @@ def _parser() -> _Parser:
     compare_cmd.add_argument("--variant", nargs="*", action="append", default=[], metavar="NAME FILE",
                              help=f"a named variant's runs, at least {compare.FEWEST_RUNS}; give it once "
                              "per variant")
+    _add_varies(compare_cmd)
+    compare_cmd.add_argument("--step", nargs="*", action="append", default=[], metavar="VALUE FILE",
+                             help=f"with --varies: one value of the setting and its runs, at least "
+                             f"{compare.FEWEST_RUNS}; give it once per value, for {stepping.FEWEST_STEPS} or more")
     _add_compare_flags(compare_cmd)
     _add_bisect(commands)
     _add_alternate(commands)
@@ -309,6 +315,15 @@ def _to_json(result: dict) -> str:
                                  "frameledger, and nothing was printed") from error
 
 
+def _add_varies(command) -> None:
+    """§ 4.25's --varies, on `compare` and `alternate`."""
+    command.add_argument("--varies", metavar="NAME",
+                         help="instead of --old and --new: show how cost grows as one setting changes. NAME is a "
+                         "header field that is a number, such as render_scale, which every run is checked against; "
+                         "or a name of your own, such as lights. A cost per 1 more holds only between its two steps; "
+                         "what render_scale costs grows with its square, so a count of megapixels may read better")
+
+
 def _add_compare_flags(command) -> None:
     """§ 4.10's judging flags, which `alternate` passes on to its compare."""
     command.add_argument("--override", action="append", type=_override, default=[],
@@ -359,6 +374,10 @@ def _add_alternate(commands) -> None:
                            help="instead of --old and --new: the command every variant is judged against")
     command.add_argument("--variant", nargs=2, action="append", default=[], metavar=("NAME", "CMD"),
                            help="a named variant's command; give it once per variant")
+    _add_varies(command)
+    command.add_argument("--step", nargs=2, action="append", default=[], metavar=("VALUE", "CMD"),
+                           help="with --varies: one value of the setting and the command that runs it; give it once "
+                           f"per value, for {stepping.FEWEST_STEPS} or more. The steps run forwards, then backwards")
     command.add_argument("--baseline", metavar="FILE",
                            help="instead of --old, or of --base: a baseline file naming runs already "
                            "taken, so only the other commands run")
@@ -900,8 +919,65 @@ def _compare(args: argparse.Namespace) -> dict:
     """§ 4.10: exit 0 pass, 1 a measure got slower, 2 inconclusive, 3 when a
     file cannot be read or breaks the format, or the compare is refused.
     With --baseline, § 4.17, the file's runs are --old's or --base's."""
+    steps = _steps(args, other_flag=args.by_scene and "--by-scene")
+    if steps:
+        for value, paths in steps.items():
+            if len(paths) < compare.FEWEST_RUNS:
+                raise ledger.LedgerError(f"--step {run_report.num(value)} has {len(paths)} runs; each needs at least "
+                                         f"{compare.FEWEST_RUNS}, since two give too many false changes")
+        built = _compare_steps("compare", args, steps, _overrides(args.override), _named(args.measure))
+        return _name_baseline(_say_warmup(built, args), None)
     kept = _take_baseline(args)
     return _name_baseline(_say_warmup(_compare_sets(args, kept), args), kept)
+
+
+def _steps(args: argparse.Namespace, other_flag: str | bool = False) -> dict[Decimal, list[str]]:
+    """§ 4.25's setup: {each --step's value: what follows it}, in number
+    order; or {} without --varies. Under `compare` its files follow the
+    value, under `alternate` its one command. `other_flag` names a flag
+    given that --varies cannot go with."""
+    if args.varies is None:
+        if args.step:
+            raise ledger.LedgerError("--step needs --varies NAME, to say which setting its value is of")
+        return {}
+    clash = next((flag for flag, given in (
+        ("--old", args.old is not None), ("--new", args.new is not None), ("--base", args.base is not None),
+        ("--variant", bool(args.variant)), ("--baseline", args.baseline is not None),
+        (other_flag, bool(other_flag))) if given), None)
+    if clash:
+        raise ledger.LedgerError(f"--varies and --step replace --old and --new: {clash} cannot be given with them")
+    if not all(args.step):
+        raise ledger.LedgerError("--step needs a value: --step VALUE ...")
+    values = [_step_value(given[0]) for given in args.step]
+    stepping.check_setup(args.varies, values)
+    given = {value: rest for value, (_, *rest) in zip(values, args.step, strict=True)}
+    return {value: given[value] for value in sorted(given)}
+
+
+def _step_value(text: str) -> Decimal:
+    """0 or more, below FLAG_LIMIT, to at most stepping.STEP_PLACES decimal
+    places. -0 is 0."""
+    try:
+        value = _bounded(text)
+    except argparse.ArgumentTypeError as error:
+        raise ledger.LedgerError(f"--step {error}") from None
+    if value != value.quantize(Decimal(1).scaleb(-stepping.STEP_PLACES)):
+        raise ledger.LedgerError(f"--step '{text}' has more than {stepping.STEP_PLACES} decimal places")
+    return abs(value)
+
+
+def _compare_steps(command: str, args: argparse.Namespace, steps: dict[Decimal, list[str]],
+                   overrides: dict[str, str], named: tuple[str, ...]) -> dict:
+    """§ 4.25: exit 0 every step is judged, 2 a step is not, 3 a file that
+    cannot be read, a header that disagrees with its step, or a refusal.
+    Never 1: a setting that costs more is not a failure."""
+    try:
+        built = stepping.against_previous(args.varies, steps, overrides, _floors(args), _limits(args), named,
+                                          args.all_frames, _warmup_us(args.warmup_s))
+    except ledger.LedgerError as error:  # S5: the overrides are named even here
+        return _file_error(command, error, _listed(overrides))
+    return _result(command, built["verdict"], VERDICT_EXITS[built["verdict"]], built["summary"], built["warnings"],
+                   built["result"], built["overrides"])
 
 
 class _Kept(NamedTuple):
@@ -946,7 +1022,7 @@ def _say_warmup(built: dict, args: argparse.Namespace) -> dict:
     if built["result"]:
         built["result"] = {**built["result"], "warmup_s": warmup_us / floor_check.SECOND}
     # A dry run, a stopped alternate and an unread file have none of these, or no run in them.
-    if warmup_us and any(built["result"].get(key) for key in ("runs", "scenes", "variants", "named_measures")):
+    if warmup_us and any(built["result"].get(key) for key in ("runs", "scenes", "variants", "steps", "named_measures")):
         # After the overrides sentences, which S5 keeps first.
         built["summary"].insert(len(compare.overrides_sentences(built["overrides"])), warmup.runs_sentence(warmup_us))
     return built
@@ -1121,15 +1197,20 @@ def _alternate(args: argparse.Namespace) -> dict:
     """§ 4.15: every setup error is exit 3 before any command starts; a run
     that fails stops the rest, exit 3; otherwise § 4.10's compare, or with
     --base § 4.16's. With --baseline, § 4.17, its side has its runs
-    already: every other side's command runs, and that side's does not."""
+    already: every other side's command runs, and that side's does not.
+    With --varies, § 4.25, each step is a side."""
+    steps = _steps(args)
+    names = {stepping.step_name(args.varies, value): value for value in steps}  # each step's side, in number order
     kept = _take_baseline(args)
-    commands = (_variant_sides(args, takes_files=False, kept=kept)
+    commands = ({name: steps[value][0] for name, value in names.items()}
+                or _variant_sides(args, takes_files=False, kept=kept)
                 or ({"new": args.new} if kept else {"old": args.old, "new": args.new}))
     named = _named(args.measure)
     out = os.path.abspath(args.out)
     overrides = _overrides(args.override)
     planned = alternate.plan(out, list(commands), args.runs, args.warmup)
-    alternate.check_setup(commands, out, planned)
+    alternate.check_setup(commands, out, planned,
+                          {name: f"--step {run_report.num(value)}" for name, value in names.items()})
     added = {"commands": commands, "out": out, "warmup": args.warmup}
     stopped = alternate.run_all(commands, planned)
     if stopped:
@@ -1143,7 +1224,10 @@ def _alternate(args: argparse.Namespace) -> dict:
     paths = {side: [run.path for run in timed if run.side == side] for side in commands}
     if kept:
         paths = {kept.side: kept.runs, **paths}
-    if variants.BASE in paths:
+    if steps:
+        built = _compare_steps("alternate", args, {value: paths[name] for name, value in names.items()}, overrides,
+                               named)
+    elif variants.BASE in paths:
         built = _compare_variants("alternate", paths, overrides, args, named, unread_is_unjudged=True,
                                   from_baseline=kept is not None)
     else:

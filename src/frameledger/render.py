@@ -344,6 +344,8 @@ def _compare_body(result: dict) -> list[Block]:
         return _scenes_body(compared)
     if "variants" in compared:
         return _variants_body(compared)
+    if "steps" in compared:
+        return _steps_body(compared)
     blocks: list[Block] = [Table("Runs:", [Column("run"), Column("path")],
                                  [[r["name"], r["path"]] for r in compared["runs"]],
                                  text_layout=lambda t: [_fit(f"  {name:<{RUN_COLUMN}}  {path}", WIDTH)
@@ -432,7 +434,7 @@ def _reached_judging(compared: dict) -> bool:
     """Whether a compare's result got as far as the runs' header check:
     a file error and a named measure no run has stop before it, and have
     nothing to show past their sentences."""
-    return bool({"scenes", "variants", "measures", "refused"} & compared.keys())
+    return bool({"scenes", "variants", "steps", "measures", "refused"} & compared.keys())
 
 
 def _per_run_table(compared: dict) -> Table:
@@ -678,6 +680,28 @@ def _variants_body(compared: dict) -> list[Block]:
                   [Column("rank", 4, True), Column("variant", 32), Column("verdict", 12),  # 32: § 4.16's longest name
                    Column(f"median {unit}", 10, True), Column(f"change {unit}", 10, True),
                    Column("change %", 8, True), Column("measure")], rows)]
+
+
+def _steps_body(compared: dict) -> list[Block]:
+    """One table a measure, a row a step, within 100 columns in the text
+    (§ 4.25)."""
+    blocks: list[Block] = []
+    for measure in compared["stepped_measures"]:
+        unit, rows = measure["unit"], []
+        for cell in measure["steps"]:
+            moved = cell["from_previous"]
+            rows.append([
+                format(Decimal(repr(cell["value"])).normalize(), "f"),
+                *("-" if cell[key] is None else f"{cell[key]:.3f}" for key in ("centre", "spread")),
+                *(("-", "-") if moved is None else (f"{moved['change']:+.3f}", f"{moved['cost_per_1']:+.4g}")),
+                "-" if cell["from_first"] is None else f"{cell['from_first']:+.3f}",
+                ("-" if cell is measure["steps"][0] else "not judged") if moved is None
+                else moved["verdict"].replace("_", " ")])
+        blocks += [Table(f"{_row_name(measure)}, each {compared['varies']} against the one before:",
+                         [Column("value", 19, True), Column(f"centre {unit}", 10, True), Column("spread", 8, True),
+                          Column(f"change {unit}", 10, True), Column("per 1 more", 11, True),
+                          Column("from first", 10, True), Column("verdict")], rows), ""]
+    return _trimmed(blocks)
 
 
 _BODIES = {"check": _check_body, "report": _report_body, "floor": _floor_body,

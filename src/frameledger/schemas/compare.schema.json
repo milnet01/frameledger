@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "frameledger compare --json",
-  "description": "The result of `frameledger compare --json`: an old set of runs against a new one; with --by-scene, each scene apart; with --base and --variant, each variant against the base. A later release may add keys, and values to the open sets; a script ignores what it does not know. Print this file from the same frameledger that printed the result.",
+  "description": "The result of `frameledger compare --json`: an old set of runs against a new one; with --by-scene, each scene apart; with --base and --variant, each variant against the base; with --varies and --step, each step against the one before. A later release may add keys, and values to the open sets; a script ignores what it does not know. Print this file from the same frameledger that printed the result.",
   "type": "object",
   "properties": {
     "frameledger": {
@@ -303,6 +303,184 @@
           ],
           "description": "The measure the variants are ranked by; null when no base run has it."
         },
+        "varies": {
+          "type": "string",
+          "description": "--varies: the setting that changes."
+        },
+        "in_header": {
+          "type": "boolean",
+          "description": "Whether the setting is a header field, which every run holds as its step's value; false when it is a name of the caller's own, whose values nothing checks."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The step's name, the setting and its value, such as render_scale_0.5; its runs are named by it."
+              },
+              "value": {
+                "type": "number",
+                "description": "The step's value of the setting, from --step."
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why the step could not be judged against the one before; null otherwise."
+              },
+              "compare": {
+                "$ref": "#/$defs/comparison",
+                "description": "The compare of the step before's runs, as the old set, with this step's; null for the first step."
+              }
+            },
+            "required": [
+              "compare",
+              "name",
+              "reason",
+              "value"
+            ],
+            "description": "One value of the setting."
+          },
+          "description": "Each --step, by value, lowest first."
+        },
+        "stepped_measures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "category": {
+                "type": "string",
+                "description": "The row's category. An open set: today frame, cpu, gpu or mem."
+              },
+              "name": {
+                "type": "string",
+                "description": "The row's name."
+              },
+              "depth": {
+                "type": "integer",
+                "description": "The row's nesting depth."
+              },
+              "statistic": {
+                "$ref": "#/$defs/statistic"
+              },
+              "unit": {
+                "type": "string",
+                "description": "The unit of the measure's values. An open set that follows from category: today ms, or MB for mem."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "number",
+                      "description": "The step's value of the setting."
+                    },
+                    "centre": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The middle of the step's runs' values, in unit; null when no compare of the step has the measure."
+                    },
+                    "spread": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The step's own runs' highest value less their lowest, in unit; null when centre is."
+                    },
+                    "from_previous": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "change": {
+                          "type": "number",
+                          "description": "The centre less the step before's, in unit."
+                        },
+                        "change_pct": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "That change in percent of the step before's centre; null when that centre is 0."
+                        },
+                        "cost_per_1": {
+                          "type": "number",
+                          "description": "The change divided by the difference in value: what 1 more of the setting cost between these two steps, in unit, to six significant figures. It says nothing of other values."
+                        },
+                        "smallest_change": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "How large a change would have been called: the larger of the runs' spread and the floor, in unit; null when the verdict is too_few."
+                        },
+                        "verdict": {
+                          "$ref": "#/$defs/measure_verdict"
+                        }
+                      },
+                      "required": [
+                        "change",
+                        "change_pct",
+                        "cost_per_1",
+                        "smallest_change",
+                        "verdict"
+                      ],
+                      "description": "The step against the one before; null for the first step, and where some run of the two lacks the measure."
+                    },
+                    "from_first": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The centre less the first step's, in unit; null for the first step, and when either centre is null."
+                    }
+                  },
+                  "required": [
+                    "centre",
+                    "from_first",
+                    "from_previous",
+                    "spread",
+                    "value"
+                  ],
+                  "description": "One step's figures for the measure."
+                },
+                "description": "One entry a step, in the order of steps."
+              }
+            },
+            "required": [
+              "category",
+              "depth",
+              "name",
+              "segment_kind",
+              "statistic",
+              "steps",
+              "unit"
+            ],
+            "description": "One measure across the steps."
+          },
+          "description": "The measures judged, each with its figures at every step."
+        },
+        "measures_asked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "--measure's names in the order given, a suffix included, under --varies; empty without the flag, when the frame/wall median is judged."
+        },
         "baseline": {
           "type": [
             "string",
@@ -448,6 +626,45 @@
     },
     {
       "if": {
+        "properties": {
+          "result": {
+            "required": [
+              "steps"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "required": [
+              "all_frames",
+              "baseline",
+              "in_header",
+              "max_gpu_busy",
+              "max_load",
+              "measures_asked",
+              "min_mb",
+              "min_ms",
+              "min_pct",
+              "stepped_measures",
+              "steps",
+              "varies",
+              "warmup_s"
+            ]
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "inconclusive",
+              "error"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "properties": {
@@ -522,6 +739,11 @@
                     {
                       "required": [
                         "variants"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "steps"
                       ]
                     }
                   ]

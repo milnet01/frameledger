@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=159 -->
+<!-- ants-roadmap-id-high-water: FLED=160 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3635,6 +3635,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   frameledger reads a header's extra only as an object, so compare sets two ledgers side by side whatever their extra says. ExperiRays' first case: EXRAY-0010 § 4.5's extra.timing is raised whenever a change moves wall, cpu_span or gpu_span for the same work, and its rows must not be compared across two timings. Asked by ExperiRays (2026-12-14), for Vestige, UT Ants and DOOM Ants to decide whether frameledger should check this and how an engine names such keys.
   2026-12-23: planned. All three engines say yes, for quality settings
   and the render view. render_scale already blocks a compare (§ 4.2).
+  2026-12-23, DOOM Ants: no longer needed for it, since render_scale, tier
+  and ray_tracing already block a compare (§ 4.2). ExperiRays'
+  extra.timing case stands.
   **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
   Kind: feature.
   Source: experirays-2026-12-14.
@@ -3931,7 +3934,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
 
-- 📋 [FLED-0151] **Warn when a run gets slower from its start to its end.**
+- 💭 [FLED-0151] **Warn when a run gets slower from its start to its end.**
   A machine that heats up slows through a run, and one median hides it.
   Compare the first and last stretches of the same segment, where the
   workload repeats, and warn above the usual floors. The header's throttled
@@ -3940,6 +3943,19 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23, UT Ants: third choice, since its frame times drift between
   runs. Vestige names no segments yet, so it would hear nothing.
   2026-12-23: planned, second in order (all three engines).
+  2026-12-23: back to an idea, agreed by the three engines. None of them
+  shows a segment twice in one timed run, so it would warn for nobody.
+  Pick it up when a real run repeats one: Vestige plans to end its
+  flythrough on its first view (3D_E-1428).
+  Agreed for then: report only, first against last stretch of a segment,
+  100 frames or more each, slower by over 5% and over 0.050 ms. Over
+  DOOM Ants' 60 runs, first quarter against last, 5% gave no false
+  warning and 3% gave one; nobody has a throttled run to try it on. Say
+  "later frames were slower", never heat (UT Ants); say whether GPU time
+  slowed too, and with three stretches or more whether it was steady or
+  only the last (UT Ants); --help points at --warmup-s, since loading in
+  the first stretch hides a slowdown (Vestige). An opt-in flag for one
+  still scene could compare quarters (DOOM Ants).
   **Layman:** Notices when the computer slowed down during a test, for example from heat, so the result is not blamed on the game.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
@@ -4018,7 +4034,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-12-23.
 
-- 📋 [FLED-0158] **Show how cost grows as one setting changes.**
+- ✅ [FLED-0158] **Show how cost grows as one setting changes.**
   Runs taken at several values of one setting, such as light count or
   render scale, in one table and one line graph: each value's median, and
   the cost per step. hyperfine varies one parameter this way
@@ -4027,6 +4043,23 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23, DOOM Ants: third choice, for render scale; runs with a dynamic
   scale should be refused or marked, since theirs moves mid-run.
   2026-12-23: planned, third in order (all three engines).
+  2026-12-23, design agreed by the three engines:
+  --varies NAME with --step VALUE, three or more, on compare and on
+  alternate. alternate comes in the first version: every engine's machine
+  is shared, so drift is the main risk; steps run forwards, then
+  backwards. A NAME that is a header field is checked in every run, as a
+  number, and may differ; any other NAME is a label. --override lets
+  scene and inputs differ too, and the result names them (Vestige). Each
+  step gives its change from the step before, the cost per 1 more, and
+  its change from the first step. No fitted line. Never exit 1.
+  --measure repeats, as now. Say when a run is held by vsync (UT Ants).
+  --help says render scale costs by its square (UT Ants, DOOM Ants) and
+  that a cost per 1 more holds only between its two steps (Vestige).
+  DOOM Ants: no field for a moving scale is needed; its runs never have one.
+  2026-12-23: built as FLED-0001 § 4.25, INV-171 to INV-175, in
+  docs/specs/FLED-0001-run-file-format.md. The line graph is left to an
+  item of its own: UT Ants ranked it below the alternate form, and the
+  table answers the question.
   **Layman:** See how much slower the game gets with each extra light, or with each step up in resolution.
   Kind: feature.
   Source: competitor-research-2026-12-23.
@@ -4039,3 +4072,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** One number for how much faster or slower a build is over all tested levels together.
   Kind: feature.
   Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0160] **compare --varies draws its steps as a line graph.**
+  FLED-0158 gives a table a measure. A graph would show at a glance where
+  a cost jumps: the setting's values along the bottom, each step's centre
+  as a point, its runs' spread as a bar, and a graph a measure, since ms
+  and MB share no axis. report's page (FLED-0001 § 4.21) already draws SVG
+  by hand, with its colours, text sizes and print rules. Ask the engines
+  first whether the table is enough.
+  **Layman:** A picture of how much slower the game gets with each step up in a setting.
+  Kind: feature.
+  Source: split from FLED-0158, 2026-12-23.

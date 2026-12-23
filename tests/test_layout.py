@@ -26,6 +26,7 @@ ALLOWED = {
     "survey": {"generated", "floor_check", "run_report", "trust", "stats", "ledger"},
     "scenes": {"compare", "warmup", "run_report", "trust", "stats", "quoting", "ledger"},
     "variants": {"compare", "warmup", "run_report", "trust", "stats", "ledger"},
+    "stepping": {"variants", "compare", "warmup", "run_report", "trust", "quoting", "ledger"},
     "alternate": {"ledger", "standard_error"},
     "baseline": {"quoting", "ledger"},
     "atomic": {"ledger"},

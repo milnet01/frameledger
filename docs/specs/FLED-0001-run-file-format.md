@@ -3143,7 +3143,7 @@ same, and nothing below is said.
 **What is said.** For each run holding generated frames, one sentence,
 with the run's name where the command names runs. These sentences open
 the summary: only the sentences naming any overrides, the warm-up a
-command over many runs left out (§ 4.24), then the
+command over many runs left out (§ 4.24), the steps (§ 4.25), then the
 measures judged, come before them. One reads: "new-2:
 9000 of 18000 frames were generated, not rendered by the application,
 and are left out; --all-frames counts them." Under `--all-frames` it
@@ -3645,6 +3645,90 @@ compare does not repeat it.
 
 `alternate`'s `--warmup W` is another thing: whole runs thrown away
 (§ 4.15).
+
+### 4.25 Cost as one setting changes
+
+FLED-0158 builds this. Runs taken at several values of one setting,
+such as render scale or the number of lights, and what each step up
+cost. Agreed with the three engines 2026-12-23.
+
+```
+compare --varies NAME --step VALUE FILE… --step VALUE FILE… --step VALUE FILE… [--step …]… [the § 4.10 flags]
+alternate --varies NAME --step VALUE CMD --step VALUE CMD --step VALUE CMD [--step …]… --out DIR [--runs N] [--warmup W] [the § 4.10 flags]
+```
+
+**Setup.** Each of these is exit 3 before any file is read or any
+command starts:
+
+- `--varies` with `--old`, `--new`, `--base`, `--variant`,
+  `--baseline` or `--by-scene`; `--step` without `--varies`.
+- A `NAME` outside § 4.16's rule for a variant's name.
+- Fewer than three steps, two being one compare, or a value given
+  twice: `0.5` and `0.50` are one value.
+- A `VALUE` that is not a number, is below 0, is 1000000000 or more, or
+  has more than nine decimal places.
+- Under `compare`, fewer than three files in a step. Under `alternate`,
+  every § 4.15 setup error, for each step's command.
+
+**`NAME` is a header field, or a label.** When the runs' headers hold a
+field of that name:
+
+- Every run must hold its step's `VALUE` there, compared as numbers, so
+  `0.500` matches `0.5` (DOOM Ants), and rounded to the nine places a
+  `VALUE` can have, so `0.6666666666666666` matches `0.666666667`. One
+  that differs, is listed in `unknown`, or is absent from only some runs
+  is exit 3, naming the run.
+- A field that is not a number, such as `resolution`, is exit 3: give
+  the setting a label, and let the field differ with `--override`.
+- A compare-blocking field may then differ with no `--override`. It is
+  listed in `overrides` all the same.
+
+Otherwise `NAME` is a label, such as `lights`. Nothing can check its
+values, and the text says so. A label's steps may differ in other
+fields too, such as `scene` and `inputs` where each count is a scene of
+its own: each needs its `--override`, and is named (Vestige).
+
+**Steps are judged in number order**, whatever order they are given in.
+Each is § 4.10's compare with the step before as the old set, unchanged,
+and its runs are named by the step: `render_scale_0.5-1`. Without
+`--measure`, only the `frame/wall` median is judged. Each step gives:
+
+- its centre, and its own runs' spread;
+- the change from the step before, with § 4.10's verdict on it;
+- **the cost per 1 more**: that change divided by the difference in
+  `VALUE`, to six significant figures. It holds between those two steps
+  and says nothing past them; `--help` says so (Vestige). No line is
+  fitted: render scale's cost follows its square (UT Ants, DOOM Ants);
+- the change from the first step, which is not judged. It is null from the
+  first refused step on: those runs were not comparable.
+
+**Exit codes.** 0 when every step was judged, 2 when one was not, 3 for a
+refusal. Never 1: a setting that costs more is an answer, not a failure.
+A step is not judged when its compare is inconclusive; and, past what a
+compare asks, when any judged measure is `noisy` or `too_few`, or is not
+in every run of the two steps. In a kind § 4.10 counts as short, such a
+measure is passed over where a longer kind has it too, and the text names
+the kind. A step that refuses makes the verdict `error`; the others keep
+their figures and reasons. A `--measure` name no run has is exit 3, as
+under § 4.10, and so is no `frame/wall` in any run without the flag.
+
+**`vsync_on`** warns, when `frame/wall` is judged, that a run has
+`vsync` on: the display may then hold the frame time still, and a cost
+read as nothing (UT Ants). No header field says a run had a frame cap.
+A warning about a step in two compares is given once, and
+`not_interleaved` names its two steps.
+
+**`alternate`** runs the steps forwards, then backwards, as § 4.15 orders
+its sides, so a slow drift does not land on the last step. Under
+`compare`, steps taken as blocks give `not_interleaved`.
+
+**The result** holds `varies`, `in_header`, `steps` (`name`, `value`,
+`reason`, null when judged, and `compare`, null for the first),
+`stepped_measures` (a measure's fields, and in its own `steps` each
+`value`, `centre`, `spread`, `from_previous` and `from_first`),
+`measures_asked` (`--measure`'s names) and § 4.16's floors, limits and
+`all_frames`. A figure no compare gives is null. The text gives one table a
+measure, and its opening sentences name five measures at most.
 
 ## 5. Invariants
 
@@ -6241,6 +6325,60 @@ breaks.
   `test_a_baselines_runs_leave_out_the_warmup`.
   *Breaks when:* one side keeps its warm-up, a frame past a hole is cut
   unsaid, a run with nothing left passes, or a file's own counts shrink.
+- **INV-171** — Each `--step` past the lowest is § 4.10's compare with the
+  step before it in number order, and its cost per 1 more is the change
+  divided by the difference in value.
+  *Test:* `tests/test_stepping.py::test_each_step_is_one_compare_with_the_step_before`,
+  the steps given out of order; `test_the_figures_of_each_step`;
+  `test_a_cost_per_1_keeps_its_figures_however_small`: 2 ms over
+  1036800 pixels; `test_a_cheaper_step_costs_less_than_nothing`,
+  `test_a_spread_is_the_steps_own`, `test_a_name_at_two_depths` and
+  `test_memory_and_a_minimum_are_stepped_too`.
+  *Breaks when:* the steps are judged in the order given, a change is
+  divided by the value and not the difference, or a small cost rounds to 0.
+- **INV-172** — `--varies` never exits 1; it exits 2, with a reason a
+  step, when any step's cost is not known.
+  *Test:* `tests/test_stepping.py::test_a_dearer_step_is_not_a_failure`,
+  `test_a_step_that_cannot_be_judged_is_inconclusive`: a noisy pass, load,
+  a run without the measure; `test_one_measure_of_two_that_is_noisy_is_said`,
+  `test_a_noisy_short_kind_is_passed_over`,
+  `test_a_pass_only_a_short_kind_has_is_not_passed_over`,
+  `test_noise_where_every_kind_is_short`,
+  `test_a_measure_one_run_lacks_is_said_beside_one_judged`,
+  `test_a_measure_one_step_has_is_no_misspelling`,
+  `test_a_99th_percentile_of_too_few_frames`,
+  `test_runs_with_no_wall_and_no_measure_named` and
+  `test_a_pass_the_first_step_lacks`.
+  *Breaks when:* a slower step fails, a noisy pass goes unsaid beside a
+  measure that moved, a pass only a loading screen has is passed over, or
+  a missing pass counts as 0.
+- **INV-173** — A `--varies` name the headers hold is checked in every
+  run as a number; one they do not hold is said to be unchecked; any other
+  blocking field that differs still refuses.
+  *Test:* `tests/test_stepping.py::test_a_header_field_is_checked_as_a_number`,
+  `test_a_header_that_disagrees_is_refused`,
+  `test_a_long_header_value_can_be_named`,
+  `test_a_header_that_does_not_know_the_setting_is_refused`,
+  `test_a_label_is_said_to_be_unchecked`,
+  `test_other_fields_that_differ_need_an_override`,
+  `test_an_override_used_by_one_step_is_not_unused` and
+  `test_nothing_is_worked_out_across_a_refused_step`.
+  *Breaks when:* a run of another scale is taken at the typed value, or a
+  change is given between runs that were refused.
+- **INV-174** — `vsync_on` is given where `frame/wall` is judged, and
+  each warning once, though a middle step is in two compares.
+  *Test:* `tests/test_stepping.py::test_vsync_is_warned_of_where_the_wall_is_judged`,
+  `test_a_warning_about_a_shared_step_is_given_once` and
+  `test_steps_taken_as_blocks_are_named`.
+  *Breaks when:* a held frame time reads as a free setting, unsaid.
+- **INV-175** — Each § 4.25 setup error is exit 3 before anything is read
+  or run; `alternate` runs the steps forwards in odd rounds and backwards
+  in even ones.
+  *Test:* `tests/test_stepping.py::test_setup_errors`,
+  `test_alternate_runs_the_steps_forwards_then_backwards` and
+  `test_alternate_names_the_step_whose_command_has_no_place_for_a_file`.
+  *Breaks when:* drift lands on the last step, or runs start before a
+  mistake in the command is found.
 
 ## 6. Failure modes
 
@@ -6326,6 +6464,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0149: INV-168.
 - FLED-0148: INV-169.
 - FLED-0153: INV-170.
+- FLED-0158: INV-171 to INV-175.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6559,6 +6698,11 @@ it on each release they pin.
 | INV-168 | `tests/test_compare.py::test_smallest_change`, `tests/test_compare.py::test_smallest_change_of_an_unjudged_p99`, `tests/test_compare.py::test_wall_sentence_gives_the_smallest_change`, `tests/test_compare.py::test_a_smallest_change_of_zero_is_not_said`, `tests/test_compare.py::test_smallest_change_is_shown_rounded_up`, `tests/test_compare.py::test_unchanged_measures_table` |
 | INV-169 | `tests/test_explain.py::test_the_cause_of_a_slow_frame`, `tests/test_explain.py::test_a_cause_grew_enough_to_be_listed`, `tests/test_explain.py::test_passes_grown_in_step`, `tests/test_explain.py::test_the_text_of_passes_in_step`, `tests/test_explain.py::test_a_pass_run_now_and_then_is_named_over_passes_in_step`, `tests/test_explain.py::test_common_counts_every_slow_frame`, `tests/test_explain.py::test_a_wait_is_counted_by_the_gpu_work_before`, `tests/test_explain.py::test_a_run_not_pipelined_waits_for_its_own_gpu_work`, `tests/test_explain.py::test_a_gpu_cause_counts_by_itself_and_under_a_wait`, `tests/test_explain.py::test_slow_frames_all_in_one_of_two_segments`, `tests/test_explain.py::test_the_text_says_when_nothing_dominates`, `tests/test_explain.py::test_no_single_row_is_said_past_five_causes`, `tests/test_explain.py::test_one_slow_frame_has_nothing_in_common`, `tests/test_explain.py::test_the_closing_text_is_cut_at_five` |
 | INV-170 | `tests/test_warmup.py::test_compare_leaves_out_the_warmup`, `tests/test_warmup.py::test_a_slowdown_after_the_warmup_is_found`, `tests/test_warmup.py::test_a_stop_in_the_warmup_is_inconclusive`, `tests/test_warmup.py::test_a_warmup_longer_than_a_run_is_refused`, `tests/test_warmup.py::test_a_run_cut_short_in_the_warmup_says_so`, `tests/test_warmup.py::test_a_pass_only_in_the_warmup_is_not_a_misspelling`, `tests/test_warmup.py::test_a_warmup_out_of_range_is_refused`, `tests/test_warmup.py::test_report_leaves_out_the_warmup`, `tests/test_warmup.py::test_report_says_a_hole_leaves_the_warmup_unsure`, `tests/test_warmup.py::test_the_graph_keeps_the_runs_times`, `tests/test_warmup.py::test_no_graph_past_a_hole_before_the_first_frame_kept`, `tests/test_warmup.py::test_a_cut_after_a_frame_left_out_for_its_wall`, `tests/test_warmup.py::test_a_cut_on_the_first_frame_kept_still_warns`, `tests/test_warmup.py::test_generated_frames_are_counted_over_the_whole_file`, `tests/test_warmup.py::test_by_scene_leaves_out_the_warmup`, `tests/test_warmup.py::test_variants_leave_out_the_warmup`, `tests/test_warmup.py::test_alternate_leaves_out_the_warmup`, `tests/test_warmup.py::test_bisect_leaves_out_the_warmup`, `tests/test_warmup.py::test_bisect_references_leave_out_the_warmup`, `tests/test_warmup.py::test_a_baselines_runs_leave_out_the_warmup` |
+| INV-171 | `tests/test_stepping.py::test_each_step_is_one_compare_with_the_step_before`, `tests/test_stepping.py::test_the_figures_of_each_step`, `tests/test_stepping.py::test_a_cost_per_1_keeps_its_figures_however_small`, `tests/test_stepping.py::test_a_spread_is_the_steps_own`, `tests/test_stepping.py::test_a_cheaper_step_costs_less_than_nothing`, `tests/test_stepping.py::test_a_name_at_two_depths`, `tests/test_stepping.py::test_memory_and_a_minimum_are_stepped_too` |
+| INV-172 | `tests/test_stepping.py::test_a_dearer_step_is_not_a_failure`, `tests/test_stepping.py::test_a_step_that_cannot_be_judged_is_inconclusive`, `tests/test_stepping.py::test_one_measure_of_two_that_is_noisy_is_said`, `tests/test_stepping.py::test_a_noisy_short_kind_is_passed_over`, `tests/test_stepping.py::test_a_pass_the_first_step_lacks`, `tests/test_stepping.py::test_a_pass_only_a_short_kind_has_is_not_passed_over`, `tests/test_stepping.py::test_noise_where_every_kind_is_short`, `tests/test_stepping.py::test_a_measure_one_run_lacks_is_said_beside_one_judged`, `tests/test_stepping.py::test_a_measure_one_step_has_is_no_misspelling`, `tests/test_stepping.py::test_a_99th_percentile_of_too_few_frames`, `tests/test_stepping.py::test_runs_with_no_wall_and_no_measure_named` |
+| INV-173 | `tests/test_stepping.py::test_a_header_field_is_checked_as_a_number`, `tests/test_stepping.py::test_a_header_that_disagrees_is_refused`, `tests/test_stepping.py::test_a_label_is_said_to_be_unchecked`, `tests/test_stepping.py::test_other_fields_that_differ_need_an_override`, `tests/test_stepping.py::test_a_long_header_value_can_be_named`, `tests/test_stepping.py::test_a_header_that_does_not_know_the_setting_is_refused`, `tests/test_stepping.py::test_an_override_used_by_one_step_is_not_unused`, `tests/test_stepping.py::test_nothing_is_worked_out_across_a_refused_step` |
+| INV-174 | `tests/test_stepping.py::test_vsync_is_warned_of_where_the_wall_is_judged`, `tests/test_stepping.py::test_a_warning_about_a_shared_step_is_given_once`, `tests/test_stepping.py::test_steps_taken_as_blocks_are_named` |
+| INV-175 | `tests/test_stepping.py::test_setup_errors`, `tests/test_stepping.py::test_alternate_runs_the_steps_forwards_then_backwards`, `tests/test_stepping.py::test_alternate_names_the_step_whose_command_has_no_place_for_a_file` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
@@ -6582,6 +6726,8 @@ it on each release they pin.
 - `docs/design.md`, `README.md` and `docs/guide.md` name `explain`
   (§ 4.23), and the guide gives § 4.4's event names; design.md names
   its module, `explain.py`.
+- `docs/design.md`, `README.md` and `docs/guide.md` name `--varies`
+  (§ 4.25); design.md names its module, `stepping.py`.
 
 ## 12. Cold-eyes loop log
 

@@ -209,8 +209,9 @@ writes as `required`.
 | `compare` | plain | `measures` |
 | `compare` | `--by-scene` | `scenes` |
 | `compare` | `--base` with `--variant` | `variants` |
+| `compare` | `--varies` with `--step` | `steps` |
 | `compare` | refused over blocking fields | `refused` with no `measures`; holds `runs`, `refused`, `all_frames` |
-| `compare` | a `--measure` name no run has | `named_measures` with none of `measures`, `scenes`, `variants`; plain compare also holds `runs` |
+| `compare` | a `--measure` name no run has | `named_measures` with none of `measures`, `scenes`, `variants`, `steps`; plain compare also holds `runs` |
 | `compare` | a file unread | `result` is `{}` |
 | `alternate` | each of `compare`'s shapes | as `compare`, with `commands`, `out`, `warmup` and a null `stopped` added; so a file unread holds those, `baseline` and `warmup_s`, never `{}` |
 | `alternate` | stopped | `stopped` is not null; holds `commands`, `out`, `warmup`, `stopped`, `baseline`, `warmup_s` |
@@ -228,7 +229,9 @@ not pick the shape, and the keys in the last column do.
 Those keys belong to their shapes. A release that adds one of them to
 another shape makes a breaking change, since a pinned file would then
 read the result as the wrong shape. A new shape with keys of its own is
-an addition: no file ties a verdict to the absence of keys.
+an addition, unless it holds `refused` or `named_measures`: a pinned
+file takes either, with none of the shapes it knows, for an `error`. So
+the `steps` shape calls `--measure`'s names `measures_asked`.
 
 ### 4.5 What changes in the output
 

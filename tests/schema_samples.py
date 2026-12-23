@@ -39,9 +39,9 @@ SHAPES = [
     ("floor", "judged"), ("floor", "file_unread"),
     ("budget", "judged"), ("budget", "file_unread"),
     ("compare", "plain"), ("compare", "by_scene"), ("compare", "variants"), ("compare", "refused"),
-    ("compare", "absent_measure"), ("compare", "file_unread"),
+    ("compare", "steps"), ("compare", "absent_measure"), ("compare", "file_unread"),
     ("alternate", "plain"), ("alternate", "variants"), ("alternate", "refused"),
-    ("alternate", "absent_measure"), ("alternate", "file_unread"), ("alternate", "stopped"),
+    ("alternate", "steps"), ("alternate", "absent_measure"), ("alternate", "file_unread"), ("alternate", "stopped"),
     ("bisect", "judged"), ("bisect", "skipped_or_stopped"),
     ("survey", "one"),
     ("import", "one"), ("kit", "one"), ("quiet", "one"), ("selftest", "one"),
@@ -859,6 +859,49 @@ VARIANTS = [
 ]
 
 
+# --varies --step
+
+def step_args(f: Folder, varies: str, xs: dict[str, list], *flags: str, **header) -> list[str]:
+    """Three runs a step, one a gpu/x of its list, interleaved; a step's
+    header holds render_scale when that is what varies."""
+    args = ["compare", "--varies", varies]
+    for i, (value, values) in enumerate(xs.items()):
+        own = {**header, "render_scale": float(value)} if varies == "render_scale" else header
+        args += ["--step", value, *var_runs(f, f"s{i}", values, i, **own)]
+    return [*args, *flags]
+
+
+def _steps_header(f: Folder) -> list[str]:
+    return step_args(f, "render_scale", {"0.5": SAME, "0.75": SAME, "1": SLOWER}, "--measure", "gpu/x")
+
+
+def _steps_label(f: Folder) -> list[str]:
+    """The first step has no gpu/x, so the second is not judged for it."""
+    return step_args(f, "lights", {"0": [None] * 3, "8": SAME, "16": SLOWER}, "--measure", "gpu/x", vsync=True)
+
+
+def _steps_refused(f: Folder) -> list[str]:
+    args = step_args(f, "lights", {"0": SAME, "8": SAME})
+    return [*args, "--step", "16", *var_runs(f, "s9", SAME, 9, resolution=[1, 1])]
+
+
+def _steps_absent(f: Folder) -> list[str]:
+    return step_args(f, "lights", {"0": SAME, "8": SAME, "16": SAME}, "--measure", "gpu/nothing")
+
+
+def _steps_unread(f: Folder) -> list[str]:
+    return [*step_args(f, "lights", {"0": SAME, "8": SAME}), "--step", "16", *[str(f.root / "no.csv")] * 3]
+
+
+STEPS = [
+    Sample("steps-header", "compare", "steps", "verdict pass; in_header true", _steps_header),
+    Sample("steps-label", "compare", "steps", "in_header false; a step not judged, null figures", _steps_label),
+    Sample("steps-refused", "compare", "steps", "verdict error with the full steps shape", _steps_refused),
+    Sample("steps-absent", "compare", "absent_measure", "named_measures alone, for --varies", _steps_absent),
+    Sample("steps-file-unread", "compare", "file_unread", "result {} for --varies", _steps_unread),
+]
+
+
 # ---------------------------------------------------------------------------
 # alternate
 
@@ -931,6 +974,15 @@ def _alt_variants_absent(f: Folder) -> list[str]:
     return [*_alt_variants(f), "--measure", "gpu/nothing"]
 
 
+def _alt_steps(f: Folder) -> list[str]:
+    bench = _bench(f)
+    args = ["alternate", "--varies", "lights", "--out", str(bench.out), "--runs", "3"]
+    for value, opaque in (("0", 10.0), ("8", 11.0), ("16", 12.0)):
+        bench.source(f"lights_{value}", steady(opaque))
+        args += ["--step", value, bench.command(f"lights_{value}")]
+    return args
+
+
 def _alt_baseline(f: Folder) -> list[str]:
     bench = _bench(f)
     older = [f.put(f"older-{i}.csv", steady(10.0, run_id=f"o{i}", started_utc=f"2026-11-0{i}T12:00:00.250Z"))
@@ -971,6 +1023,7 @@ ALTERNATES = [
     Sample("alternate-variants-refused", "alternate", "variants", "a refused variant", _alt_variants_refused),
     Sample("alternate-variants-absent", "alternate", "absent_measure", "named_measures with commands, out, warmup",
            _alt_variants_absent),
+    Sample("alternate-steps", "alternate", "steps", "commands holds each step by its name", _alt_steps),
     Sample("alternate-refused", "alternate", "refused", "refused with commands, out, warmup, stopped null",
            _alt_refused),
     Sample("alternate-absent", "alternate", "absent_measure", "runs and named_measures with commands, out, warmup",
@@ -1326,7 +1379,7 @@ SELFTESTS = [Sample("selftest", "selftest", "one", "checks with name and pass", 
 UNSAMPLED = {"quiet"} if os.name == "nt" else set()
 
 SAMPLES = [sample for sample in (*CHECKS, *REPORTS, *EXPLAINS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS,
-                                 *ALTERNATES, *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
+                                 *STEPS, *ALTERNATES, *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
            if sample.command not in UNSAMPLED]
 
 
