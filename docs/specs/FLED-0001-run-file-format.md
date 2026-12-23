@@ -2379,7 +2379,8 @@ exits with a code other than 0, is killed by a signal, or exits 0 and
 leaves no file at its path. Setup has already made sure no file was
 there before. On Linux and macOS a run also fails when its command exits 0 but a
 process it started is still running 2 seconds later, since that
-process would overlap the next run (UT Ants). The 2 seconds let a
+process would overlap the next run (UT Ants). On Linux a group holding
+only ended processes nobody has collected has ended. The 2 seconds let a
 headless display finish tearing down (DOOM Ants).
 Stopping `alternate` with SIGINT (Ctrl-C), SIGTERM (`kill`,
 `timeout`, a service manager) or, on Linux and macOS, SIGHUP (a closed
@@ -4915,7 +4916,9 @@ breaks.
   new-2's command refused by the system as it starts: the reason is
   "the command could not be started (CAUSE)", `exit_code` is null,
   and `stopped.finished` is old-1, new-1; with no shell, the cause
-  ends with the shell's path. With `alternate`'s own standard error
+  ends with the shell's path. With no standard error at all, as after
+  `2>&-`, the engine's output goes to the null device and the runs go
+  on. With `alternate`'s own standard error
   having no file descriptor, the error is `alternate`'s, never a run
   that could not be started. With a failed run's file refused
   deletion: the reason ends by naming the file as still there, and
@@ -4935,6 +4938,9 @@ breaks.
   `tests/test_alternate.py::test_a_command_that_cannot_start_fails_its_run`,
   `tests/test_alternate.py::test_a_file_that_cannot_be_deleted_is_named`,
   `tests/test_alternate.py::test_a_standard_error_with_no_descriptor_is_not_the_commands_fault`,
+  `tests/test_alternate.py::test_no_standard_error_leaves_the_runs_going`,
+  `tests/test_alternate.py::test_a_group_of_zombies_has_ended`,
+  `tests/test_alternate.py::test_a_folder_at_the_runs_path_is_no_run_file`,
   `tests/test_alternate.py::test_a_shells_could_not_run_code_is_read`, and
   `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group`,
   which asks macOS itself and runs only there. Nothing here
@@ -7047,7 +7053,7 @@ it on each release they pin.
 | INV-77 | `tests/test_compare_scenes.py::test_judged_count` |
 | INV-78 | `tests/test_alternate.py::test_alternates_and_compares`, `tests/test_alternate.py::test_text_is_compares` |
 | INV-79 | `tests/test_alternate.py::test_setup_errors_run_nothing` |
-| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`, `tests/test_alternate.py::test_an_ignored_hangup_stays_ignored`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group` |
+| INV-80 | `tests/test_alternate.py::test_failed_run_stops`, `tests/test_alternate.py::test_stopped_text_is_its_sentences`, `tests/test_alternate.py::test_killed_command_names_its_signal`, `tests/test_alternate.py::test_left_processes_fail_the_run`, `tests/test_alternate.py::test_brief_leftover_is_waited_for`, `tests/test_alternate.py::test_stop_while_starting`, `tests/test_alternate.py::test_a_stop_as_the_last_run_exits_fails_it`, `tests/test_alternate.py::test_an_ignored_hangup_stays_ignored`, `tests/test_alternate.py::test_interrupted_run_stops`, `tests/test_alternate.py::test_a_group_that_refuses_a_signal_is_waited_for`, `tests/test_alternate.py::test_a_group_that_always_refuses_is_reported`, `tests/test_alternate.py::test_macos_refuses_a_signal_to_an_ended_group`, `tests/test_alternate.py::test_no_standard_error_leaves_the_runs_going`, `tests/test_alternate.py::test_a_group_of_zombies_has_ended`, `tests/test_alternate.py::test_a_folder_at_the_runs_path_is_no_run_file` |
 | INV-81 | `tests/test_alternate.py::test_engine_output_to_stderr` |
 | INV-82 | `tests/test_compare_load.py::test_peak_is_a_number` |
 | INV-83 | `tests/test_compare_load.py::test_under_load_inconclusive`, `tests/test_compare_load.py::test_load_limit_bounds` |

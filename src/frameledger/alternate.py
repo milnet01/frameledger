@@ -138,9 +138,11 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     reaches every process it started, a wrapper's engine included; the
     terminal's Ctrl-C then reaches only this process, which passes it
     on."""
-    out = sys.stderr.fileno()  # outside the try: a standard error with no descriptor is alternate's fault
+    # With no standard error at all (`2>&-`, pythonw) the engine writes to the null device. fileno() is
+    # outside the try: a standard error with no descriptor is alternate's fault.
+    out, err = (subprocess.DEVNULL, subprocess.DEVNULL) if sys.stderr is None else (sys.stderr.fileno(), None)
     try:
-        process = subprocess.Popen(command, shell=True, stdout=out, start_new_session=POSIX,
+        process = subprocess.Popen(command, shell=True, stdout=out, stderr=err, start_new_session=POSIX,
                                    creationflags=0 if POSIX else subprocess.CREATE_NEW_PROCESS_GROUP)
     except OSError as error:  # the system would not start the shell, as when it is out of processes
         return None, f"the command could not be started ({_cause(error)})"
@@ -166,7 +168,7 @@ def _run_one(command: str, path: str, stops: list[int]) -> tuple[int | None, str
     if code != 0:
         stuck = _end_group(process, signal.SIGTERM, stops)  # nothing left may write the file later
         return (None if code < 0 else code), _exit_reason(code) + stuck
-    if not os.path.exists(path):
+    if not os.path.isfile(path):
         return None, f"the command wrote no file at {path}"
     return code, None
 
@@ -287,7 +289,47 @@ def _group_alive(process: subprocess.Popen) -> bool:
         # gone, so the group is alive; each caller's wait has a deadline,
         # so this cannot hang (FLED-0038).
         pass
-    return True
+    return not _only_zombies(process.pid)
+
+
+def _only_zombies(group: int) -> bool:
+    """Whether Linux's /proc shows the group with no task still running: a
+    parent that never collects orphans, as a container's first process may
+    not, keeps its dead in the group for good. False where /proc cannot
+    tell, and on other systems."""
+    if sys.platform != "linux":
+        return False
+    seen = False
+    try:
+        processes = [name for name in os.listdir("/proc") if name.isdigit()]
+    except OSError:
+        return False
+    for name in processes:
+        state = _state_and_group(f"/proc/{name}/stat")
+        if state is None or state[1] != group:
+            continue
+        seen = True
+        # A main thread that has exited shows as a zombie while others run on.
+        try:
+            tasks = os.listdir(f"/proc/{name}/task")
+        except OSError:  # it has just gone
+            continue
+        for task in tasks:
+            found = _state_and_group(f"/proc/{name}/task/{task}/stat")
+            if found is not None and found[0] not in (b"Z", b"X"):
+                return False
+    return seen
+
+
+def _state_and_group(path: str) -> tuple[bytes, int] | None:
+    """A /proc stat file's state and process group, which follow the name
+    in brackets; None once the task has gone."""
+    try:
+        with open(path, "rb") as stream:
+            fields = stream.read().rpartition(b")")[2].split()
+        return fields[0], int(fields[2])
+    except (OSError, IndexError, ValueError):
+        return None
 
 
 def _exit_reason(code: int) -> str:

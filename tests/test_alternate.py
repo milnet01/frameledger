@@ -647,3 +647,34 @@ def test_a_file_that_cannot_be_deleted_is_named(tmp_path, monkeypatch):
         "and is still there")
     assert stopped["exit_code"] == 4 and stopped["finished"] == []
     assert path.is_file()
+
+
+# Review findings A28 to A30
+
+@pytest.mark.skipif(sys.platform != "linux", reason="a zombie is read from /proc")
+def test_a_group_of_zombies_has_ended():
+    """A parent that never collects orphans keeps the dead in the group."""
+    leader = subprocess.Popen(["sleep", "30"], preexec_fn=os.setpgrp)
+    member = subprocess.Popen(["true"], preexec_fn=lambda: os.setpgid(0, leader.pid))
+    try:
+        os.waitid(os.P_PID, member.pid, os.WEXITED | os.WNOWAIT)  # ended, and left uncollected
+        leader.kill()
+        leader.wait()
+        assert not alternate._group_alive(leader)
+    finally:
+        leader.kill()
+        leader.wait()
+        member.wait()
+
+
+def test_no_standard_error_leaves_the_runs_going(tmp_path, monkeypatch):
+    path = str(tmp_path / "run.csv")
+    monkeypatch.setattr(sys, "stderr", None)
+    command = command_line([sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()", path])
+    assert alternate._run_one(command, path, []) == (0, None)
+
+
+def test_a_folder_at_the_runs_path_is_no_run_file(tmp_path):
+    path = str(tmp_path / "run.csv")
+    command = command_line([sys.executable, "-c", "import os, sys; os.mkdir(sys.argv[1])", path])
+    assert alternate._run_one(command, path, []) == (None, f"the command wrote no file at {path}")
