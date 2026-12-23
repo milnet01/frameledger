@@ -199,6 +199,9 @@ def _add_explain(commands) -> None:
                        help=f"explain the N slow frames furthest over their neighbours' median "
                        f"(default {explain.DEFAULT_TOP})")
     which.add_argument("--frame", type=_whole, metavar="K", help="explain frame K, slow or not")
+    command.add_argument("--warmup-s", type=_bounded, default=Decimal(2), metavar="S",
+                         help="seconds at the start whose slow frames are left out (default 2); "
+                         "--frame still explains one")
     _add_all_frames(command)
     _add_output_flags(command)
 
@@ -1178,7 +1181,7 @@ def _explain(args: argparse.Namespace) -> dict:
     top = None if args.frame is not None else args.top or explain.DEFAULT_TOP
     try:
         run = generated.read(args.file, args.all_frames)
-        built = _say_generated(explain.explain(run, top, args.frame), run, args.all_frames)
+        built = _say_generated(explain.explain(run, top, args.frame, _warmup_us(args.warmup_s)), run, args.all_frames)
     except explain.FrameRefused:
         raise
     except ledger.LedgerError as error:

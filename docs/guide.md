@@ -616,7 +616,9 @@ frames. Each frame is set against its neighbours: up to 30 frames
 before it and 30 after, in its segment, leaving out frames with an
 `event/cut`. A frame is slow when its `wall` is over 1.5 times its
 neighbours' median. The 10 slowest, by how far they are over it, get
-one line each, such as:
+one line each. Those in the first 2 seconds are left out, since a game
+is often slow while it starts; `--warmup-s` changes that. A line reads
+such as:
 
 ```
 Frame 812 in view:1 took 24.300 ms, against a median of 16.600 ms over 60 neighbours: gpu/shadows +6.100 (of which gpu/cascade3 +5.800), cpu/cpu_remainder +0.900; events: shader_compile 2; 4 more rows in --json.
@@ -628,7 +630,23 @@ extra time, so no time is counted twice. A pass missing from the
 neighbours counts as 0 there, so a pass that runs now and then shows
 its whole time. `--top N` explains N frames; `--frame K` explains
 frame K, slow or not. `--json` lists every row that grew by 0.100 ms
-or more, and your `ext` rows apart, in their own unit. The spec's
+or more, and your `ext` rows apart, in their own unit.
+
+Two more parts appear when they apply:
+
+- **"at least 12.300 ms of the extra time is outside cpu_span and
+  fence_wait"**: no row your engine writes accounts for that part of the
+  frame. It names the waits the frame records. Where it says "the frame
+  records no wait", the time may be a wait for the GPU, so look at the
+  `gpu` rows beside it. Lost time inside `cpu_span` shows as the pass
+  it fell in, or as `cpu/cpu_remainder`.
+- **"GPU work that grew before it: frame 853, 1 before, gpu_span
+  +35.448 (gpu/shadows +30.100)"**: the frame waited longer than usual,
+  and an earlier frame's GPU work, which it may have waited for, took
+  longer too. Set `frames_in_flight` in the header, so `explain` looks
+  back as many frames as your engine queues.
+
+The spec's
 [§ 4.23](specs/FLED-0001-run-file-format.md#423-explaining-a-slow-frame)
 is its contract.
 

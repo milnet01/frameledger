@@ -60,9 +60,17 @@
           ],
           "description": "--frame: the frame asked for; null without it."
         },
+        "warmup_s": {
+          "type": "number",
+          "description": "--warmup-s: seconds at the start of the run whose slow frames top leaves out."
+        },
         "slow_frames": {
           "type": "integer",
           "description": "How many frames were slow: a frame/wall over 1.5 times the median of its neighbours'. All of them, whatever top or frame is."
+        },
+        "slow_in_warmup": {
+          "type": "integer",
+          "description": "How many of slow_frames are known to have ended inside the warm-up, so top leaves them out; frame still explains one."
         },
         "too_few_neighbours": {
           "type": "integer",
@@ -104,6 +112,13 @@
               "excess_ms": {
                 "type": "number",
                 "description": "wall_ms less median_ms; below 0 for a frame --frame names that took less than its neighbours."
+              },
+              "outside_ms": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "How much of excess_ms at least lies outside frame/cpu_span and the waits the frame records, in ms: excess_ms less what each of those grew, never more than the frame's own wall less them, nor below 0. GPU work is not taken off, since it overlaps the CPU's. An engine that writes no wait row may have waited. Null when it cannot be known: the frame or all its neighbours have no cpu_span, a wait row may be among dropped rows, or the wall holds a generated frame's that was left out."
               },
               "rows": {
                 "type": "array",
@@ -205,6 +220,94 @@
                 },
                 "description": "Each ext row that grew at all, in its own unit, apart from the ms rows: largest growth first, ties by category and name."
               },
+              "gpu_before": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "type": "integer",
+                      "description": "The earlier frame's number."
+                    },
+                    "frames_before": {
+                      "type": "integer",
+                      "description": "How many frames before this one it is, 1 the nearest; a generated frame left out is not counted."
+                    },
+                    "gpu_span": {
+                      "type": "number",
+                      "description": "Its frame/gpu_span, in ms."
+                    },
+                    "median": {
+                      "type": "number",
+                      "description": "The median frame/gpu_span of its own neighbours, in ms."
+                    },
+                    "growth": {
+                      "type": "number",
+                      "description": "gpu_span less median; 0.1 or more."
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category": {
+                            "type": "string",
+                            "description": "The row's category: gpu."
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The row's name, as the engine wrote it; gpu_remainder is the analyser's (FLED-0001 § 4.4)."
+                          },
+                          "depth": {
+                            "type": "integer",
+                            "description": "The row's nesting depth; 0 is the top level, as for a remainder or a wait."
+                          },
+                          "parent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The name of the row it sits under, of the same category: the nearest earlier row on the frame, in file order, at a depth one less. Null at depth 0, or when no such row comes before it."
+                          },
+                          "value": {
+                            "type": "number",
+                            "description": "Its value on that frame, in ms."
+                          },
+                          "median": {
+                            "type": "number",
+                            "description": "The median of its value over that frame's own neighbours, one without the row counting 0."
+                          },
+                          "growth": {
+                            "type": "number",
+                            "description": "value less median."
+                          }
+                        },
+                        "required": [
+                          "category",
+                          "name",
+                          "depth",
+                          "parent",
+                          "value",
+                          "median",
+                          "growth"
+                        ],
+                        "description": "One gpu row of that frame."
+                      },
+                      "description": "Its gpu rows at any depth, gpu_remainder included, that grew by 0.100 ms or more against its own neighbours, largest growth first."
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "frames_before",
+                    "gpu_span",
+                    "median",
+                    "growth",
+                    "rows"
+                  ],
+                  "description": "One earlier frame."
+                },
+                "description": "When this frame's fence_wait or present_wait grew by 0.100 ms or more: the frames before it, as many as the header's frames_in_flight (at most 3; 2 when it does not say), whose gpu_span grew by 0.100 ms or more, nearest first. The frame may have waited for their GPU work. Empty otherwise."
+              },
               "events": {
                 "type": "array",
                 "items": {
@@ -257,8 +360,10 @@
               "median_ms",
               "neighbours",
               "excess_ms",
+              "outside_ms",
               "rows",
               "ext_rows",
+              "gpu_before",
               "events",
               "events_before"
             ],
@@ -301,8 +406,10 @@
               "generated_frames",
               "path",
               "slow_frames",
+              "slow_in_warmup",
               "too_few_neighbours",
-              "top"
+              "top",
+              "warmup_s"
             ]
           }
         }

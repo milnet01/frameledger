@@ -3782,31 +3782,38 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: doc.
   Source: ut-ants-2026-12-15.
 
-- 📋 [FLED-0142] **explain leaves out or marks warm-up frames.**
+- ✅ [FLED-0142] **explain leaves out or marks warm-up frames.**
   Vestige, 2026-12-22, on real runs: 3 of 3 slow frames in one run were
   frames 0 to 2, start-up, which crowd mid-run hitches out of --top.
   Mark the frames inside a warm-up, or take --warmup-s as floor does.
+  Shipped 2026-12-23: explain takes --warmup-s, 2 by default, as Vestige, UT Ants and
+  DOOM Ants agreed. FLED-0001 § 4.23, INV-165.
   **Layman:** Slow frames while a game is still starting no longer hide the stutters that happen during play.
   Kind: enhancement.
   Source: vestige-2026-12-22.
 
-- 📋 [FLED-0143] **explain names the frame before's GPU work when fence_wait grew.**
+- ✅ [FLED-0143] **explain names the frame before's GPU work when fence_wait grew.**
   DOOM Ants, 2026-12-22: with frames_in_flight 2 a fence_wait pays for
   the GPU work of the frame before, but explain names only the slow
   frame's own GPU rows. In its d0642/b6/time/start-base-3.csv, frame
   854's fence_wait of 81.317 ms matches frame 853's gpu_span of 81.648;
   854's own is 46.200. Name the frame before's grown gpu rows, or its
   gpu_span.
+  Shipped 2026-12-23: gpu_before. UT Ants waits for the second frame before, not the
+  first, so it looks as far back as frames_in_flight; Vestige asked for present_wait
+  too. FLED-0001 § 4.23, INV-166.
   **Layman:** When a frame was slow because it waited for the previous one, the report says which earlier work it waited for.
   Kind: enhancement.
   Source: doom-ants-2026-12-22.
 
-- 📋 [FLED-0144] **explain says how much of a slow frame no row accounts for.**
+- ✅ [FLED-0144] **explain says how much of a slow frame no row accounts for.**
   DOOM Ants, 2026-12-22, widening UT Ants' note: an ExperiRays frame is
   115 ms over and its rows name about 9 ms; the rest lies outside
   cpu_span and nothing says so. FLED-0134 says it only when no depth-0
   row grew. Settle first what counts as accounted for: cpu and gpu rows
   overlap in time, so their growths cannot simply be summed.
+  Shipped 2026-12-23: outside_ms, the excess outside cpu_span and the waits. GPU growth
+  is not taken off (DOOM Ants). FLED-0001 § 4.23, INV-167.
   **Layman:** The report says when most of a slow frame is time the game did not measure, so nobody blames the wrong part.
   Kind: enhancement.
   Source: doom-ants-2026-12-22.

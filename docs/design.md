@@ -192,10 +192,11 @@ tool, not by any one part.
   `survey.py` may import `run_report.py`; it imports neither. `bisecting.py` may import
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
   `scenes.py`, `alternate.py` and `variants.py`.
-  `explain.py` imports `run_report.py`, `stats.py` and `ledger.py`.
+  `explain.py` imports `floor_check.py`, `run_report.py`, `stats.py` and
+  `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
   `compare.py`, `survey.py`, `bisecting.py`, `budgeting.py`,
-  `picture.py` and `cli.py` may import it.
+  `explain.py`, `picture.py` and `cli.py` may import it.
   `cli.py` imports `selftest.py`,
   which may import any file but `cli.py`. `render.py` and `picture.py`
   are called only by `cli.py`. `render.py` imports no other analyser

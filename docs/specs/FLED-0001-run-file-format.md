@@ -3399,7 +3399,7 @@ FLED-0134 builds this. The design was agreed with Vestige and DOOM
 Ants 2026-12-17: finding why a frame was slow took a debugger.
 
 ```
-explain RUN [--top N | --frame K] [--all-frames]
+explain RUN [--top N | --frame K] [--warmup-s S] [--all-frames]
 ```
 
 It judges nothing. Exit 0 once the file is read, with a slow frame or
@@ -3421,7 +3421,13 @@ output. It reads frames as § 4.20 says: by default, the application's.
   A frame holding `event/cut` is judged as any other.
 - **Which frames.** Without `--frame`, the `--top N` slow frames by
   excess, largest first, a tie to the lower frame number;
-  `slow_frames` counts every slow frame. `--frame K` explains frame K
+  `slow_frames` counts every slow frame. A slow frame that ends inside
+  the first `--warmup-s` seconds, placed in time as § 4.7 places it, is
+  not among them: start-up frames crowd out the hitches in play
+  (Vestige). Past a stop in the timeline, such as a missing frame, a
+  frame's place is too early by an unknown time, so it is ranked.
+  `slow_in_warmup` counts those, and the text says how many
+  it left out. A frame inside the warm-up is still a neighbour. `--frame K` explains frame K
   whatever its time; with fewer than 10 neighbours the text says so and
   nothing is explained.
 - **The rows compared** on a frame: each `cpu` and `gpu` row at any
@@ -3444,6 +3450,32 @@ output. It reads frames as § 4.20 says: by default, the application's.
   order, of its category and at a depth one less; with none, it has no
   parent. Remainders and waits are at depth 0 with no parent, whatever
   depth a wait is written at.
+- **The GPU work before.** A frame whose `frame/fence_wait` or
+  `frame/present_wait` is listed may have waited for the GPU work of an
+  earlier frame (DOOM Ants). So `explain` looks at the frames before it,
+  as many as the header's `frames_in_flight`, at most 3, and 2 when it
+  is absent or below 1. Which of them an engine waits for depends on where
+  in the frame it waits: DOOM Ants' waits for the one before, UT Ants'
+  for the second before. A generated frame left out (§ 4.20) is not
+  counted, and a hole in the numbers ends the walk. Each is
+  set against its own neighbours, 10 or more, and is named when its
+  `frame/gpu_span` grew by 0.100 ms or more, with its listed `gpu` rows.
+  It is a fact beside the wait, not the wait's proven cause.
+- **Time outside the rows.** `outside_ms` is the excess less what each of
+  `frame/cpu_span` and the waits the frame records grew, one that shrank
+  counting 0. These run one after another, so their growths add up.
+  Medians of parts do not add up to the wall's median, so it is never
+  more than the frame's own wall less those rows, nor below 0.
+  `frame/gpu_span` is not taken off: GPU work overlaps them, and holds a
+  frame up through a wait (DOOM Ants). Time lost inside `cpu_span` shows
+  as the `cpu` row it fell in, or as `cpu/cpu_remainder`; a driver's
+  wait inside an ordinary call is such time (Vestige). It is null when
+  it cannot be known:
+  - the frame, or every neighbour, has no `frame/cpu_span`;
+  - the frame lacks a wait row a neighbour has, and rows were dropped or
+    the run did not finish;
+  - its wall holds that of a generated frame left out (§ 4.20), whose
+    waits are not read.
 - **Events.** Every `event` row on the frame, and on the frame numbered
   one less when the run as read holds it, each its name and value, in
   file order: `event/cut`, `event/tic`, `event/not_displayed` and an
@@ -3460,22 +3492,31 @@ output. It reads frames as § 4.20 says: by default, the application's.
   half the depth-0 row's growth. So no millisecond is counted twice
   (Vestige, DOOM Ants). With no depth-0 row listed, the line says none
   compared grew by 0.100 ms, and, where the excess is 0.100 ms or more,
-  that no single row shows where it went (UT Ants). Then the frame's events, those of the frame
+  that no single row shows where it went (UT Ants). Then `outside_ms`,
+  from 0.100 ms, as "at least", naming the waits the frame records or
+  saying it records none, since an engine that writes no wait row may
+  have waited, as on a PresentMon import; then each earlier frame named for its
+  GPU work, nearest first, as
+  `frame 853, 1 before, gpu_span +35.448 (gpu/shadows +30.100)`, with the
+  depth-0 row that grew most, and "application frame" where a generated
+  frame left out lies between. Then the frame's events, those of the frame
   before, and how many more listed rows `--json` holds. Milliseconds
   have three places.
 - **Bounds:** `--top` a whole number from 1 to 1000, default 10;
-  `--frame` a whole number. Both together, or a `--frame` naming a
+  `--frame` a whole number; `--warmup-s` as `floor`'s, default 2. Both together, or a `--frame` naming a
   frame the run does not hold, one with no `frame/wall`, or a generated
   one without `--all-frames`, is exit 3, its message saying which; an
   application frame whose wall § 4.20's reading leaves unknown is named
   as that, with `--all-frames` as the way to read it.
 - **`result`** holds `path`, `top` (null with `--frame`), `frame`
-  (null without it), `slow_frames`, `too_few_neighbours`, § 4.20's
+  (null without it), `warmup_s`, `slow_frames`, `slow_in_warmup`,
+  `too_few_neighbours`, § 4.20's
   `generated_frames` and `all_frames`, and `frames`. Each frame holds
   `frame`, `segment`, `wall_ms`, `median_ms`, `neighbours`,
-  `excess_ms`, `rows` and `ext_rows` (each `category`, `name`,
-  `depth`, `parent`, the parent's name or null, `value`, `median`
-  and `growth`), and `events` and `events_before` (each `name` and
+  `excess_ms`, `outside_ms`, `rows` and `ext_rows` (each `category`,
+  `name`, `depth`, `parent`, the parent's name or null, `value`,
+  `median` and `growth`), `gpu_before` (each `frame`, `frames_before`,
+  `gpu_span`, `median`, `growth` and `rows`), and `events` and `events_before` (each `name` and
   `value`). `warnings` is empty: `report` gives the run's warnings.
 
 ## 5. Invariants
@@ -5965,6 +6006,49 @@ breaks.
   *Breaks when:* a colour has no dark value, a dark pair falls under its
   contrast, or a scheme loses its `only`.
 
+- **INV-165** — Without `--frame`, `explain` leaves out each slow frame
+  known to end before `--warmup-s`, 2 s by default, `slow_in_warmup`
+  counts them and the text says so and which frames follow; `--frame` explains one all the same, and
+  each is still a neighbour.
+  *Test:* `tests/test_explain.py::test_warmup_leaves_out_start_up_frames`:
+  frames 0 and 1 of a run are left out, a later one is not, and
+  `--warmup-s 0` ranks all three.
+  `test_a_frame_ending_as_the_warmup_does_is_ranked`: a frame ending at
+  504 ms is ranked with a warm-up of 0.504 s and not with 0.505.
+  `test_a_frame_past_a_hole_is_ranked`,
+  `test_the_text_says_which_frames_follow` and
+  `test_frame_explains_one_in_the_warmup`.
+  *Breaks when:* a frame past a hole is said to be in the warm-up, a frame ending exactly at the warm-up's end is left out,
+  `--frame` refuses one, or `slow_frames` leaves them out.
+- **INV-166** — On a frame whose `frame/fence_wait` or
+  `frame/present_wait` grew by 0.100 ms, `gpu_before` names each of the
+  `frames_in_flight` frames before it, at most 3 and 2 when not stated,
+  whose `frame/gpu_span` grew by 0.100 ms against its own neighbours.
+  *Test:* `tests/test_explain.py::test_gpu_work_of_the_frames_before`: two
+  of three grown frames are named, nearest first.
+  `test_frames_in_flight_says_how_far_back`: 1, 2, 3, 9, 0, -1 and absent.
+  `test_when_earlier_gpu_work_is_named`: a wait grown by 0.099 names
+  none, a hole ends the walk, and a frame with no `gpu_span` is passed
+  over. `test_earlier_gpu_work_against_its_own_segment`: a menu frame as
+  slow as its menu is not named, and a generated frame is not counted.
+  `test_an_earlier_frame_needs_ten_neighbours`: 9 names none, 10 does.
+  *Breaks when:* the earlier frame is set against the slow frame's
+  neighbours, or only the nearest is looked at.
+- **INV-167** — `outside_ms` is the excess less the growth of
+  `frame/cpu_span` and of each wait it records, no growth below 0;
+  never more than the wall less those rows, nor below 0;
+  `frame/gpu_span` is not taken off. It is null where a row that would
+  settle it is missing or unread, and the text names the waits recorded.
+  *Test:* `tests/test_explain.py::test_time_outside_cpu_span_and_the_waits`:
+  34 ms over with `cpu_span` 10 up and the waits 4 and 3 gives 17, and a
+  `gpu_span` 30 up changes nothing; the text names 0.100 ms, not 0.099.
+  `test_outside_is_never_more_than_the_frames_own`: neighbours whose
+  medians do not add up give 0, not 8. `test_outside_is_unknown` and
+  `test_outside_is_unknown_in_an_unfinished_run`: null, § 4.23's cases.
+  `test_the_text_names_the_waits_recorded`: none, either and both.
+  *Breaks when:* the text says a wait never recorded is ruled out, GPU growth is taken off as well as the wait for it, a
+  `cpu_span` that shrank adds time, or a missing one counts 0.
+
 ## 6. Failure modes
 
 - **A run with no frames**, a header and a close line alone, is judged
@@ -6273,6 +6357,9 @@ it on each release they pin.
 | INV-162 | `tests/test_explain.py::test_frame_and_top_refusals`, `tests/test_explain.py::test_generated_frame_and_unread_file`, `tests/test_explain.py::test_frame_explains_a_fast_frame`, `tests/test_explain.py::test_wall_unknown_under_generated_reading` |
 | INV-163 | `tests/test_floor.py::test_windows_name_their_segments`, `tests/test_floor.py::test_failing_windows_segments_in_text` |
 | INV-164 | `tests/test_html.py::test_dark_colours`; a browser that darkens pages: **`Partial:`** opened by hand, nothing here |
+| INV-165 | `tests/test_explain.py::test_warmup_leaves_out_start_up_frames`, `tests/test_explain.py::test_a_frame_ending_as_the_warmup_does_is_ranked`, `tests/test_explain.py::test_a_frame_past_a_hole_is_ranked`, `tests/test_explain.py::test_the_text_says_which_frames_follow`, `tests/test_explain.py::test_frame_explains_one_in_the_warmup` |
+| INV-166 | `tests/test_explain.py::test_gpu_work_of_the_frames_before`, `tests/test_explain.py::test_frames_in_flight_says_how_far_back`, `tests/test_explain.py::test_when_earlier_gpu_work_is_named`, `tests/test_explain.py::test_earlier_gpu_work_against_its_own_segment`, `tests/test_explain.py::test_an_earlier_frame_needs_ten_neighbours` |
+| INV-167 | `tests/test_explain.py::test_time_outside_cpu_span_and_the_waits`, `tests/test_explain.py::test_the_text_names_the_waits_recorded`, `tests/test_explain.py::test_outside_is_never_more_than_the_frames_own`, `tests/test_explain.py::test_outside_is_unknown`, `tests/test_explain.py::test_outside_is_unknown_in_an_unfinished_run` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

@@ -27,6 +27,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   The format spec gains recommended event names for a hitch's cause,
   such as `event/shader_compile` and `event/texture_upload`.
   `schema explain` prints its `--json` schema (FLED-0134).
+  Slow frames in the first 2 seconds are left out and counted;
+  `--warmup-s` changes that (FLED-0142). When a frame's `fence_wait` or
+  `present_wait` grew, it names the GPU work that grew on the frames
+  before, as far back as the header's `frames_in_flight` (FLED-0143). It
+  says how much of a slow frame at least lies outside `cpu_span` and the
+  waits it records, where no row can show it (FLED-0144).
 
 - `quiet` says whether the graphics card is idle enough to start a
   timed run, on Linux with an amdgpu card. It reads each card's busy

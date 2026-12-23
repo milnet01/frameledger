@@ -1,8 +1,10 @@
 """The `explain` command: the rows that grew on a run's slow frames.
 
 Invariants from docs/specs/FLED-0001-run-file-format.md § 5: INV-158 to
-INV-162 (§ 4.23). Each test builds a small run: steady 16 ms frames in
-one segment unless it says otherwise, and the frames a test is about.
+INV-162 (§ 4.23). INV-165 to INV-167 too. Each test builds a small run: steady 16 ms
+frames in one segment unless it says otherwise, and the frames a test is
+about. Most runs are shorter than the default warm-up, so `explained` and
+`text` turn it off.
 """
 
 import json
@@ -34,21 +36,25 @@ def steady(count: int, **changed) -> list:
     return frames
 
 
-def put(tmp_path, frames, name="run.csv") -> str:
+def put(tmp_path, frames, name="run.csv", dropped=0, **header) -> str:
     path = tmp_path / name
-    path.write_text(run_text({**HEADER, "run_id": "r"}, frames), encoding="utf-8")
+    path.write_text(run_text({**HEADER, "run_id": "r", **header}, frames, dropped=dropped), encoding="utf-8")
     return str(path)
 
 
+def _no_warmup(flags) -> tuple:
+    return flags if "--warmup-s" in flags else (*flags, "--warmup-s", "0")
+
+
 def explained(capsys, path, *flags):
-    code = cli.main(["explain", path, *flags, "--json"])
+    code = cli.main(["explain", path, *_no_warmup(flags), "--json"])
     out = json.loads(capsys.readouterr().out)
     assert out["exit_code"] == code
     return code, out
 
 
 def text(capsys, path, *flags) -> str:
-    assert cli.main(["explain", path, *flags]) == 0
+    assert cli.main(["explain", path, *_no_warmup(flags)]) == 0
     return capsys.readouterr().out
 
 
@@ -206,7 +212,8 @@ def test_of_which_chain(tmp_path, capsys):
             ("gpu", "cascade0", 1): 1.0, ("gpu", "opaque"): 14.0, ("gpu", "sky", 1): 2.0}
     out = text(capsys, put(tmp_path, steady(61, f30=(SEGMENT, slow))), "--frame", "30")
     assert "gpu/shadows +6.000 (of which gpu/cascade3 +5.000)" in out
-    assert "(of which gpu/cascade3 +5.000), gpu/opaque +4.000; 3 more rows in --json." in out
+    assert "(of which gpu/cascade3 +5.000), gpu/opaque +4.000; " in out
+    assert "; 3 more rows in --json." in out
 
 
 def test_text_names_five_depth_0_rows(tmp_path, capsys):
@@ -230,8 +237,9 @@ def test_no_depth_0_row_grew(tmp_path, capsys):
     path = put(tmp_path, frames)
     none = "no depth-0 row compared grew by 0.100 ms or more"
     out = text(capsys, path)
-    assert f"{none}, so no single row shows where its extra 35.100 ms went." in out
-    assert f"{none}, so no single row shows where its extra 24.000 ms went; 1 more row in --json." in out
+    assert f"{none}, so no single row shows where its extra 35.100 ms went; at least 35.100 ms of the extra " in out
+    assert f"{none}, so no single row shows where its extra 24.000 ms went; at least 24.000 ms of the extra " in out
+    assert "; 1 more row in --json." in out
     assert f"{none}." in text(capsys, path, "--frame", "10")
 
 
@@ -313,3 +321,222 @@ def test_waits_are_depth_0(tmp_path, capsys):
     rows = {(r["category"], r["name"]): r for r in by_frame(out)[30]["rows"]}
     assert (rows[("frame", "fence_wait")]["depth"], rows[("frame", "fence_wait")]["parent"]) == (0, None)
     assert "frame/fence_wait +20.000" in text(capsys, path)
+
+
+# ------------------------------------------------------------------ INV-165
+
+def test_warmup_leaves_out_start_up_frames(tmp_path, capsys):
+    """INV-165: --top ranks no slow frame ending inside the warm-up, 2 s by
+    default, counts them, and says how to rank them (Vestige, 2026-12-22)."""
+    path = put(tmp_path, steady(200, f0=frame(90.0), f1=frame(80.0), f150=frame(40.0)))
+    assert cli.main(["explain", path, "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert [e["frame"] for e in result["frames"]] == [150]
+    assert (result["warmup_s"], result["slow_frames"], result["slow_in_warmup"]) == (2.0, 3, 2)
+    assert "2 slow frames ended inside the 2 s warm-up and are left out; --warmup-s 0 ranks them too." \
+        in " ".join(text(capsys, path, "--warmup-s", "2").split())
+    code, out = explained(capsys, path)
+    assert [e["frame"] for e in out["result"]["frames"]] == [0, 1, 150]
+    assert (out["result"]["warmup_s"], out["result"]["slow_in_warmup"]) == (0.0, 0)
+    assert "warm-up" not in " ".join(out["summary"])
+
+
+@pytest.mark.parametrize("warmup, left_out", [("0.499", 0), ("0.504", 0), ("0.505", 1)])
+def test_a_frame_ending_as_the_warmup_does_is_ranked(tmp_path, capsys, warmup, left_out):
+    """INV-165: as floor's, a frame ending exactly at the warm-up's end is
+    past it. Frame 29 ends at 29 x 16 + 40 = 504 ms."""
+    path = put(tmp_path, steady(61, f29=frame(40.0)))
+    code, out = explained(capsys, path, "--warmup-s", warmup)
+    assert (out["result"]["slow_in_warmup"], len(out["result"]["frames"])) == (left_out, 1 - left_out)
+
+
+def test_a_frame_past_a_hole_is_ranked(tmp_path, capsys):
+    """INV-165: past a missing frame the timeline is too early by an unknown
+    time, so no frame there is said to have ended in the warm-up
+    (review-code, 2026-12-23)."""
+    frames = steady(199, f5=frame(40.0), f150=frame(50.0))
+    frames[20:140] = [None] * 120
+    code, out = explained(capsys, put(tmp_path, frames), "--warmup-s", "2")
+    assert ([e["frame"] for e in out["result"]["frames"]], out["result"]["slow_in_warmup"]) == ([150], 1)
+
+
+@pytest.mark.parametrize("slow, flags, said", [
+    ((0, 150), (), "The one slow frame after it follows."),
+    ((0, 150, 160), (), "Of those after it, the 2 furthest over their neighbours' median follow, furthest first."),
+    ((0, 150, 160), ("--top", "1"), "Of those after it, the one furthest over its neighbours' median follows."),
+    ((150,), (), "It follows."),
+    ((150, 160), ("--top", "1"), "The one furthest over its neighbours' median follows."),
+    ((0,), (), "1 slow frame ended inside the 2 s warm-up and is left out; --warmup-s 0 ranks it too."),
+])
+def test_the_text_says_which_frames_follow(tmp_path, capsys, slow, flags, said):
+    """INV-165: never that a frame left out follows."""
+    path = put(tmp_path, steady(199, **{f"f{n}": frame(40.0 + n / 10) for n in slow}))
+    code, out = explained(capsys, path, *flags, "--warmup-s", "2")
+    before = [s for s in out["summary"] if not s.startswith("Frame ")]
+    assert before[-1] == said
+
+
+def test_frame_explains_one_in_the_warmup(tmp_path, capsys):
+    """INV-165: --frame explains a frame inside the warm-up, and a warm-up
+    frame is still a neighbour."""
+    path = put(tmp_path, steady(61, f5=frame(40.0)))
+    code, out = explained(capsys, path, "--frame", "5", "--warmup-s", "2")
+    assert [(e["frame"], e["neighbours"]) for e in out["result"]["frames"]] == [(5, 35)]
+    assert out["result"]["slow_in_warmup"] == 1
+    assert not any("left out" in s for s in out["summary"])
+
+
+# ------------------------------------------------------------------ INV-166
+
+def gpu(span: float, shadows: float) -> dict:
+    return {("frame", "gpu_span"): span, ("gpu", "shadows"): shadows}
+
+
+WAITED = {("frame", "fence_wait"): 20.0}
+
+
+def test_gpu_work_of_the_frames_before(tmp_path, capsys):
+    """INV-166: with a grown wait, each earlier frame a wait may reach whose
+    gpu_span grew is named with its own rows, nearest first (DOOM Ants,
+    UT Ants, 2026-12-22)."""
+    frames = steady(61, f30=frame(40.0, WAITED), f29=frame(extra={**gpu(42.0, 30.0), ("cpu", "sim"): 9.0}),
+                    f28=frame(extra=gpu(20.0, 8.0)), f27=frame(extra=gpu(50.0, 38.0)))
+    path = put(tmp_path, frames)
+    code, out = explained(capsys, path)
+    before = by_frame(out)[30]["gpu_before"]
+    assert [(b["frame"], b["frames_before"], b["gpu_span"], b["median"], b["growth"]) for b in before] == \
+        [(29, 1, 42.0, 12.0, 30.0), (28, 2, 20.0, 12.0, 8.0)]
+    assert [(r["name"], r["growth"]) for r in before[0]["rows"]] == [("shadows", 30.0)]
+    assert ("; GPU work that grew before it: frame 29, 1 before, gpu_span +30.000 (gpu/shadows +30.000), "
+            "frame 28, 2 before, gpu_span +8.000 (gpu/shadows +8.000)") in text(capsys, path)
+
+
+@pytest.mark.parametrize("header, reached", [
+    ({}, 2), ({"frames_in_flight": 1}, 1), ({"frames_in_flight": 2}, 2), ({"frames_in_flight": 3}, 3),
+    ({"frames_in_flight": 9}, 3), ({"frames_in_flight": 0}, 2), ({"frames_in_flight": -1}, 2)])
+def test_frames_in_flight_says_how_far_back(tmp_path, capsys, header, reached):
+    """INV-166: as many frames back as frames_in_flight, at most 3; 2 when
+    the header does not say."""
+    grown = {f"f{n}": frame(extra=gpu(42.0, 30.0)) for n in (26, 27, 28, 29)}
+    path = put(tmp_path, steady(61, f30=frame(40.0, WAITED), **grown), **header)
+    code, out = explained(capsys, path)
+    assert [b["frames_before"] for b in by_frame(out)[30]["gpu_before"]] == list(range(1, reached + 1))
+
+
+@pytest.mark.parametrize("wait, changed, named", [
+    ({("frame", "fence_wait"): 0.1}, {}, [29]),
+    ({("frame", "present_wait"): 20.0}, {}, [29]),  # Vestige writes no fence_wait
+    ({}, {}, []),
+    ({("frame", "fence_wait"): 0.099}, {}, []),
+    (WAITED, {"f29": frame(extra=gpu(12.099, 0.0))}, []),
+    (WAITED, {"f29": None, "f28": frame(extra=gpu(42.0, 30.0))}, []),  # a hole ends the walk
+    (WAITED, {"f29": frame(extra={("frame", "gpu_span"): None, ("gpu", "opaque"): None}),
+              "f28": frame(extra=gpu(42.0, 30.0))}, [28]),  # no GPU result is not 0, nor a hole
+])
+def test_when_earlier_gpu_work_is_named(tmp_path, capsys, wait, changed, named):
+    """INV-166: only once a wait grew by 0.100 ms, and only a frame whose
+    gpu_span did."""
+    path = put(tmp_path, steady(61, **{"f30": frame(40.0, wait), "f29": frame(extra=gpu(42.0, 30.0)), **changed}))
+    code, out = explained(capsys, path)
+    assert [b["frame"] for b in by_frame(out)[30]["gpu_before"]] == named
+    assert ("GPU work" in " ".join(out["summary"])) == bool(named)
+
+
+def test_earlier_gpu_work_against_its_own_segment(tmp_path, capsys):
+    """INV-166: an earlier frame is set against its own neighbours, not the
+    slow frame's, and a generated frame left out is not counted back."""
+    heavy = [frame(extra=gpu(42.0, 30.0), segment="menu:1") for _ in range(20)]
+    frames = heavy + [frame(40.0, WAITED)] + [frame() for _ in range(40)]
+    code, out = explained(capsys, put(tmp_path, frames))
+    assert by_frame(out)[20]["gpu_before"] == []
+    made = frame(extra={("event", "generated"): 1.0})
+    frames = steady(61, f30=frame(40.0, WAITED), f29=made, f28=frame(extra=gpu(42.0, 30.0)))
+    code, out = explained(capsys, put(tmp_path, frames))
+    assert [(b["frame"], b["frames_before"]) for b in by_frame(out)[30]["gpu_before"]] == [(28, 1)]
+    assert "frame 28, 1 application frame before, gpu_span +30.000" in " ".join(out["summary"])
+
+
+def test_an_earlier_frame_needs_ten_neighbours(tmp_path, capsys):
+    """INV-166: an earlier frame with 9 neighbours is not named; with 10 it is."""
+    for beside, named in ((9, []), (10, [10])):
+        frames = [frame(segment="menu:1") for _ in range(beside)]
+        frames += [frame(extra=gpu(42.0, 30.0), segment="menu:1"), frame(40.0, WAITED), *(frame() for _ in range(40))]
+        code, out = explained(capsys, put(tmp_path, frames))
+        assert [b["frame"] for b in by_frame(out)[beside + 1]["gpu_before"]] == named
+
+
+# ------------------------------------------------------------------ INV-167
+
+@pytest.mark.parametrize("extra, lost", [
+    ({}, 34.0),
+    ({("frame", "cpu_span"): 18.0}, 24.0),
+    ({("frame", "cpu_span"): 18.0, ("frame", "fence_wait"): 4.0, ("frame", "present_wait"): 3.0}, 17.0),
+    ({("frame", "cpu_span"): 2.0}, 34.0),  # a span that shrank gives nothing back
+    ({("frame", "gpu_span"): 42.0}, 34.0),  # GPU work overlaps: a wait would show it (DOOM Ants)
+    ({("frame", "cpu_span"): 60.0}, 0.0),
+    ({("frame", "cpu_span"): 41.901}, 0.099),
+])
+def test_time_outside_cpu_span_and_the_waits(tmp_path, capsys, extra, lost):
+    """INV-167: the least of the excess outside cpu_span and the waits; the
+    text names it from 0.100 ms."""
+    path = put(tmp_path, steady(61, f30=frame(50.0, extra)))
+    code, out = explained(capsys, path)
+    assert by_frame(out)[30]["outside_ms"] == lost
+    said = f"; at least {lost:.3f} ms of the extra time is outside cpu_span"
+    assert (said in text(capsys, path)) == (lost >= 0.1)
+
+
+@pytest.mark.parametrize("waits, where", [
+    ([], "cpu_span, and the frame records no wait"), (["present_wait"], "cpu_span and present_wait"),
+    (["fence_wait"], "cpu_span and fence_wait"),
+    (["fence_wait", "present_wait"], "cpu_span, fence_wait and present_wait")])
+def test_the_text_names_the_waits_recorded(tmp_path, capsys, waits, where):
+    """INV-167: a wait the engine never wrote is not one the time is
+    outside of, as on a PresentMon import (review-code, 2026-12-23)."""
+    path = put(tmp_path, steady(61, f30=frame(50.0, {("frame", wait): 0.0 for wait in waits})))
+    assert f" ms of the extra time is outside {where}." in text(capsys, path)
+
+
+def test_outside_is_never_more_than_the_frames_own(tmp_path, capsys):
+    """INV-167: medians of parts do not add up to the wall's median, so the
+    figure is capped at the frame's own time outside its rows."""
+    def parts(wall, cpu, wait):
+        return frame(wall, {("frame", "cpu_span"): cpu, ("frame", "fence_wait"): wait})
+    around = [parts(10.0, 10.0, 0.0), parts(10.0, 2.0, 8.0), parts(18.0, 10.0, 8.0)] * 10
+    path = put(tmp_path, [*around, parts(40.0, 28.0, 12.0), *around, frame()])
+    code, out = explained(capsys, path)
+    entry = by_frame(out)[30]
+    assert (entry["excess_ms"], entry["outside_ms"]) == (30.0, 0.0)
+
+
+NO_CPU = {("frame", "cpu_span"): None}
+
+
+@pytest.mark.parametrize("frames, dropped, lost", [
+    (steady(61, f30=frame(50.0, NO_CPU)), 1, None),
+    ([frame(50.0 if n == 30 else 16.0, None if n == 30 else NO_CPU) for n in range(62)], 1, None),
+    # A wait its neighbours have and it lacks may be among the dropped rows.
+    ([frame(50.0 if n == 30 else 16.0, None if n == 30 else {("frame", "fence_wait"): 1.0}) for n in range(62)],
+     1, None),
+    ([frame(50.0 if n == 30 else 16.0, None if n == 30 else {("frame", "fence_wait"): 1.0}) for n in range(62)],
+     0, 34.0),
+    # A generated frame left out: its wall is in frame 30's, its waits are not read.
+    (steady(61, f30=frame(8.0), f31=frame(42.0, {("event", "generated"): 1.0, ("frame", "present_wait"): 30.0})),
+     0, None),
+])
+def test_outside_is_unknown(tmp_path, capsys, frames, dropped, lost):
+    """INV-167: null where the frame's own rows cannot say."""
+    path = put(tmp_path, frames, dropped=dropped)
+    code, out = explained(capsys, path)
+    assert by_frame(out)[30]["outside_ms"] == lost
+    assert ("outside" in text(capsys, path)) == (lost is not None)
+
+
+def test_outside_is_unknown_in_an_unfinished_run(tmp_path, capsys):
+    """INV-167: with no close line, nothing says no row was dropped."""
+    frames = [frame(50.0 if n == 30 else 16.0, None if n == 30 else {("frame", "fence_wait"): 1.0})
+              for n in range(62)]
+    path = tmp_path / "unfinished.csv"
+    path.write_text(run_text({**HEADER, "run_id": "r"}, frames, close=False), encoding="utf-8")
+    code, out = explained(capsys, str(path))
+    assert by_frame(out)[30]["outside_ms"] is None
