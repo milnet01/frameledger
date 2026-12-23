@@ -233,6 +233,25 @@ def test_no_application_frame(capsys, tmp_path):
     assert {u["reason"] for u in out["result"]["unread"]} == {NO_APPLICATION_FRAME}
 
 
+def test_every_generated_frames_wall_is_added(capsys, tmp_path):
+    """Two generated frames follow each application frame, as in 3x frame
+    generation: the application's wall is all three, 24.999 ms."""
+    count = 3 * 400
+    lines = [HEADER, ledger.COLUMNS]
+    for frame in range(count):
+        lines.append(f"f1,,{frame},frame,cpu_span,0,1.000")
+        if frame != count - 1:
+            lines.append(f"f1,,{frame},frame,wall,0,8.333")
+        if frame % 3:
+            lines.append(f"f1,,{frame},event,generated,0,1.000")
+    path = tmp_path / "three.csv"
+    path.write_text("\n".join([*lines, f'# frameledger-close {{"rows_dropped":0,"frames":{count}}}']) + "\n",
+                    encoding="utf-8")
+    code, out = command(capsys, "report", str(path))
+    assert next(f for f in out["result"]["frame_times"] if f["name"] == "wall")["median_ms"] == 24.999
+    assert command(capsys, "floor", str(path), "--fps", "60")[0] == 1
+
+
 def test_a_hole_among_generated_frames(capsys, tmp_path):
     """Frame 2 is missing between two generated frames, so frame 0's wall,
     which runs to the next application frame, is not known."""
@@ -289,6 +308,7 @@ def test_generated_rows_are_not_read(capsys, tmp_path):
                                  "seg,load:1,1,event,cut,0,1.000\nseg,load:1,1,event,generated"))
     code, out = command(capsys, "report", str(path))
     assert {f["segment_kind"] for f in out["result"]["frame_times"]} == {None}
+    assert [p["pairs"] for p in out["result"]["pacing"]] == [APPLICATION_FRAMES - 2]  # its cut breaks no pair
 
 
 def test_every_command_refuses_no_application_frame(capsys, tmp_path):

@@ -191,6 +191,9 @@ def test_cut_frame_is_left_out_of_windows(capsys, tmp_path):
     assert out["result"]["windows"][1]["start_s"] == 3.599
     code, out = run_walls(capsys, tmp_path, walls, cuts=(200,))
     assert code == 1 and out["result"]["slow_frames"][0]["frame"] == 200
+    # A load that starts before the warm-up ends and finishes after it.
+    code, out = run_walls(capsys, tmp_path, WARMUP + [400.0] + [16.0] * 200, "--no-frames", cuts=(125,))
+    assert (code, out["result"]["windows"][0]["start_s"]) == (0, 2.399)
 
 
 def test_long_cut_frame_overlaps_no_window(capsys, tmp_path):
@@ -293,7 +296,7 @@ def test_cut_on_a_window_boundary(tmp_path):
     # The cut frame starts at 2.987 s, inside the window from 2 s, so that one is skipped.
     assert [w["start_s"] for w in out["result"]["windows"]] == [3.0, 4.0]
     # The cut frame ends at 3 s, so the window starting there leaves it out.
-    assert out["result"]["windows"][1]["fps"] == 62
+    assert out["result"]["windows"][0]["fps"] == 62
 
 
 def test_last_window_ending_on_the_run_end(capsys, tmp_path):
@@ -361,6 +364,11 @@ def test_timeline_gap_is_inconclusive(capsys, tmp_path):
     code, out = run_floor(capsys, hole)
     assert (code, out["verdict"]) == (2, "inconclusive")
     assert out["summary"][0].startswith("Frame 200 is missing")
+    # A frame over the budget still fails a run with a hole.
+    spiked = tmp_path / "spiked.csv"
+    spike_rows = (FIXTURES / "fast-with-one-spike.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+    spiked.write_text("".join(line for line in spike_rows if not line.startswith("f1,view:1,280,")), encoding="utf-8")
+    assert run_floor(capsys, spiked)[0] == 1
     assert cli.main(["check", "--json", str(hole)]) == 0
     warnings = json.loads(capsys.readouterr().out)["warnings"]
     assert [w["code"] for w in warnings] == ["frame_missing", "frame_count"]

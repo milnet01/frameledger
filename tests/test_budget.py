@@ -77,6 +77,10 @@ def test_unmatched(capsys, tmp_path):
         (4, "renamed", "view"), (5, "x", "move"), (6, "gone", "*")]
     assert sum("fix the budget file or the engine" in s for s in out["summary"]) == 3
 
+    # The pass is there, but not at the depth a `*` line names.
+    code, out = budget(capsys, tmp_path, run, budget_text("gpu,x,*,3,median,2.000"))
+    assert (code, [u["name"] for u in out["result"]["unmatched"]]) == (2, ["x"])
+
     code, out = budget(capsys, tmp_path, run, budget_text("gpu,x,view,,median,0.500",
                                                           "gpu,renamed,view,,median,2.000"))
     assert (code, out["verdict"]) == (1, "fail")
@@ -139,6 +143,7 @@ def test_incomplete_in_floors_words(capsys, tmp_path, frames, incomplete, says, 
     ("# frameledger-budget {\"schema\":1}\ncategory,name,kind,statistic,limit_ms\n", 2, "column line"),
     (budget_text("gpu,x,view,,p95,2.000"), 3, "p95"),
     (budget_text("gpu,x,view,,median,2.0005"), 3, "2.0005"),
+    (budget_text("gpu,x,view,,median,0.000"), 3, "0.000"),
     (budget_text("frame,wall,view,,median,2.000"), 3, "frame"),
     (budget_text(GOOD, GOOD), 4, "line 3"),
     (budget_text("gpu,y,view,,median,2.000"), 3, "gpu/y is at depths 0 and 1"),

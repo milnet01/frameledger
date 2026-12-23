@@ -408,8 +408,9 @@ def test_floor_shown(capsys, tmp_path):
     assert [w for w in no_rate["warnings"] if w["code"] == "debug_build"]  # § 4.9's warnings still given
     no_first = floor_out(capsys, tmp_path, jittered_lines({0: {"shown": 16.667}}), "--fps", "60", *SHOWN)
     assert no_first["exit_code"] == 2, no_first["summary"]
-    zero = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": 0.0}}), "--fps", "60", *SHOWN)
-    assert zero["exit_code"] == 2, zero["summary"]
+    for interval in (0.0, -5.0):
+        none = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": interval}}), "--fps", "60", *SHOWN)
+        assert none["exit_code"] == 2, (interval, none["summary"])
     in_flight = floor_out(capsys, tmp_path, jittered_lines({n: {"shown": None} for n in range(590, 600)}),
                           "--fps", "60", *SHOWN)
     assert in_flight["exit_code"] == 0, in_flight["summary"]
