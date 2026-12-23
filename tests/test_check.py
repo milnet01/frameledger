@@ -145,6 +145,12 @@ BREACHES = [
     ("depth not a number", "r1,view:1,1,cpu,scene,x,6.000", "depth"),
     ("exponent value", "r1,view:1,1,cpu,scene,0,6e3", "value"),
     ("value too large", "r1,view:1,1,cpu,scene,0,1000000000.000", "value"),
+    ("value too far below zero", "r1,view:1,1,ext.a,lag,0,-1000000000.000", "value"),
+    ("value in Arabic digits", "r1,view:1,1,cpu,scene,0,\N{ARABIC-INDIC DIGIT ONE}.000", "value"),
+    ("frame in Arabic digits", "r1,view:1,\N{ARABIC-INDIC DIGIT ONE},cpu,scene,0,6.000", "frame"),
+    ("segment with an empty id", "r1,view:,1,cpu,scene,0,6.000", "segment"),
+    ("segment with an empty kind", "r1,:1,1,cpu,scene,0,6.000", "segment"),
+    ("segment id too long", f"r1,view:{'i' * 33},1,cpu,scene,0,6.000", "segment"),
     ("duplicate row", "r1,view:1,0,cpu,scene,0,6.000", "duplicate"),
     ("stray comment", "# a note", "comment"),
     ("unknown keyword line", "# frameledger-extra {}", "comment"),
@@ -340,6 +346,7 @@ def edited(tmp_path, edit):
 NO_SUCH_TIMES = ["2026-13-01T12:00:00Z", "2026-00-10T12:00:00Z", "2026-01-00T12:00:00Z", "2026-02-30T12:00:00Z",
                  "2025-02-29T12:00:00Z", "2026-10-24T24:00:00Z", "2026-10-24T12:60:00Z", "2026-10-24T23:59:60Z",
                  "0000-01-01T00:00:00Z",
+                 "2026-1-01T12:00:00Z", "2026-01-1T12:00:00Z", "2026-01-01T2:00:00Z",  # every part is zero-padded
                  pytest.param(f"2026-10-24T00:00:00.{'1' * 21}Z", id="21 fraction digits"),
                  pytest.param(f"2026-10-24T00:00:00.{'1' * 5000}Z", id="5000 fraction digits")]
 REAL_TIMES = ["2024-02-29T23:59:59Z", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z",
@@ -405,6 +412,7 @@ FORGIVEN = {
         lambda ls: ls.insert(1, '# frameledger-static {"draws": 1' + "0" * 400 + "}"),
     "a field with text after its closing quote": lambda ls: ls.insert(2, 'r1,"view:1"x,0,event,cut,0,1.000'),
     "a quote inside an unquoted field": lambda ls: ls.insert(2, 'r1,vi"ew:1,0,event,cut,0,1.000'),
+    "a quote never closed": lambda ls: ls.insert(2, 'r1,view:1,0,event,cut,0,"1.000'),
 }
 
 

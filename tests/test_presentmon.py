@@ -129,11 +129,12 @@ def test_commands_read_an_import(capsys, tmp_path):
         assert command(capsys, args[0], run_path, *args[1:])[0] == 0, args
 
 
-def test_zero_between_presents(capsys, tmp_path):
-    """INV-111: a MsBetweenPresents of 0 gives the frame before it no wall,
-    and check warns wall_missing on it."""
+@pytest.mark.parametrize("between", ["0", "-0.5", "NA"])
+def test_zero_between_presents(capsys, tmp_path, between):
+    """INV-111: a MsBetweenPresents of zero or less, or not a number, gives
+    the frame before it no wall, and check warns wall_missing on it."""
     presents = frames(4)
-    presents[2]["MsBetweenPresents"] = "0"
+    presents[2]["MsBetweenPresents"] = between
     code, _, _ = imported(capsys, tmp_path, capture_text(presents))
     assert code == 0
     run = ledger.read(tmp_path / "run.csv")
@@ -176,6 +177,10 @@ def test_start_order(capsys, tmp_path):
     assert code == 0 and not warned(out, "start_out_of_order")
     assert ledger.read(tmp_path / "run.csv").header["started_utc"] == "2026-11-15T09:59:00Z"
 
+    west = frames(2, CPUStartDateTime="2026-11-15T10:00:00-05:30")  # behind UTC, so UTC is later
+    code, _, _ = imported(capsys, tmp_path, capture_text(west))
+    assert code == 0 and ledger.read(tmp_path / "run.csv").header["started_utc"] == "2026-11-15T15:30:00Z"
+
 
 # INV-112
 
@@ -193,6 +198,8 @@ def test_start_order(capsys, tmp_path):
     (capture_text([row(), row(MsCPUBusy="NA"), row()]), [], "line 3: MsCPUBusy is NA, not a number"),
     (capture_text([row(), row(MsBetweenPresents="1000000000"), row()]), [], "line 3: MsBetweenPresents is 1000000000"),
     (capture_text([row(), row(MsCPUBusy="1e30"), row()]), [], "line 3: MsCPUBusy is 1e30, and a run holds"),
+    # Under the limit as written, at it once rounded to three places.
+    (capture_text([row(), row(MsCPUBusy="999999999.9996"), row()]), [], "line 3: MsCPUBusy is 999999999.9996"),
     (capture_text([row(), row(MsCPUBusy="1_000"), row()]), [], "line 3: MsCPUBusy is 1_000, not a number"),
     (capture_text(frames(2, CPUStartDateTime="2026-11-15T10:00:00")), [], "which names no time zone"),
     # A zone, but no such time: FLED-0090.
@@ -284,6 +291,8 @@ def test_header(capsys, tmp_path):
     assert unknown_of(frames(2, PresentRuntime="NA")) == ["api"]  # PresentMon's "nothing to say"
     assert unknown_of(frames(2), [c for c in COLUMNS if c != "PresentRuntime"]) == ["api"]
     assert unknown_of([row(SyncInterval="0"), row(SyncInterval="1")]) == ["vsync"]
+    assert unknown_of(frames(2, SyncInterval="1")) == []  # every present waited, so vsync is known: on
+    assert ledger.read(tmp_path / "run.csv").header["vsync"] is True
     assert unknown_of(frames(2), [c for c in COLUMNS if c != "SyncInterval"]) == ["vsync"]
 
     first = ledger.read(tmp_path / "run.csv").header["run_id"]

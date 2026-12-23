@@ -100,14 +100,15 @@ def cpu_over(frames, index, cpu, wall=None):
     return frames
 
 
-def passes_over(frames, index, by):
-    """Three depth-0 cpu rows summing to `by` thousandths over the span."""
+def passes_over(frames, index, by, category="cpu"):
+    """Three depth-0 rows of `category` summing to `by` thousandths over its span."""
     rows = frames[index]
-    span = rows[("frame", "cpu_span", 0)]
-    del rows[("cpu", "ui", 0)]
-    rows[("cpu", "scene", 0)] = span // 3
-    rows[("cpu", "post", 0)] = span // 3
-    rows[("cpu", "sky", 0)] = span - 2 * (span // 3) + by
+    span = rows[("frame", f"{category}_span", 0)]
+    for key in [key for key in rows if key[0] == category and key[2] == 0]:
+        del rows[key]
+    rows[(category, "scene", 0)] = span // 3
+    rows[(category, "post", 0)] = span // 3
+    rows[(category, "sky", 0)] = span - 2 * (span // 3) + by
     return frames
 
 
@@ -212,6 +213,11 @@ def test_stepped_walls(capsys, tmp_path):
     # The margin is one thousandth: 57.144 is two off twice 28.571.
     off = set_walls(stepped(clean()), {1: 57144})
     assert "wall_stepped" not in codes(capsys, write(tmp_path, off))[1]
+    # One thousandth below a whole number of steps is within it too: 33.333 beside 16.667.
+    ticks = set_walls(clean(), {index: 33333 if index % 2 else 16667 for index in range(120)})
+    assert "wall_stepped" in codes(capsys, write(tmp_path, ticks))[1]
+    # With vsync on, walls of whole refreshes are right.
+    assert "wall_stepped" not in codes(capsys, write(tmp_path, stepped(clean()), vsync=True))[1]
 
 
 @pytest.mark.parametrize("cpu, warned", [(20200, []), (20201, ["span_over_wall"])])
@@ -241,11 +247,12 @@ def test_one_cpu_span_over_its_wall(capsys, tmp_path, unknown, warned):
     assert ("span_over_wall" in codes(capsys, path)[1]) is warned
 
 
+@pytest.mark.parametrize("category", ["cpu", "gpu"])
 @pytest.mark.parametrize("by, warned", [(2, []), (3, ["passes_over_span"])])
-def test_passes_over_their_span(capsys, tmp_path, by, warned):
+def test_passes_over_their_span(capsys, tmp_path, by, warned, category):
     """INV-118: three depth-0 rows over their span by 2 thousandths are
     rounding, (3 + 1) / 2; by 3 they warn."""
-    assert codes(capsys, write(tmp_path, passes_over(clean(), 50, by)))[1] == warned
+    assert codes(capsys, write(tmp_path, passes_over(clean(), 50, by, category)))[1] == warned
 
 
 def test_frames_not_from_zero(capsys, tmp_path):
