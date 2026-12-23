@@ -161,6 +161,8 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
             if len(fields) != len(names):
                 raise ledger.LedgerError(f"the row has {len(fields)} fields and the column line {len(names)}",
                                          capture, reader.line_num)
+            if not any(field.strip() for field in fields):
+                raise ledger.LedgerError("every field of the row is empty", capture, reader.line_num)
             rows.append(_Row(reader.line_num, {name: fields[place].strip() for place, name in kept}))
     except csv.Error as error:  # such as a field longer than csv's limit
         raise ledger.LedgerError(f"the row is not CSV the import can read ({error})", capture,

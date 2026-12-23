@@ -339,8 +339,8 @@ def test_a_number_past_decimals_range_is_refused(capsys, tmp_path, column, numbe
 def test_a_row_of_empty_fields_is_not_a_blank_line(capsys, tmp_path):
     lines = capture_text(frames(2)).split("\n")
     lines.insert(2, "," * (len(COLUMNS) - 1))
-    code, _, _ = imported(capsys, tmp_path, "\n".join(lines), *EVERY_FACT)
-    assert code == 3
+    code, _, err = imported(capsys, tmp_path, "\n".join(lines), *EVERY_FACT)
+    assert code == 3 and "line 3: every field of the row is empty" in err
 
 
 def test_unpadded_dates_are_read_and_their_order_checked(capsys, tmp_path):

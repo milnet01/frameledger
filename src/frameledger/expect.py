@@ -47,7 +47,9 @@ class Difference:
     def entry(self) -> dict:
         """§ 4.19's JSON entry: a key is named as `header.KEY`, a whole line
         by its part. JSON has no absent value, so an absent one is null."""
-        where = self.where if self.kind == "row" else f"{self.kind}.{self.where}" if self.where is not None else self.kind
+        where = self.where
+        if self.kind != "row":
+            where = self.kind if self.where is None else f"{self.kind}.{self.where}"
         return {"where": where, "expected": _json_value(self.expected), "found": _json_value(self.found)}
 
     def sentence(self) -> str:
