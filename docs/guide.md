@@ -769,7 +769,8 @@ A comparison is only as good as its runs:
   [§ 4.2](specs/FLED-0001-run-file-format.md#42-the-header) says how a
   writer samples them. A run above `--max-load`, 0.25 of the CPU by
   default, or `--max-gpu-busy`, 20% of the GPU by default, was taken
-  under load. `compare` then exits 2.
+  under load. `compare` then exits 2; `bisect` and `budget` judge the
+  run and warn, at those defaults.
 - **Leave out a slow start.** `--warmup-s 2` leaves the first 2 seconds
   of every run out of `compare`, `alternate` and `bisect`. Without it
   they count every frame, where `floor` leaves out 2 seconds by default.

@@ -1906,7 +1906,10 @@ the guard against an inverted verdict.
 
 **Warnings**: § 4.9's for each tested run, its message opening with the
 run's name; `override_unused`; `dirty_build`, for a tested run with
-`dirty` true, which may not be the commit under test (Vestige); and
+`dirty` true, which may not be the commit under test (Vestige);
+`under_load`, for a tested run above § 4.10's default `--max-load` or
+`--max-gpu-busy`, giving each peak and its limit (a skip instead would
+stop a bisect on a busy machine: the three engines); and
 `tested_straddle`, above. A warning never changes the exit code.
 
 **Opening sentences**, in order: one naming every override and its
@@ -2058,8 +2061,8 @@ frame,gpu_span,*,,p99,16.667
   check does: its value is over the frames that were measured.
 - **`budget_few_frames`** warns when a `p99` budget is judged over
   fewer than 100 frames: below that, the nearest-rank 99th percentile
-  is the slowest frame. § 4.9's warnings are given too. A warning never
-  changes a verdict.
+  is the slowest frame. § 4.9's warnings are given too, and § 4.11's
+  `under_load`. A warning never changes a verdict.
 - **Exit 3** for the budget file: no header or a `schema` other than
   1, a `match` key that is not a compare-blocking field or a value
   breaking § 4.2's rule for that field (Vestige), a different
@@ -7167,6 +7170,7 @@ it on each release they pin.
 | 4.10 and 4.11, a file or a flag given twice | `tests/test_compare.py::test_a_file_given_twice_in_one_set_is_refused`, `tests/test_compare.py::test_a_set_given_twice_is_refused`, `tests/test_bisect.py::test_a_run_given_twice_stops` |
 | 4.10, the percent floor of a centre below 0 | `tests/test_compare.py::test_a_negative_centre_has_the_same_floor` |
 | 4.11, a Python too old | `tests/test_cli.py::test_an_older_python_is_told_so` |
+| 4.11 and 4.12, `under_load` | `tests/test_bisect.py::test_a_tested_run_under_load_is_named`, `tests/test_budget.py::test_a_run_under_load_warns` |
 | 4.14, a scene that cannot be compared hides no other | `tests/test_compare_scenes.py::test_one_scene_that_cannot_be_compared_hides_no_other`, `tests/test_compare_scenes.py::test_an_unjudged_scene_keeps_the_names_it_has` |
 | 4.7, a stop among the last shown frames | `tests/test_shown.py::test_a_stop_among_the_last_shown_frames_is_seen`, `tests/test_shown.py::test_a_first_generated_frame_with_neither_row` |
 | 4.20, a generated interval of zero or less | `tests/test_shown.py::test_a_generated_interval_of_zero_stops_the_floor` |

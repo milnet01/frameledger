@@ -354,6 +354,7 @@ def _tested_notices(refs: list[_Run], tested_runs: list[_Run], overrides: dict[s
     notices = [n for n in compare.run_notices(tested_runs) if n.code not in floor_check.INCOMPLETE_CODES]
     notices += _unused_overrides(refs + tested_runs, overrides)
     for r in tested_runs:
+        notices += compare.load_notices(r.run, f"{r.name}: ")
         listed = [field for field in ("commit", "dirty") if field in r.run.unknown]
         dirty = "dirty" not in listed and r.run.header["dirty"]
         said = []

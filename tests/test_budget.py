@@ -346,3 +346,14 @@ def test_a_cut_in_the_warmup_is_not_warned_of(capsys, tmp_path):
     assert code == 0 and "cut_in_stretch" not in {w["code"] for w in out["warnings"]}
     _, out = budget(capsys, tmp_path, run_text(frames), lines)
     assert "cut_in_stretch" in {w["code"] for w in out["warnings"]}
+
+
+@pytest.mark.parametrize("limit, code", [("2.000", 0), ("0.500", 1)])
+def test_a_run_under_load_warns(capsys, tmp_path, limit, code):
+    """The verdict stands either way, and the warning gives the peak and its limit."""
+    run = run_text([frame(x=1.0)] * 101, gpu_busy_pct={"start": 1, "end": 1, "peak": 20.5})
+    got, out = budget(capsys, tmp_path, run, budget_text(f"gpu,x,view,,median,{limit}"))
+    assert got == code
+    assert [(w["code"], w["message"]) for w in out["warnings"]] == [
+        ("under_load", "the run was taken under load, so other work may have slowed it: "
+                       "gpu_busy_pct.peak 20.5, above 20")]
