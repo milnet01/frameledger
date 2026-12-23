@@ -60,6 +60,7 @@ def test_variant_is_one_compare(capsys, tmp_path):
         renamed = re.sub(r"\bnew-(\d+)\b", rf"{name}-\1", re.sub(r"\bold-(\d+)\b", r"base-\1", plain))
         plain_result = json.loads(renamed)["result"]
         assert plain_result.pop("baseline") is None  # the command's own key, § 4.17
+        assert plain_result.pop("warmup_s") == 0  # likewise, § 4.24
         assert variant(out, name)["compare"] == plain_result
         assert [r["name"] for r in variant(out, name)["compare"]["runs"]] == [
             "base-1", "base-2", "base-3", f"{name}-1", f"{name}-2", f"{name}-3"]

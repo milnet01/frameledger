@@ -3354,8 +3354,14 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: perf.
   Source: frameledger-2026-12-17.
 
-- 💭 [FLED-0141] **Pin real engine runs' answers in the tests.**
+- 📋 [FLED-0141] **Pin real engine runs' answers in the tests.**
   Real engine run files (DOOM Ants' d0752 set, Vestige's and UT Ants' bench runs), kept as test fixtures with their verdicts and report figures pinned, so a change that moves a real answer fails a test. Each engine says which files it can share and that they hold nothing private. Property-based tests (Hypothesis) on the judging math too: median, spread, floor and verdict.
+  2026-12-23: planned, smaller than first written. Vestige allows
+  tests/fixtures/perf_compare/*.csv from its public repository (MIT, keep
+  the credit; read baseline.txt and the headers before calling one an
+  unedited real run) and nothing from its private runs. UT Ants has none;
+  DOOM Ants' would need the owner's word. The property tests need no
+  engine's files.
   **Layman:** Tests check frameledger's answers on the engines' own run files, so a wrong number cannot slip in.
   Kind: test.
   Source: frameledger-2026-12-17.
@@ -3414,7 +3420,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 💭 [FLED-0057] **Time-weighted figures: the share of time spent in slow frames.**
+- 📋 [FLED-0057] **Time-weighted figures: the share of time spent in slow frames.**
   The share of the run's time spent in frames over budget, and a
   percentile weighted by time rather than by frame count. A count-based
   p99 understates long frames, since a slow frame fills more of the
@@ -3427,6 +3433,8 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23, competitor research: GameBench shows one plain figure of this
   kind, the share of the session within 20 percent of the median FPS
   (https://docs.gamebench.net/docs/web-dashboard/session-detail/summary/).
+  2026-12-23: planned; DOOM Ants would use it for DOOM-0359's uneven
+  pacing. Vestige and UT Ants did not ask for it.
   **Layman:** Measures how much of the playing time felt slow, which counts long stutters fairly.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3494,7 +3502,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-11-13.
 
-- 💭 [FLED-0054] **A noisy compare says how many more runs would settle it.**
+- 📋 [FLED-0054] **A noisy compare says how many more runs would settle it.**
   On exit 2 for a noisy `frame/wall`, estimate the runs a side that
   would settle it; the run helper could keep alternating up to a cap.
   Chromium's bisect returned "need more data" and grew its sample:
@@ -3509,6 +3517,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   owed.
   2026-11-17, Vestige: keep as idea; it would use it, but no gate
   depends on it. Outcome: stays an idea (two of three).
+  2026-12-23: planned. All three engines now say yes: their runs share a
+  busy machine or drift. compare already gives each measure's spread and
+  smallest change (FLED-0149), which an estimate can start from.
   **Layman:** Instead of just 'can't tell', frameledger suggests how many more test runs to do.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3620,8 +3631,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: engine-answers-2026-12-10.
 
-- 💭 [FLED-0131] **An engine names which extra keys make two ledgers comparable.**
+- 📋 [FLED-0131] **An engine names which extra keys make two ledgers comparable.**
   frameledger reads a header's extra only as an object, so compare sets two ledgers side by side whatever their extra says. ExperiRays' first case: EXRAY-0010 § 4.5's extra.timing is raised whenever a change moves wall, cpu_span or gpu_span for the same work, and its rows must not be compared across two timings. Asked by ExperiRays (2026-12-14), for Vestige, UT Ants and DOOM Ants to decide whether frameledger should check this and how an engine names such keys.
+  2026-12-23: planned. All three engines say yes, for quality settings
+  and the render view. render_scale already blocks a compare (§ 4.2).
   **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
   Kind: feature.
   Source: experirays-2026-12-14.
@@ -3905,17 +3918,20 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
 
-- 💭 [FLED-0150] **Warn when a memory measure climbs through the whole run.**
+- 📋 [FLED-0150] **Warn when a memory measure climbs through the whole run.**
   A leak shows as a mem row that keeps rising, which a median hides.
   report or check --strict could compare the row's level across the run's
   stretches and warn when each is above the last by more than --min-mb.
   Loading and streaming also raise memory, so the rule and its limits need
   the engines' real runs before it is planned.
+  2026-12-23: planned; Vestige would use it on long runs. UT Ants and DOOM
+  Ants did not ask for it. Its limits are to be tried on a long real run
+  before the rule is fixed.
   **Layman:** Spots a possible memory leak: memory use that keeps growing while the game runs.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
 
-- 💭 [FLED-0151] **Warn when a run gets slower from its start to its end.**
+- 📋 [FLED-0151] **Warn when a run gets slower from its start to its end.**
   A machine that heats up slows through a run, and one median hides it.
   Compare the first and last stretches of the same segment, where the
   workload repeats, and warn above the usual floors. The header's throttled
@@ -3923,6 +3939,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   judged where no segment is seen twice: a changing scene is not a drift.
   2026-12-23, UT Ants: third choice, since its frame times drift between
   runs. Vestige names no segments yet, so it would hear nothing.
+  2026-12-23: planned, second in order (all three engines).
   **Layman:** Notices when the computer slowed down during a test, for example from heat, so the result is not blamed on the game.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.
@@ -3933,11 +3950,13 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2.2 MB gzipped, so a baseline's runs are too big to commit. The standard
   library reads gzip. A limit on the unpacked size is needed, since a small
   file can unpack to a huge one.
+  2026-12-23: stays an idea. It could be built now, but Vestige, which
+  asked for it, says it would not use it now, and neither would the others.
   **Layman:** Keep reference runs compressed beside the code and use them without unpacking them first.
   Kind: feature.
   Source: FLED-0074, tracked again 2026-12-23.
 
-- 💭 [FLED-0153] **compare and report can judge only part of a run.**
+- ✅ [FLED-0153] **compare and report can judge only part of a run.**
   floor, budget and explain leave out a warm-up; compare and report take
   every frame. Let them leave out a warm-up or judge a range of time, the
   same range on every run, named in the result. Tracy's users asked for the same in
@@ -3946,6 +3965,13 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23, Vestige: second choice; its frame rate gate leaves out a 2 s
   warm-up and compare --baseline does not, so the two judge different
   frames of one file. UT Ants: close behind FLED-0151.
+  2026-12-23: planned, first in order; the three engines agreed the design.
+  --warmup-s S on compare, alternate, bisect and report, default 0. A free
+  time range waits until someone needs one. DOOM Ants and Vestige: cut by
+  seconds, a replay of fixed length compares different scenery where one
+  build is faster, so the help and the guide say so.
+  2026-12-23: built as FLED-0001 § 4.24, INV-170. A warm-up that leaves a
+  run no frame is refused, exit 3, as a run of only generated frames is.
   **Layman:** Leave the loading screen or the first seconds out of a comparison without editing the files.
   Kind: feature.
   Source: competitor-research-2026-12-23.
@@ -3992,7 +4018,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-12-23.
 
-- 💭 [FLED-0158] **Show how cost grows as one setting changes.**
+- 📋 [FLED-0158] **Show how cost grows as one setting changes.**
   Runs taken at several values of one setting, such as light count or
   render scale, in one table and one line graph: each value's median, and
   the cost per step. hyperfine varies one parameter this way
@@ -4000,6 +4026,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   value against a base but does not order them by number.
   2026-12-23, DOOM Ants: third choice, for render scale; runs with a dynamic
   scale should be refused or marked, since theirs moves mid-run.
+  2026-12-23: planned, third in order (all three engines).
   **Layman:** See how much slower the game gets with each extra light, or with each step up in resolution.
   Kind: feature.
   Source: competitor-research-2026-12-23.

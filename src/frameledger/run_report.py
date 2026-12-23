@@ -364,7 +364,9 @@ def _headline(run: ledger.Run, result: dict, costs: Costs) -> list[str]:
              "none of them in a segment" if not named else
              f"in {kinds_phrase(named)}" if len(named) == len(kinds) else
              f"some in no segment and the rest in {kinds_phrase(named)}")
-    sentences = [f"The run has {counted(len(run.frames), 'frame')}, {where}."]
+    held = counted(len(run.frames), "frame")
+    opening = "The figures below are over the other" if run.warmup else "The run has"
+    sentences = [f"{opening} {held}, {where}."]
     if imported(run):
         sentences.append("The run was imported from PresentMon, so it has no passes; its CPU and GPU spans "
                          "are PresentMon's MsCPUBusy and MsGPUBusy, not the engine's own timings.")

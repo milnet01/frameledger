@@ -136,8 +136,14 @@ def _add_shown(rows: dict, generated: int | None) -> None:
 
 def count(run: ledger.Run) -> int:
     """How many of the run's frames were generated: those `read` left out,
-    or under --all-frames, where it leaves none out, those marked."""
-    return len(run.left_out) or sum(MARK in rows for rows in run.frames.values())
+    or under --all-frames, where it leaves none out, those marked. Any in a
+    warm-up left out (§ 4.24) count too."""
+    return len(run.left_out) or sum(MARK in rows for rows in _written(run).values())
+
+
+def _written(run: ledger.Run) -> dict[int, dict]:
+    """Every frame the file holds, whatever was left out of `run`."""
+    return run.frames if run.written_frames is None else run.written_frames
 
 
 def sentence(run: ledger.Run, all_frames: bool, name: str = "") -> str | None:
@@ -146,7 +152,7 @@ def sentence(run: ledger.Run, all_frames: bool, name: str = "") -> str | None:
     generated = count(run)
     if not generated:
         return None
-    total = len(run.frames) + len(run.left_out)
+    total = len(_written(run))
     opening = f"{name}: " if name else ""
     was, are = ("was", "is") if generated == 1 else ("were", "are")
     ending = f"{are} counted, as --all-frames asks" if all_frames else f"{are} left out; --all-frames counts them"

@@ -388,7 +388,7 @@ def test_every_shape_has_a_sample():
 
 COMPARE_SHAPES = {"measures": "plain", "scenes": "by_scene", "variants": "variants", "refused": "refused",
                   "named_measures": "absent_measure"}  # § 4.4's "told apart by", first match wins
-ALTERNATE_OWN = {"commands", "out", "warmup", "stopped", "baseline"}
+ALTERNATE_OWN = {"commands", "out", "warmup", "stopped", "baseline", "warmup_s"}
 
 
 def shape_of(output):

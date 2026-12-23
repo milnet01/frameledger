@@ -604,7 +604,8 @@ shows one. Read it top down:
 - **Worst frames** lists the longest `wall` times, and names the
   costliest pass in each frame as its `top pass`.
 
-Each table is per segment kind. `--html PAGE` also writes a web page
+Each table is per segment kind. `--warmup-s 2` leaves out the frames
+of the first 2 seconds. `--html PAGE` also writes a web page
 of the run as a graph, with its slowest frames marked; `--fps 60` draws
 a 60 fps budget line on it. The page is dark where your system asks for
 dark.
@@ -743,6 +744,13 @@ A comparison is only as good as its runs:
   writer samples them. A run above `--max-load`, 0.25 of the CPU by
   default, or `--max-gpu-busy`, 20% of the GPU by default, was taken
   under load. `compare` then exits 2.
+- **Leave out a slow start.** `--warmup-s 2` leaves the first 2 seconds
+  of every run out of `compare`, `alternate` and `bisect`. Without it
+  they count every frame, where `floor` leaves out 2 seconds by default.
+  It suits runs that last a set time or hold one view. On a replay of a
+  fixed number of frames, a faster build has played further after 2
+  seconds, so the two builds are judged on different parts of the
+  replay. There, have the engine start its log later instead.
 
 ### An A/B
 
@@ -764,7 +772,7 @@ frameledger alternate --old './old/engine --frame-log={run}' --new './new/engine
 
 `--out` names a folder that must already exist. `--runs N` sets the
 runs a side, 5 by default. `--warmup W` first runs each build W times
-untimed. To judge the same files again later:
+untimed; `--warmup-s S` leaves out the first S seconds of each run. To judge the same files again later:
 
 ```sh
 frameledger compare --old ab/old-1.csv ab/old-2.csv ab/old-3.csv ab/old-4.csv ab/old-5.csv --new ab/new-1.csv ab/new-2.csv ab/new-3.csv ab/new-4.csv ab/new-5.csv

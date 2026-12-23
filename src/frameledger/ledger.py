@@ -145,6 +145,15 @@ class Row:
     line: int = field(compare=False)
 
 
+class Warmup(NamedTuple):
+    """The start of a run left out by --warmup-s (§ 4.24)."""
+    us: int  # its length, in microseconds
+    frames: dict[int, dict[tuple[str, str], Row]]  # the run's frames before any were left out for it
+    # What stops the timeline inside it, so that frames after the stop may
+    # have been left out by mistake; None when nothing does.
+    unsure: Stop | None
+
+
 @dataclass
 class Run:
     path: str = field(compare=False)
@@ -159,14 +168,17 @@ class Run:
     # § 4.20, set by generated.application_frames and empty on a run read as
     # written: the frame numbers left out as generated, so they are no hole;
     # when the timeline starts, after the generated frames before the first
-    # frame kept; and why that start is unknown, or None.
+    # frame kept; and why that start is unknown, or None. warmup.without sets
+    # the last two again, for the first frame it keeps (§ 4.24).
     left_out: frozenset[int] = frozenset()
     start_us: int = 0
     start_unknown: Stop | None = None
-    # The frames as written, where generated.application_frames left some
-    # out; None when `frames` are them. § 4.9's shown_wall_mismatch reads
+    # The frames as written, where generated.application_frames or
+    # warmup.without left some out; None when `frames` are them. § 4.9's shown_wall_mismatch reads
     # every frame, generated included.
     written_frames: dict[int, dict[tuple[str, str], Row]] | None = None
+    # § 4.24, set by warmup.without; None when no warm-up was left out.
+    warmup: Warmup | None = None
     # Figures worked out from the frames, kept so each is worked out once:
     # run_report.costs() keeps {"costs": {by_segment: Costs}} here. Nothing
     # changes a run's frames once read; code that ever does must clear this.

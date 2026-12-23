@@ -20,6 +20,7 @@ import ledger
 import quoting
 import run_report
 import stats
+import warmup
 
 # git bisect run reads 0 as good and every code from 1 to 127 but 125 as
 # bad, so whatever is not a verdict must be 128.
@@ -277,7 +278,7 @@ def _unreadable(r: _Run) -> str | None:
 
 def _incomplete(r: _Run) -> str | None:
     """Why a conforming run's rows cannot all be trusted, or None."""
-    return "; ".join(floor_check.incomplete(r.run)) or None
+    return "; ".join(floor_check.incomplete(r.run, warmup.unplaced(r.run))) or None
 
 
 def _times_by_depth(wanted: Wanted, run: ledger.Run) -> dict[int | None, list[int]]:

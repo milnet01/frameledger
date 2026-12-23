@@ -17,9 +17,9 @@ from collections import Counter
 from typing import NamedTuple
 
 import compare
-import generated
 import ledger
 import run_report
+import warmup
 
 BASE = "base"
 # Safe in a file name on every platform, and never another side's: a-1.csv
@@ -65,7 +65,7 @@ class _Judged(NamedTuple):
 def against_base(base: list[str], variants: dict[str, list[str]], overrides: dict[str, str],
                  floors: compare.Floors, limits: compare.LoadLimits = compare.DEFAULT_LIMITS,
                  named_measures: tuple[str, ...] = (), unread_is_unjudged: bool = False,
-                 baseline: bool = False, all_frames: bool = False) -> dict:
+                 baseline: bool = False, all_frames: bool = False, warmup_us: int = 0) -> dict:
     """{"verdict", "summary", "warnings", "overrides", "result"} for the
     base's files and each variant's, name to files in the order given.
     `named_measures` is --measure's list, kept in every variant; a name no
@@ -75,8 +75,9 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
     With `unread_is_unjudged`, `alternate`'s case, only a base file does:
     a variant with such a file is unjudged, and the others go on.
     `baseline` says the base's files came from a baseline file (§ 4.17).
-    `all_frames` counts generated frames (§ 4.20)."""
-    base_runs = [generated.read(path, all_frames) for path in base]
+    `all_frames` counts generated frames (§ 4.20); `warmup_us` is left out
+    of every run (§ 4.24)."""
+    base_runs = [warmup.read(path, all_frames, warmup_us) for path in base]
     for run in base_runs:
         run_report.refuse_breaches(run)
     # What is about the base alone, said once. Every variant's compare
@@ -87,7 +88,7 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
                     + compare.mixed_build_notices(base_named, BASE))
 
     judged_all = [_judge(name, base_runs, paths, overrides, floors, limits, named_measures, unread_is_unjudged,
-                         baseline, all_frames)
+                         baseline, all_frames, warmup_us)
                   for name, paths in variants.items()]
     by_name = sorted(judged_all, key=lambda j: j.entry["name"])
     entries = [j.entry for j in judged_all]
@@ -143,13 +144,13 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
 
 def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: dict[str, str],
            floors: compare.Floors, limits: compare.LoadLimits, named_measures: tuple[str, ...],
-           unread_is_unjudged: bool, baseline: bool, all_frames: bool) -> _Judged:
+           unread_is_unjudged: bool, baseline: bool, all_frames: bool, warmup_us: int) -> _Judged:
     """One variant against the base. The variant's runs are let go when
     this returns."""
     entry = {"name": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
              "compare": None}
     try:
-        runs = [generated.read(path, all_frames) for path in paths]
+        runs = [warmup.read(path, all_frames, warmup_us) for path in paths]
         built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
                                 baseline=baseline, all_frames=all_frames)
     except ledger.LedgerError as error:  # cannot be read, or breaks the format

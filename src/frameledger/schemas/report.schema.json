@@ -452,9 +452,13 @@
         "all_frames": {
           "type": "boolean",
           "description": "Whether --all-frames counted those frames."
+        },
+        "warmup_s": {
+          "type": "number",
+          "description": "--warmup-s: the seconds left out at the start; 0 without it."
         }
       },
-      "description": "The report. With the verdict error, a file could not be read or breaks its format, and result holds no key."
+      "description": "The report. With the verdict error, a file could not be read, breaks its format or has no frame to judge, and result holds no key."
     }
   },
   "required": [
@@ -494,6 +498,7 @@
               "shown_lows",
               "shown_pacing",
               "static",
+              "warmup_s",
               "worst_frames"
             ]
           }
@@ -507,7 +512,7 @@
         "none",
         "error"
       ],
-      "description": "The verdict of report: none, since a report judges nothing, or error when the file could not be read or breaks the format. A closed set."
+      "description": "The verdict of report: none, since a report judges nothing, or error when the file could not be read, breaks the format or has no frame to judge. A closed set."
     },
     "report_exit_code": {
       "enum": [

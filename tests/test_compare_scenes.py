@@ -35,6 +35,7 @@ def test_scene_is_one_compare(capsys, tmp_path):
         alone = cli.main(["compare", "--old", *old, "--new", *new, "--json"])
         expected = json.loads(capsys.readouterr().out)
         assert alone == 0 and expected["result"].pop("baseline") is None  # the command's own key, § 4.17
+        assert expected["result"].pop("warmup_s") == 0  # likewise, § 4.24
         assert scene(out, name)["compare"] == expected["result"], name
         assert scene(out, name)["verdict"] == "pass", name
     warned = {w["code"]: w["message"] for w in out["warnings"]}
@@ -160,9 +161,9 @@ def test_a_scenes_runs_are_let_go_before_the_next(capsys, tmp_path, monkeypatch)
     new = [*files.runs("a", [10.0] * 3), *files.runs("b", [10.0] * 3)]
     read_scene, earlier, alive = scenes._read_scene, [], []
 
-    def watched(placed, label, all_frames):
+    def watched(placed, label, all_frames, warmup_us):
         alive.extend(ref for ref in earlier if ref() is not None)
-        runs, unread = read_scene(placed, label, all_frames)
+        runs, unread = read_scene(placed, label, all_frames, warmup_us)
         if label == "new":  # a scene's two sides are read, then it is judged
             earlier.extend(weakref.ref(run) for run in [*held, *runs])
         held[:] = runs if label == "old" else []

@@ -79,10 +79,11 @@ def warnings(run: ledger.Run, measured: int, cut_frames: set[int] | None = None)
              f"measured, fewer than {FEWEST_FRAMES}, so the 99th percentile is the slowest frame")
     # A cut is judged against the nearest earlier frame present, not frame
     # - 1: dropped rows can take a whole frame from the middle of a segment.
-    previous = None
-    for frame in sorted(run.frames):
-        rows = run.frames[frame]
-        if (("event", "cut") in rows and previous is not None
+    # The nearest one counts though a warm-up left it out (§ 4.24).
+    previous, frames = None, run.warmup.frames if run.warmup else run.frames
+    for frame in sorted(frames):
+        rows = frames[frame]
+        if (("event", "cut") in rows and previous is not None and frame in run.frames
                 and (cut_frames is None or frame in cut_frames)
                 and ledger.frame_segment(previous) == ledger.frame_segment(rows)):
             warn("cut_in_stretch", f"frame {frame} has an event/cut inside segment "

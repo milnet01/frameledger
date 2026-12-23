@@ -256,6 +256,10 @@
         "all_frames": {
           "type": "boolean",
           "description": "Whether --all-frames counted the frames a frame generator made."
+        },
+        "warmup_s": {
+          "type": "number",
+          "description": "--warmup-s: the seconds left out at the start of every run; 0 without it."
         }
       },
       "required": [
@@ -267,7 +271,8 @@
         "refused",
         "runs",
         "skip_reason",
-        "value"
+        "value",
+        "warmup_s"
       ],
       "description": "The judgement. Every key is always written."
     }

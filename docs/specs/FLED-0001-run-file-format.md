@@ -803,7 +803,7 @@ on standard error: exit 1 would read as a regression (FLED-0089).
 | Command | Does | Exit |
 |---|---|---|
 | `check FILE…` | says whether each file meets this spec | 0 all conform; 1 any breach; 3 unreadable |
-| `report FILE [--html PAGE [--fps N]] [--all-frames]` | cost ranking per pass and segment kind, bound-by share, worst frames; a page with a graph (§ 4.21) | 0; 3 file error, or PAGE refused or not written |
+| `report FILE [--html PAGE [--fps N]] [--warmup-s S] [--all-frames]` | cost ranking per pass and segment kind, bound-by share, worst frames; a page with a graph (§ 4.21) | 0; 3 file error, or PAGE refused or not written |
 | `floor FILE --fps N [--warmup-s S] [--budget-ms B] [--no-windows] [--no-frames] [--allow-frames K] [--all-frames] [--measure frame/wall\|frame/shown_interval]` | S8's two checks | 0 pass; 1 fail; 2 inconclusive; 3 error |
 | `--selftest` | the analyser's own checks on built-in samples | 0 pass; 1 fail |
 | `--version` | prints the version | 0 |
@@ -979,13 +979,13 @@ The `report` result, agreed with the three engines for FLED-0003:
   difference of the two walls. Per segment kind of the pair's segment,
   in `frame_times`' order: the median and 99th percentile change, and
   `pairs`, their count. A kind with no pair has no entry. There is no
-  warm-up and no verdict (FLED-0011, agreed with the three engines
+  warm-up unless `--warmup-s` (§ 4.24) and no verdict (FLED-0011, agreed with the three engines
   2026-11-04). The text gives it as a `wall change (pairs)` row under
   `wall` in the frame-times table, its frames column holding `pairs`.
 - **`lows`** are frame rates of the slowest frames, per segment kind,
   over the same `frame/wall` values as the kind's `wall` entry in
   `frame_times`; `frames` is how many. So they hold the application's
-  frames unless `--all-frames` (§ 4.20), with no warm-up, and keep a
+  frames unless `--all-frames` (§ 4.20), with no warm-up unless `--warmup-s`, and keep a
   frame after `event/cut`: one load frame can set a 0.1% low. Each is
   1000 divided by a time in ms, which is above zero (§ 4.4), and that
   time is the key of the same stem ending `_ms`. Its name in the text
@@ -1226,7 +1226,7 @@ FLED-0008 builds this (S4, S5's refusal half, S16). Reviewed by the
 three engines 2026-10-26; their changes are folded in.
 
 ```
-compare --old FILE… --new FILE… [--by-scene] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--all-frames]
+compare --old FILE… --new FILE… [--by-scene] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--warmup-s S] [--all-frames]
 ```
 
 `--by-scene` judges each scene apart, § 4.14. `--base` and
@@ -1448,8 +1448,8 @@ weighs one `slower` among them.
 
 **The command's verdict**, first match wins:
 
-1. `inconclusive` (exit 2) when any run has dropped rows or no close
-   line, or was taken under load, whatever the measures say (design:
+1. `inconclusive` (exit 2) when any run has dropped rows, no close
+   line or a warm-up with no sure end (§ 4.24), or was taken under load, whatever the measures say (design:
    "nor a compare that uses them"). The first sentences name each such
    run with its drop count, or with each peak above its limit:
    "new-2 was taken under load: load.peak 0.41, above 0.25." Where
@@ -1657,7 +1657,7 @@ their changes are folded in.
 
 ```
 bisect --tested FILE… --measure CATEGORY/NAME (--kind KIND | --segment KIND:ID | --unsegmented)
-       [--statistic median|p99|min] [--depth D] [--override FIELD=REASON]… [--skip-straddle] [--all-frames]
+       [--statistic median|p99|min] [--depth D] [--override FIELD=REASON]… [--skip-straddle] [--warmup-s S] [--all-frames]
        (--bad-above X | --good FILE… --bad FILE… [--min-ms M | --min-mb M] [--min-pct P])
 bisect --dry-run VALUE   with the same measure and mode flags, and no --tested
 ```
@@ -1765,8 +1765,8 @@ midpoint or below. Before any tested run is read, each of these is 128:
 - a reference set of fewer than three runs: one run has no spread, as
   under § 4.10, and one noisy reference would move the midpoint for
   every commit (Vestige, DOOM Ants);
-- a reference with dropped rows, no close line, a breach, or that cannot
-  be read ("a broken reference file", docs/design.md), named as
+- a reference with dropped rows, no close line, a warm-up with no sure
+  end (§ 4.24), a breach, or that cannot be read ("a broken reference file", docs/design.md), named as
   `good-2` and with its reason, not its path;
 - a reference without the measure;
 - under `--statistic p99`, a reference holding the measure in fewer
@@ -1804,8 +1804,8 @@ an engine that prefers a visible skip to a silent wrong turn
 
 **Skip (125).** Each of these makes the tested commit untestable,
 whatever its value: a tested file that is missing, cannot be read or
-breaks the format (UT Ants); a tested run with dropped rows or no close
-line (docs/design.md: "nor a compare that uses them"); a tested run
+breaks the format (UT Ants); a tested run with dropped rows, no close
+line or a warm-up with no sure end (§ 4.24; docs/design.md: "nor a compare that uses them"); a tested run
 without the measure in the chosen frames; tested runs at another
 depth, as above; and under `--statistic p99`, a tested run holding it
 in fewer than 1000 of them, since a longer run cures it (FLED-0076).
@@ -2136,7 +2136,7 @@ FLED-0013 builds this (S15). The design was agreed with the three
 engines 2026-11-04.
 
 ```
-compare --by-scene --old FILE… --new FILE… [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--all-frames]
+compare --by-scene --old FILE… --new FILE… [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--warmup-s S] [--all-frames]
 ```
 
 The flags are § 4.10's, with its defaults and bounds.
@@ -2251,7 +2251,7 @@ writes each run file; this command only starts the engine's command
 for each run, in turn, and then compares what they wrote.
 
 ```
-alternate --old CMD --new CMD --out DIR [--runs N] [--warmup W] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--all-frames]
+alternate --old CMD --new CMD --out DIR [--runs N] [--warmup W] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--warmup-s S] [--all-frames]
 ```
 
 The compare flags are § 4.10's, with its defaults and bounds.
@@ -2419,7 +2419,7 @@ turn. Each variant is judged against the base as § 4.10 judges new
 against old (UT Ants' UTA-0436, each effect's cost).
 
 ```
-compare --base FILE… --variant NAME FILE… [--variant NAME FILE…]… [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--all-frames]
+compare --base FILE… --variant NAME FILE… [--variant NAME FILE…]… [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--warmup-s S] [--all-frames]
 alternate --base CMD --variant NAME CMD [--variant NAME CMD]… --out DIR [--runs N] [--warmup W] [the same compare flags]
 ```
 
@@ -3142,7 +3142,8 @@ same, and nothing below is said.
 
 **What is said.** For each run holding generated frames, one sentence,
 with the run's name where the command names runs. These sentences open
-the summary: only the sentences naming any overrides, then the
+the summary: only the sentences naming any overrides, the warm-up a
+command over many runs left out (§ 4.24), then the
 measures judged, come before them. One reads: "new-2:
 9000 of 18000 frames were generated, not rendered by the application,
 and are left out; --all-frames counts them." Under `--all-frames` it
@@ -3159,7 +3160,7 @@ FLED-0039 builds this. `report` can also write one web page showing
 the run as a graph. Designed with the three engines 2026-11-17.
 
 ```
-report FILE [--html PAGE [--fps N]] [--all-frames]
+report FILE [--html PAGE [--fps N]] [--warmup-s S] [--all-frames]
 ```
 
 **The page is written beside the usual output.** On success, standard
@@ -3588,6 +3589,62 @@ output. It reads frames as § 4.20 says: by default, the application's.
   keys per GPU work a wait may have been for, its `kind` `row`, `passes`,
   `none` or `absent`; empty but on a wait.
   `warnings` is empty: `report` gives the run's warnings.
+
+### 4.24 Leaving out a warm-up
+
+FLED-0153 builds this. `floor`, `survey`, `budget` and `explain`
+leave out a warm-up by rules of their own. Without one in `compare`,
+it and `floor` judge different frames of one file (Vestige). Agreed
+with the three engines 2026-12-23.
+
+```
+report, compare, alternate, bisect: [--warmup-s S]
+```
+
+`S` is 0 by default, so no figure or verdict changes unasked. A
+negative `S`, or one of 1000000000 or more, is exit 3, as under § 4.7.
+Above 0:
+
+- **Frames ending before `S` seconds are left out**, on § 4.7's
+  timeline; one ending at `S` is kept, as under `floor`. A frame with
+  no `frame/wall` is left out too, since its end is unknown, as under
+  § 4.12. The run's last frame is one.
+- **Every figure is over the frames kept**, § 4.9's count of frames
+  measured and § 4.10's `noise` included. `pacing` makes no pair with a
+  frame left out. A cut on a frame kept is still judged against the
+  nearest earlier frame, left out or not; one on a frame left out is not
+  judged.
+- **What the file says of itself stays**: its notices, § 4.20's counts
+  and `shown_wall_mismatch`.
+- **The same `S` holds for every run**, `bisect`'s references and a
+  baseline's runs included.
+- **A timeline that stops inside the warm-up**, at a missing frame
+  number or a frame with no `frame/wall`, leaves the warm-up's end
+  unsure, so too many frames may be left out. `compare` and `alternate`
+  are then inconclusive, the reason naming the run and the frame. `bisect`
+  skips on a tested run, `skip_reason` `incomplete`, and stops on a
+  reference. `report` says so. A stop after the warm-up changes nothing:
+  which frames the warm-up holds is known.
+- **A run with no frame left** has nothing to judge, whatever stopped
+  its timeline. It is a file error, as a run of only generated frames is
+  (§ 4.20). The sentence names the warm-up, and why the run was cut
+  short where the file shows it: no close line, dropped rows or a stop.
+
+**What it cannot see.** It cuts by time. On a replay of a fixed number
+of frames, a faster build has played further by `S`, so the two sets
+keep different parts of the scene (DOOM Ants, Vestige). `--help` and
+the guide say so.
+
+**What is said.** `report` gives how many frames were left out, after
+§ 4.20's sentence, and how many its figures are over. The others say
+"The first 2 s of every run are left out, as --warmup-s asks.", after
+any overrides and baseline, unless no run was read. So a `--measure`
+name found only in the warm-up is not taken for a misspelt one. In JSON the result gains `warmup_s`, 0
+without the flag, wherever it is not empty. A scene's or a variant's own
+compare does not repeat it.
+
+`alternate`'s `--warmup W` is another thing: whole runs thrown away
+(§ 4.15).
 
 ## 5. Invariants
 
@@ -6157,6 +6214,33 @@ breaks.
   grow leaves a `gpu` row blamed, a small GPU growth is named for a long
   wait, another program's load names one pass,
   or the frames nothing explains are left unsaid.
+- **INV-170** — `--warmup-s S` on `report`, `compare`, `alternate` and
+  `bisect` leaves out the frames `budget` leaves out, of every run, and
+  nothing without the flag.
+  *Test:* `tests/test_warmup.py::test_compare_leaves_out_the_warmup`: a
+  pass slower only in the first 2 s fails the compare at 0 and passes it
+  at 2, where the frame ending at 2 s is kept.
+  `test_a_slowdown_after_the_warmup_is_found`,
+  `test_a_stop_in_the_warmup_is_inconclusive`,
+  `test_a_warmup_longer_than_a_run_is_refused`,
+  `test_a_run_cut_short_in_the_warmup_says_so`,
+  `test_a_pass_only_in_the_warmup_is_not_a_misspelling`,
+  `test_a_warmup_out_of_range_is_refused`,
+  `test_report_leaves_out_the_warmup`,
+  `test_report_says_a_hole_leaves_the_warmup_unsure`,
+  `test_the_graph_keeps_the_runs_times`,
+  `test_no_graph_past_a_hole_before_the_first_frame_kept`,
+  `test_a_cut_after_a_frame_left_out_for_its_wall`,
+  `test_a_cut_on_the_first_frame_kept_still_warns`,
+  `test_generated_frames_are_counted_over_the_whole_file`,
+  `test_by_scene_leaves_out_the_warmup`,
+  `test_variants_leave_out_the_warmup`,
+  `test_alternate_leaves_out_the_warmup`,
+  `test_bisect_leaves_out_the_warmup`,
+  `test_bisect_references_leave_out_the_warmup` and
+  `test_a_baselines_runs_leave_out_the_warmup`.
+  *Breaks when:* one side keeps its warm-up, a frame past a hole is cut
+  unsaid, a run with nothing left passes, or a file's own counts shrink.
 
 ## 6. Failure modes
 
@@ -6241,6 +6325,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0145: INV-164.
 - FLED-0149: INV-168.
 - FLED-0148: INV-169.
+- FLED-0153: INV-170.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6473,6 +6558,7 @@ it on each release they pin.
 | INV-167 | `tests/test_explain.py::test_time_outside_cpu_span_and_the_waits`, `tests/test_explain.py::test_the_text_names_the_waits_recorded`, `tests/test_explain.py::test_outside_is_never_more_than_the_frames_own`, `tests/test_explain.py::test_outside_is_unknown`, `tests/test_explain.py::test_outside_is_unknown_in_an_unfinished_run` |
 | INV-168 | `tests/test_compare.py::test_smallest_change`, `tests/test_compare.py::test_smallest_change_of_an_unjudged_p99`, `tests/test_compare.py::test_wall_sentence_gives_the_smallest_change`, `tests/test_compare.py::test_a_smallest_change_of_zero_is_not_said`, `tests/test_compare.py::test_smallest_change_is_shown_rounded_up`, `tests/test_compare.py::test_unchanged_measures_table` |
 | INV-169 | `tests/test_explain.py::test_the_cause_of_a_slow_frame`, `tests/test_explain.py::test_a_cause_grew_enough_to_be_listed`, `tests/test_explain.py::test_passes_grown_in_step`, `tests/test_explain.py::test_the_text_of_passes_in_step`, `tests/test_explain.py::test_a_pass_run_now_and_then_is_named_over_passes_in_step`, `tests/test_explain.py::test_common_counts_every_slow_frame`, `tests/test_explain.py::test_a_wait_is_counted_by_the_gpu_work_before`, `tests/test_explain.py::test_a_run_not_pipelined_waits_for_its_own_gpu_work`, `tests/test_explain.py::test_a_gpu_cause_counts_by_itself_and_under_a_wait`, `tests/test_explain.py::test_slow_frames_all_in_one_of_two_segments`, `tests/test_explain.py::test_the_text_says_when_nothing_dominates`, `tests/test_explain.py::test_no_single_row_is_said_past_five_causes`, `tests/test_explain.py::test_one_slow_frame_has_nothing_in_common`, `tests/test_explain.py::test_the_closing_text_is_cut_at_five` |
+| INV-170 | `tests/test_warmup.py::test_compare_leaves_out_the_warmup`, `tests/test_warmup.py::test_a_slowdown_after_the_warmup_is_found`, `tests/test_warmup.py::test_a_stop_in_the_warmup_is_inconclusive`, `tests/test_warmup.py::test_a_warmup_longer_than_a_run_is_refused`, `tests/test_warmup.py::test_a_run_cut_short_in_the_warmup_says_so`, `tests/test_warmup.py::test_a_pass_only_in_the_warmup_is_not_a_misspelling`, `tests/test_warmup.py::test_a_warmup_out_of_range_is_refused`, `tests/test_warmup.py::test_report_leaves_out_the_warmup`, `tests/test_warmup.py::test_report_says_a_hole_leaves_the_warmup_unsure`, `tests/test_warmup.py::test_the_graph_keeps_the_runs_times`, `tests/test_warmup.py::test_no_graph_past_a_hole_before_the_first_frame_kept`, `tests/test_warmup.py::test_a_cut_after_a_frame_left_out_for_its_wall`, `tests/test_warmup.py::test_a_cut_on_the_first_frame_kept_still_warns`, `tests/test_warmup.py::test_generated_frames_are_counted_over_the_whole_file`, `tests/test_warmup.py::test_by_scene_leaves_out_the_warmup`, `tests/test_warmup.py::test_variants_leave_out_the_warmup`, `tests/test_warmup.py::test_alternate_leaves_out_the_warmup`, `tests/test_warmup.py::test_bisect_leaves_out_the_warmup`, `tests/test_warmup.py::test_bisect_references_leave_out_the_warmup`, `tests/test_warmup.py::test_a_baselines_runs_leave_out_the_warmup` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

@@ -282,6 +282,10 @@
             "null"
           ],
           "description": "The baseline file the old or base runs came from, or null without --baseline."
+        },
+        "warmup_s": {
+          "type": "number",
+          "description": "--warmup-s: the seconds left out at the start of every run; 0 without it."
         }
       },
       "required": [
@@ -289,9 +293,10 @@
         "commands",
         "out",
         "stopped",
-        "warmup"
+        "warmup",
+        "warmup_s"
       ],
-      "description": "commands, out, warmup, stopped and baseline, always; with them, the keys of one of compare's shapes. measures: a plain compare. variants: --base with --variant. refused with no measures: the runs differ in a blocking field. named_measures with none of those: a --measure name is in no run. None of them: a run failed, when stopped is not null, or a file could not be read. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
+      "description": "commands, out, warmup, stopped, baseline and warmup_s, always; with them, the keys of one of compare's shapes. measures: a plain compare. variants: --base with --variant. refused with no measures: the runs differ in a blocking field. named_measures with none of those: a --measure name is in no run. None of them: a run failed, when stopped is not null, or a file could not be read. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
     }
   },
   "required": [
@@ -331,7 +336,8 @@
               "refused",
               "runs",
               "static_diff",
-              "unmatched"
+              "unmatched",
+              "warmup_s"
             ]
           },
           "verdict": {
@@ -369,7 +375,8 @@
               "named_measures",
               "overrides",
               "rank_measure",
-              "variants"
+              "variants",
+              "warmup_s"
             ],
             "properties": {
               "judged": {
@@ -419,7 +426,8 @@
               "all_frames",
               "baseline",
               "refused",
-              "runs"
+              "runs",
+              "warmup_s"
             ]
           },
           "verdict": {
@@ -467,7 +475,8 @@
           "result": {
             "required": [
               "baseline",
-              "named_measures"
+              "named_measures",
+              "warmup_s"
             ]
           },
           "verdict": {

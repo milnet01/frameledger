@@ -15,26 +15,28 @@ from __future__ import annotations
 from collections import defaultdict
 
 import compare
-import generated
 import ledger
 import quoting
 import run_report
+import warmup
 
 
 def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: compare.Floors,
              limits: compare.LoadLimits = compare.DEFAULT_LIMITS,
-             named_measures: tuple[str, ...] = (), baseline: bool = False, all_frames: bool = False) -> dict:
+             named_measures: tuple[str, ...] = (), baseline: bool = False, all_frames: bool = False,
+             warmup_us: int = 0) -> dict:
     """{"verdict", "summary", "warnings", "overrides", "result"} for the
     files at `old` and `new`, each scene judged apart. `named_measures` is
     --measure's list, kept in every scene; a name no judged scene has is
     an error. `baseline` says `old` came from a baseline file (§ 4.17).
-    `all_frames` counts generated frames (§ 4.20)."""
+    `all_frames` counts generated frames (§ 4.20); `warmup_us` is left out
+    of every run (§ 4.24)."""
     # Each file keeps its place in the arguments, old then new, so `unread`
     # lists them in that order whichever read set them aside.
     placed_unread, paths = [], {"old": defaultdict(list), "new": defaultdict(list)}
     given = [("old", p) for p in old] + [("new", p) for p in new]
     for place, (label, path) in enumerate(given):
-        scene, reason = _scene_of(path, all_frames)
+        scene, reason = _scene_of(path, all_frames, warmup_us)
         if reason is None:
             paths[label][scene].append((place, path))
         else:
@@ -43,8 +45,8 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     scenes, unused, absent, lacking = [], set(overrides), set(named_measures), set()
     every_scene_read = True  # whether every run's names were seen, for the absent sentence
     for name in sorted(set(paths["old"]) | set(paths["new"])):
-        old_runs, old_unread = _read_scene(paths["old"][name], "old", all_frames)
-        new_runs, new_unread = _read_scene(paths["new"][name], "new", all_frames)
+        old_runs, old_unread = _read_scene(paths["old"][name], "old", all_frames, warmup_us)
+        new_runs, new_unread = _read_scene(paths["new"][name], "new", all_frames, warmup_us)
         placed_unread += old_unread + new_unread
         if not (old_runs or new_runs):  # every file of the scene is unread, so it has no runs to name it
             continue
@@ -140,7 +142,7 @@ def _read_failure(error: ledger.LedgerError) -> str:
     return error.reason if error.line is None else f"{error.reason} (line {error.line})"
 
 
-def _scene_of(path: str, all_frames: bool) -> tuple[str | None, str | None]:
+def _scene_of(path: str, all_frames: bool, warmup_us: int) -> tuple[str | None, str | None]:
     """The file's scene, or why it is unread. Only the header line is
     read, so each file is read whole once, when its scene is judged
     (_read_scene), which finds any other breach. A header that gives no
@@ -148,7 +150,7 @@ def _scene_of(path: str, all_frames: bool) -> tuple[str | None, str | None]:
     scene = _header_scene(path)
     if scene is not None:
         return scene, None
-    run, reason = _read_whole(path, all_frames)
+    run, reason = _read_whole(path, all_frames, warmup_us)
     if run is None:
         return None, reason
     if "scene" in run.unknown:
@@ -173,25 +175,25 @@ def _header_scene(path: str) -> str | None:
     return run.header["scene"] or None
 
 
-def _read_whole(path: str, all_frames: bool) -> tuple[ledger.Run | None, str | None]:
+def _read_whole(path: str, all_frames: bool, warmup_us: int) -> tuple[ledger.Run | None, str | None]:
     """The run at `path`, read whole, or None and why it is unread: it
-    cannot be read, breaks the format, or every frame was generated."""
+    cannot be read, breaks the format, or has no frame to judge."""
     try:
-        run = generated.read(path, all_frames)
+        run = warmup.read(path, all_frames, warmup_us)
         run_report.refuse_breaches(run)
     except ledger.LedgerError as error:
         return None, _read_failure(error)
     return run, None
 
 
-def _read_scene(placed: list[tuple[int, str]], label: str,
-                all_frames: bool) -> tuple[list[ledger.Run], list[tuple[int, dict]]]:
+def _read_scene(placed: list[tuple[int, str]], label: str, all_frames: bool,
+                warmup_us: int) -> tuple[list[ledger.Run], list[tuple[int, dict]]]:
     """The runs of one side of a scene, each file read whole, and the
     files set aside as unread, each with its place. The scene goes on
     without them."""
     runs, unread = [], []
     for place, path in placed:
-        run, reason = _read_whole(path, all_frames)
+        run, reason = _read_whole(path, all_frames, warmup_us)
         if run is None:
             unread.append((place, {"path": path, "set": label, "reason": reason}))
         else:

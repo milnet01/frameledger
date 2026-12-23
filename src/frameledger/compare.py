@@ -26,6 +26,7 @@ import quoting
 import run_report
 import stats
 import trust
+import warmup
 
 # § 4.2: two runs differing in any of these are not comparable without an override.
 BLOCKING = ("resolution", "render_scale", "tier", "ray_tracing", "build_type", "inputs", "display",
@@ -266,8 +267,8 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     short, every_kind_short = _short_kinds(runs)
     # Step 3 skips a short kind only beside a kind with enough frames (FLED-0137).
     skipped = [] if every_kind_short else short
-    verdict, sentences, reason = _verdict(incomplete, loaded, measures, skipped, bool(named_measures), unmatched,
-                                          _starved(suffixed, measures), step3_statistic)
+    verdict, sentences, reason = _verdict(_incomplete_reason(runs), loaded, measures, skipped, bool(named_measures),
+                                          unmatched, _starved(suffixed, measures), step3_statistic)
     summary += sentences + _too_few_sentences(measures)
     if short and (not named_measures or ("frame", "wall", step3_statistic) in asked):
         # Straight after the verdict, which it explains (Vestige): which
@@ -480,7 +481,8 @@ def unused_override_notices(unused: list[str]) -> list[ledger.Notice]:
 
 def _incomplete_sentences(runs: list[Named]) -> list[str]:
     """A run with dropped rows or no close line cannot pass or fail a compare
-    (docs/design.md, the writer)."""
+    (docs/design.md, the writer), nor one whose warm-up has no sure end
+    (§ 4.24)."""
     sentences = []
     for r in runs:
         if r.run.close is None:
@@ -490,7 +492,23 @@ def _incomplete_sentences(runs: list[Named]) -> list[str]:
             sentences.append(f"In {r.name} the writer dropped "
                              f"{run_report.counted(r.run.close['rows_dropped'], 'row')}, so the compare "
                              "cannot pass or fail.")
+        stop = warmup.unplaced(r.run)
+        if stop:
+            sentences.append(f"In {r.name} {stop}, so the frames after it cannot be placed in time, the warm-up "
+                             "may have left out too many, and the compare cannot pass or fail.")
     return sentences
+
+
+def _incomplete_reason(runs: list[Named]) -> str | None:
+    """Why _incomplete_sentences' runs make the compare inconclusive, in one
+    clause, or None. Scenes and variants show only this. A run cut short
+    comes first: it lost frames, where an unsure warm-up only misplaced some."""
+    if any(r.run.close is None or r.run.close["rows_dropped"] for r in runs):
+        return "a run is incomplete, so a change could be a missing frame"
+    unsure = [f"{r.name}'s {stop}" for r in runs if (stop := warmup.unplaced(r.run))]
+    if unsure:
+        return f"{joined(unsure)} inside the warm-up, so which frames to leave out is not known"
+    return None
 
 
 def load_sentences(runs: list[Named], limits: LoadLimits) -> list[str]:
@@ -944,7 +962,7 @@ def _short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
     return short, bool(short) and len(short) == len(kinds)
 
 
-def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], skipped: list,
+def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], skipped: list,
              named: bool = False, unmatched: list[dict] | None = None,
              starved: list[str] | None = None, step3_statistic: str = "median"
              ) -> tuple[str, list[str], str | None]:
@@ -952,6 +970,7 @@ def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], ski
     it is inconclusive, or None. ms and MB never rank against each other,
     so slower passes and larger memory each get a sentence. `named` says
     --measure was given: then a compare that judged nothing cannot pass.
+    `incomplete` is _incomplete_reason's.
     `starved` names each :p99 measure with no entry judged (FLED-0076),
     and whether some entry of it was too_few. `step3_statistic` is the
     frame/wall statistic step 3 judges; `skipped` the kinds it skips."""
@@ -964,8 +983,8 @@ def _verdict(incomplete: list[str], loaded: list[str], measures: list[dict], ski
         # One reason only; the sentences before this name every run of
         # both kinds. Incomplete comes first because a missing frame
         # explains a change more directly than load does (UT Ants).
-        reason = ("a run is incomplete, so a change could be a missing frame" if incomplete else
-                  "a run was taken under load, so its times cannot be trusted; re-run on a quieter machine")
+        reason = incomplete or ("a run was taken under load, so its times cannot be trusted; re-run on a quieter "
+                                "machine")
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     if moved["slower"] or moved["larger"]:
         sentences = []

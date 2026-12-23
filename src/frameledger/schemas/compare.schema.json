@@ -188,7 +188,7 @@
             ],
             "description": "One file left out."
           },
-          "description": "The files left out because they could not be read or sorted into a scene."
+          "description": "The files left out because they could not be read, have no frame to judge or could not be sorted into a scene."
         },
         "judged": {
           "type": "object",
@@ -309,9 +309,13 @@
             "null"
           ],
           "description": "The baseline file the old or base runs came from, or null without --baseline."
+        },
+        "warmup_s": {
+          "type": "number",
+          "description": "--warmup-s: the seconds left out at the start of every run; 0 without it."
         }
       },
-      "description": "One of six shapes, told apart by its keys. measures: a plain compare. scenes: --by-scene. variants: --base with --variant. refused with no measures: the runs differ in a blocking field, and it holds runs, refused and all_frames. named_measures with none of those: a --measure name is in no run; a plain compare also holds runs. {}: a file could not be read. Every shape but {} also holds baseline. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
+      "description": "One of six shapes, told apart by its keys. measures: a plain compare. scenes: --by-scene. variants: --base with --variant. refused with no measures: the runs differ in a blocking field, and it holds runs, refused and all_frames. named_measures with none of those: a --measure name is in no run; a plain compare also holds runs. {}: a file could not be read. Every shape but {} also holds baseline and warmup_s. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
     }
   },
   "required": [
@@ -351,7 +355,8 @@
               "refused",
               "runs",
               "static_diff",
-              "unmatched"
+              "unmatched",
+              "warmup_s"
             ]
           },
           "verdict": {
@@ -386,7 +391,8 @@
               "min_pct",
               "overrides",
               "scenes",
-              "unread"
+              "unread",
+              "warmup_s"
             ],
             "properties": {
               "judged": {
@@ -425,7 +431,8 @@
               "named_measures",
               "overrides",
               "rank_measure",
-              "variants"
+              "variants",
+              "warmup_s"
             ],
             "properties": {
               "judged": {
@@ -475,7 +482,8 @@
               "all_frames",
               "baseline",
               "refused",
-              "runs"
+              "runs",
+              "warmup_s"
             ]
           },
           "verdict": {
@@ -528,7 +536,8 @@
           "result": {
             "required": [
               "baseline",
-              "named_measures"
+              "named_measures",
+              "warmup_s"
             ]
           },
           "verdict": {

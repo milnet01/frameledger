@@ -38,6 +38,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   it may have been for, per segment too, and the events on them; `common`
   in `--json` (FLED-0148).
 
+- `report`, `compare`, `alternate` and `bisect` take `--warmup-s S`, to
+  leave out the first S seconds of every run, as `floor` and `budget`
+  do. It is 0 by default, so no figure or verdict changes without it.
+  Each `--json` result gains `warmup_s`. `alternate`'s `--warmup` can no
+  longer be shortened, to `--warm` say (FLED-0153, asked by Vestige and
+  UT Ants).
+
 - `compare` and `alternate` say how small a change they would have
   called. Each measure gives it as `smallest_change` in `--json`, the
   larger of the runs' spread and the floor. The text says it for the

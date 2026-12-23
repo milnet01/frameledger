@@ -83,6 +83,8 @@ Four parts. The format spec is the only thing the other three share.
   - `generated.py` — reads a run as its application rendered it: frames
     marked `event/generated` left out, unless `--all-frames` keeps them
     (FLED-0001 § 4.20).
+  - `warmup.py` — reads a run without its first seconds, for
+    `report`, `compare`, `alternate` and `bisect` (FLED-0001 § 4.24).
   - `strict.py` — `check --strict`: the warnings on what is legal but
     unwise (S7).
   - `expect.py` — `check --expect`: one run file against an expected
@@ -196,7 +198,7 @@ tool, not by any one part.
   `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
   `compare.py`, `survey.py`, `bisecting.py`, `budgeting.py`,
-  `explain.py`, `picture.py` and `cli.py` may import it.
+  `explain.py`, `picture.py`, `warmup.py` and `cli.py` may import it.
   `cli.py` imports `selftest.py`,
   which may import any file but `cli.py`. `render.py` and `picture.py`
   are called only by `cli.py`. `render.py` imports no other analyser
@@ -211,8 +213,11 @@ tool, not by any one part.
   `presentmon.py` calls `atomic.py`, and `selftest.py` may call any,
   as it may import any file but `cli.py`.
 - **`generated.py` imports only `ledger.py`.** `compare.py`,
-  `survey.py`, `scenes.py`, `variants.py` and `cli.py` import it, so
+  `survey.py`, `warmup.py` and `cli.py` import it, so
   every command reads a run the same way.
+- **`warmup.py` imports `generated.py`, `floor_check.py`,
+  `run_report.py` and `ledger.py`.** `compare.py`, `bisecting.py`,
+  `scenes.py`, `variants.py` and `cli.py` import it.
 - **`standard_error.py` imports no other analyser file.** `cli.py` and
   `alternate.py` print on standard error only through it.
 - **Only `__main__.py` and the tests import `cli.py`.** The reports

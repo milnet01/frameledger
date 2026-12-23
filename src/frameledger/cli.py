@@ -47,6 +47,7 @@ import stats
 import strict
 import survey
 import variants
+import warmup
 
 VERSION = "0.9.0"
 
@@ -122,6 +123,7 @@ def _parser() -> _Parser:
                         "an earlier page at PAGE is replaced, and anything else there is refused")
     report.add_argument("--fps", action="append", type=_as_typed, metavar="N",
                         help="with --html: draw a budget line at 1000/N ms")
+    _add_warmup(report)
     _add_all_frames(report)
     _add_output_flags(report)
     _add_explain(commands)
@@ -327,8 +329,17 @@ def _add_compare_flags(command) -> None:
     command.add_argument("--measure", action="append", default=[], metavar="CATEGORY/NAME[:median|:p99|:min]",
                          help="judge only this measure, and show each run's value of it; :p99 judges its "
                          "99th percentile, :min its smallest value; give it once per measure")
+    _add_warmup(command, of="of every run ", trap=True)
     _add_all_frames(command)
     _add_output_flags(command)
+
+
+def _add_warmup(command, of: str = "", trap: bool = False) -> None:
+    """§ 4.24's --warmup-s, 0 by default so no figure changes unasked.
+    `trap` adds what misleads when runs of two builds are cut by time."""
+    warning = "; on a replay of a fixed number of frames, a faster build has then played further" if trap else ""
+    command.add_argument("--warmup-s", type=_bounded, default=Decimal(0), metavar="S",
+                         help=f"seconds at the start {of}that are left out, as budget's (default 0){warning}")
 
 
 def _add_all_frames(command) -> None:
@@ -396,6 +407,7 @@ def _add_bisect(commands) -> None:
                         help="skip a commit whose runs fall on both sides of the line")
     bisect.add_argument("--dry-run", type=_value, metavar="VALUE",
                         help="judge VALUE instead of run files, and exit with its code")
+    _add_warmup(bisect, of="of every run ", trap=True)
     _add_all_frames(bisect)
     _add_output_flags(bisect)
 
@@ -805,8 +817,11 @@ def _report(args: argparse.Namespace) -> dict:
     if args.html is not None:
         _refuse_page(args.html, args.file)
     try:
-        run = generated.read(args.file, args.all_frames)
-        built = _say_generated(run_report.report(run), run, args.all_frames)
+        run = warmup.read(args.file, args.all_frames, _warmup_us(args.warmup_s))
+        built = run_report.report(run)
+        built = {**built, "summary": warmup.report_sentences(run) + built["summary"],
+                 "result": {**built["result"], "warmup_s": _warmup_us(args.warmup_s) / floor_check.SECOND}}
+        built = _say_generated(built, run, args.all_frames)
     except ledger.LedgerError as error:
         return _file_error("report", error)
     result = _result("report", "none", PASS, built["summary"], built["warnings"], built["result"])
@@ -886,7 +901,7 @@ def _compare(args: argparse.Namespace) -> dict:
     file cannot be read or breaks the format, or the compare is refused.
     With --baseline, § 4.17, the file's runs are --old's or --base's."""
     kept = _take_baseline(args)
-    return _name_baseline(_compare_sets(args, kept), kept)
+    return _name_baseline(_say_warmup(_compare_sets(args, kept), args), kept)
 
 
 class _Kept(NamedTuple):
@@ -922,6 +937,21 @@ def _name_baseline(built: dict, kept: _Kept | None) -> dict:
     return built
 
 
+def _say_warmup(built: dict, args: argparse.Namespace) -> dict:
+    """§ 4.24 for a command judging many runs: every result that is not
+    empty holds `warmup_s`; one whose runs were read says what was left
+    out, a --measure name no run has included: the pass may be in the
+    warm-up alone."""
+    warmup_us = _warmup_us(args.warmup_s)
+    if built["result"]:
+        built["result"] = {**built["result"], "warmup_s": warmup_us / floor_check.SECOND}
+    # A dry run, a stopped alternate and an unread file have none of these, or no run in them.
+    if warmup_us and any(built["result"].get(key) for key in ("runs", "scenes", "variants", "named_measures")):
+        # After the overrides sentences, which S5 keeps first.
+        built["summary"].insert(len(compare.overrides_sentences(built["overrides"])), warmup.runs_sentence(warmup_us))
+    return built
+
+
 def _compare_sets(args: argparse.Namespace, kept: _Kept | None) -> dict:
     named = _named(args.measure)
     sides = _variant_sides(args, takes_files=True, other_flag=args.by_scene and "--by-scene", kept=kept)
@@ -951,9 +981,10 @@ def _compare_paths(command: str, old: list[str], new: list[str], overrides: dict
     """§ 4.10's compare of the files at `old` and `new`; `from_baseline` says
     `old` came from a baseline file."""
     try:
-        built = compare.compare([generated.read(p, args.all_frames) for p in old],
-                                [generated.read(p, args.all_frames) for p in new], overrides, _floors(args),
-                                _limits(args), named, baseline=from_baseline, all_frames=args.all_frames)
+        old_runs, new_runs = ([warmup.read(p, args.all_frames, _warmup_us(args.warmup_s)) for p in paths]
+                              for paths in (old, new))
+        built = compare.compare(old_runs, new_runs, overrides, _floors(args), _limits(args), named,
+                                baseline=from_baseline, all_frames=args.all_frames)
     except ledger.LedgerError as error:  # S5: the overrides are named even here
         return _file_error(command, error, _listed(overrides))
     if built["absent"]:  # a misspelt name must not pass by judging nothing
@@ -1018,7 +1049,7 @@ def _compare_variants(command: str, sides: dict[str, list[str]], overrides: dict
     try:
         built = variants.against_base(paths.pop(variants.BASE), paths, overrides, _floors(args), _limits(args),
                                       named, unread_is_unjudged=unread_is_unjudged, baseline=from_baseline,
-                                      all_frames=args.all_frames)
+                                      all_frames=args.all_frames, warmup_us=_warmup_us(args.warmup_s))
     except ledger.LedgerError as error:  # S5: the overrides are named even here
         return _file_error(command, error, _listed(overrides))
     code = VERDICT_EXITS[built["verdict"]]
@@ -1103,10 +1134,10 @@ def _alternate(args: argparse.Namespace) -> dict:
     stopped = alternate.run_all(commands, planned)
     if stopped:
         listed = _listed(overrides)
-        return _name_baseline(_result("alternate", "error", ERROR,
-                                      [*compare.overrides_sentences(listed),
-                                       *alternate.stopped_sentences(stopped)],
-                                      [], {**added, "stopped": stopped}, listed), kept)
+        built = _result("alternate", "error", ERROR,
+                        [*compare.overrides_sentences(listed), *alternate.stopped_sentences(stopped)],
+                        [], {**added, "stopped": stopped}, listed)
+        return _name_baseline(_say_warmup(built, args), kept)
     # Compared in run-number order, old-1, old-2, ..., as compare names them.
     timed = sorted((run for run in planned if run.timed), key=lambda run: run.number)
     paths = {side: [run.path for run in timed if run.side == side] for side in commands}
@@ -1119,7 +1150,7 @@ def _alternate(args: argparse.Namespace) -> dict:
         built = _compare_paths("alternate", paths["old"], paths["new"], overrides, args, named,
                                from_baseline=kept is not None)
     built["result"] = {**built["result"], **added, "stopped": None}
-    return _name_baseline(built, kept)
+    return _name_baseline(_say_warmup(built, args), kept)
 
 
 def _compare_scenes(args: argparse.Namespace, old: list[str], named: tuple[str, ...], from_baseline: bool) -> dict:
@@ -1129,7 +1160,8 @@ def _compare_scenes(args: argparse.Namespace, old: list[str], named: tuple[str, 
     LedgerError is caught, unlike _compare_paths: by_scene turns a file
     it cannot read into an unread run or an unjudged scene."""
     built = scenes.by_scene(old, args.new, _overrides(args.override), _floors(args), _limits(args),
-                            named, baseline=from_baseline, all_frames=args.all_frames)
+                            named, baseline=from_baseline, all_frames=args.all_frames,
+                            warmup_us=_warmup_us(args.warmup_s))
     code = VERDICT_EXITS[built["verdict"]]
     return _result("compare", built["verdict"], code, built["summary"], built["warnings"],
                    built["result"], built["overrides"])
@@ -1253,11 +1285,12 @@ def _bisect(args: argparse.Namespace) -> dict:
         min_ms=default.min_ms if args.min_ms is None else args.min_ms,
         min_mb=default.min_mb if args.min_mb is None else args.min_mb,
         min_pct=default.min_pct if args.min_pct is None else args.min_pct)
-    tested, good, bad = (_load(paths, args.all_frames) for paths in (args.tested, args.good, args.bad))
+    tested, good, bad = (_load(paths, args.all_frames, _warmup_us(args.warmup_s))
+                         for paths in (args.tested, args.good, args.bad))
     built = bisecting.bisect(wanted, tested, good, bad, overrides, floors, bad_above=args.bad_above,
                              dry_value=args.dry_run, skip_straddle=args.skip_straddle, all_frames=args.all_frames)
-    return _result("bisect", built["verdict"], bisecting.VERDICT_CODES[built["verdict"]], built["summary"],
-                   built["warnings"], built["result"], built["overrides"])
+    return _say_warmup(_result("bisect", built["verdict"], bisecting.VERDICT_CODES[built["verdict"]],
+                               built["summary"], built["warnings"], built["result"], built["overrides"]), args)
 
 
 def _wanted(args: argparse.Namespace) -> bisecting.Wanted:
@@ -1305,13 +1338,13 @@ def _check_bisect_flags(args: argparse.Namespace, wanted: bisecting.Wanted) -> N
         raise ledger.LedgerError("give --tested FILE... for the commit under test, or --dry-run VALUE")
 
 
-def _load(paths: list[str] | None, all_frames: bool) -> list[bisecting.Loaded]:
+def _load(paths: list[str] | None, all_frames: bool, warmup_us: int) -> list[bisecting.Loaded]:
     """Each file's Run, or why it could not be read. bisecting.py decides what
     that means: a tested file skips the commit (UT Ants), a reference stops."""
     loaded = []
     for path in paths or []:
         try:
-            loaded.append(bisecting.Loaded(path, generated.read(path, all_frames), None))
+            loaded.append(bisecting.Loaded(path, warmup.read(path, all_frames, warmup_us), None))
         except ledger.LedgerError as error:
             loaded.append(bisecting.Loaded(path, None, error.reason))
     return loaded

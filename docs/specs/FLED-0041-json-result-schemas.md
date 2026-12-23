@@ -212,15 +212,15 @@ writes as `required`.
 | `compare` | refused over blocking fields | `refused` with no `measures`; holds `runs`, `refused`, `all_frames` |
 | `compare` | a `--measure` name no run has | `named_measures` with none of `measures`, `scenes`, `variants`; plain compare also holds `runs` |
 | `compare` | a file unread | `result` is `{}` |
-| `alternate` | each of `compare`'s shapes | as `compare`, with `commands`, `out`, `warmup` and a null `stopped` added; so a file unread holds those and `baseline`, never `{}` |
-| `alternate` | stopped | `stopped` is not null; holds `commands`, `out`, `warmup`, `stopped`, `baseline` |
+| `alternate` | each of `compare`'s shapes | as `compare`, with `commands`, `out`, `warmup` and a null `stopped` added; so a file unread holds those, `baseline` and `warmup_s`, never `{}` |
+| `alternate` | stopped | `stopped` is not null; holds `commands`, `out`, `warmup`, `stopped`, `baseline`, `warmup_s` |
 | `bisect` | judged | `verdict` is `good` or `bad` |
 | `bisect` | skipped or stopped | `verdict` is `skip` or `stop`; `value` is null |
 | `survey` | one | a run it could not judge has its figures null |
 | `import`, `kit`, `selftest`, `quiet` | one | |
 
 Every `compare` and `alternate` result but `{}` also holds `baseline`
-(`cli._name_baseline`). `compare`'s refused, absent-name and
+(`cli._name_baseline`) and `warmup_s` (`cli._say_warmup`). `compare`'s refused, absent-name and
 unread rows have the verdict `error`, and so has a `--by-scene` or
 variants result in which nothing was judged; so `verdict` alone does
 not pick the shape, and the keys in the last column do.

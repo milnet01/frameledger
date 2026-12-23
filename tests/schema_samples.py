@@ -666,6 +666,8 @@ COMPARES = [
            _compare_override),
     Sample("compare-incomplete", "compare", "plain", "finished false, rows_dropped null and above 0",
            _compare_incomplete),
+    Sample("compare-warmup", "compare", "plain", "--warmup-s above 0",
+           lambda f: [*_compare_pass(f), "--warmup-s", "0.5"]),
     Sample("compare-generated", "compare", "plain", "generated_frames above 0, all_frames false",
            lambda f: _compare_generated(f)),
     Sample("compare-generated-all", "compare", "plain", "all_frames true",
