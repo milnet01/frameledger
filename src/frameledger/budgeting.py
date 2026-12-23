@@ -169,7 +169,7 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
     only, stop = _after_warmup(run, warmup_us)
     costs = run_report.Costs(run, only=only)
     frames_judged = len(only) if only is not None else run_report.walled_frames(run)
-    notices = run.notices + trust.warnings(run, frames_judged, only)
+    notices = run.notices + trust.warnings(run, frames_judged, only) + compare.load_notices(run)
     if costs.missing_gpu:
         notices.append(ledger.Notice("gpu_missing", run_report.missing_gpu_message(costs.missing_gpu)))
 

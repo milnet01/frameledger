@@ -548,15 +548,31 @@ def load_sentences(runs: list[Named], limits: LoadLimits) -> list[str]:
     programs shared the machine while it ran."""
     sentences = []
     for r in runs:
-        peaks = limits.under_load(r.run.header)
-        if peaks:
-            listed = "; ".join(f"{name} {value}, above {limit}" for name, value, limit in peaks)
-            busiest = ledger.gpu_busiest_other(r.run.header)
-            if busiest is not None and any(name == "gpu_busy_pct.peak" for name, _, _ in peaks):
-                listed += (f"; the busiest other program was {quoting.quoted(busiest['name'])}, "
-                           f"{busiest['gpu_ms']} ms of GPU time")
+        listed = _peaks_listed(r.run, limits)
+        if listed:
             sentences.append(f"{r.name} was taken under load: {listed}.")
     return sentences
+
+
+def _peaks_listed(run: ledger.Run, limits: LoadLimits) -> str:
+    """Each peak above its limit in words, or empty when none is."""
+    peaks = limits.under_load(run.header)
+    listed = "; ".join(f"{name} {value}, above {limit}" for name, value, limit in peaks)
+    busiest = ledger.gpu_busiest_other(run.header)
+    if busiest is not None and any(name == "gpu_busy_pct.peak" for name, _, _ in peaks):
+        listed += (f"; the busiest other program was {quoting.quoted(busiest['name'])}, "
+                   f"{busiest['gpu_ms']} ms of GPU time")
+    return listed
+
+
+def load_notices(run: ledger.Run, opening: str = "") -> list[ledger.Notice]:
+    """`under_load`, for bisect and budget: they judge a run taken under
+    load all the same, so they say so. The limits are compare's defaults."""
+    listed = _peaks_listed(run, DEFAULT_LIMITS)
+    if not listed:
+        return []
+    return [ledger.Notice("under_load", f"{opening}the run was taken under load, so other work may have slowed it: "
+                          f"{listed}")]
 
 
 def run_notices(runs: list[Named]) -> list[ledger.Notice]:

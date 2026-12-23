@@ -181,9 +181,9 @@ def test_only_close_reads_own_time(tmp_path):
     itself, so ticks alone set no peak; fled_gpu_close after them does."""
     tree, _ = busiest_tree(tmp_path)
     binary = build(tmp_path, tree)
-    due = [f"due:{t * MS}" for t in range(0, 1200, 100)]
+    due = ["tick:0", *[f"due:{t * MS}" for t in range(100, 1200, 100)]]  # the first begins the window
     out = run(binary, "start:0:100", *due, f"finish:{1200 * MS}")
-    assert out[1:-1] == ["due 0"] * 10 + ["due 1"] * 2
+    assert out[1:-1] == ["due 0"] * 9 + ["due 1"] * 2
     assert out[-1] == UNSET
     assert finished(run(binary, "start:0:100", *due, f"tick:{1200 * MS}", f"finish:{1300 * MS}"))[:2] == (1, 0.0)
 
@@ -252,3 +252,83 @@ def test_no_reading(tmp_path):
     assert run(binary, "start:0:999", *ticks(0, 1100), *grown, f"finish:{1100 * MS}") == ["start 0", UNSET]
     stub = build(tmp_path, tree, "-DFLED_GPU_STUB")
     assert run(stub, "start:0:100", *ticks(0, 1100), *grown, f"finish:{1100 * MS}") == ["start 0", UNSET]
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_the_first_window_begins_after_the_scans(tmp_path):
+    """INV-152: fled_gpu_start's scans take time of their own. A window
+    begun before them spreads the readings of the time after over both, so
+    the run's own work read as another program's."""
+    tree = Tree(tmp_path)
+    tree.process(100, 1, "engine")
+    own = tree.client(100, 3, fdinfo(1, 0))
+    tree.busy(95)
+    out = run(build(tmp_path, tree), "start:0:100", f"set:{own}={fdinfo(1, 50)}", *ticks(300, 1300),
+              f"set:{own}={fdinfo(1, 1000)}", f"tick:{1300 * MS}", f"finish:{1300 * MS}")
+    assert finished(out)[:2] == (1, 0.0)
+
+
+def test_zero_is_this_process_alone(tmp_path):
+    """INV-152: with own_root 0, a child of this process is another program."""
+    tree = Tree(tmp_path)
+    tree.process(1000000, 1, "engine")
+    tree.client(1000000, 3, fdinfo(1, 0))
+    child = tree.proc / "2000000"
+    tree.process(2000000, 1, "shader_cache")
+    grown = tree.client(2000000, 3, fdinfo(2, 0))
+    tree.busy(90)
+    steps = ["start:0:0", *ticks(0, 1000), f"set:{grown}={fdinfo(2, 400)}", f"tick:{1000 * MS}", f"finish:{1000 * MS}"]
+    # The shell's pid is the driver's after exec, so it names the engine's folder by it.
+    script = f'mv {tree.proc}/1000000 {tree.proc}/$$ && echo "2000000 (x) S $$ 1 1 0" > {child}/stat && exec "$@"'
+    out = subprocess.run(["sh", "-c", script, "sh", str(build(tmp_path, tree)), *steps], capture_output=True,
+                         text=True, check=True).stdout.splitlines()
+    assert finished(out) == (3, 90.0, "shader_cache", 400.0)
+
+
+def test_many_files_of_one_client_leave_room(tmp_path):
+    """INV-152: a compositor may hold one client open in as many files as are
+    followed. The engine's own client still finds a place; with more
+    clients than places, start gives no reading."""
+    tree = Tree(tmp_path)
+    tree.process(50, 1, "run.sh")
+    tree.process(100, 50, "engine")
+    held = [tree.client(100, fd, fdinfo(1, 0)) for fd in range(3, 40)]
+    engine = tree.client(100, 40, fdinfo(2, 0))
+    busy = tree.busy(97)
+    binary = build(tmp_path, tree)
+    out = run(binary, "start:0:50", *ticks(0, 1000), f"set:{engine}={fdinfo(2, 970)}", f"tick:{1000 * MS}",
+              f"finish:{1000 * MS}")
+    assert finished(out)[:2] == (1, 0.0)
+    for number, path in enumerate(held):
+        path.write_text(fdinfo(10 + number, 0), encoding="ascii")
+    assert busy.exists() and run(binary, "start:0:50")[0] == "start 0"
+
+
+def test_no_descriptor_left_at_a_close(tmp_path):
+    """INV-152: with none left, the run's own time cannot be read. The window
+    stays open for the next call, never closed as if the run did nothing."""
+    tree = Tree(tmp_path)
+    tree.process(100, 1, "engine")
+    own = tree.client(100, 3, fdinfo(1, 0))
+    tree.busy(60)
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 1000), f"set:{own}={fdinfo(1, 660)}", "files:0",
+              f"tick:{1000 * MS}", "files:64", f"tick:{1100 * MS}", f"finish:{1100 * MS}")
+    assert finished(out)[:2] == (1, 0.0)
+
+
+def test_no_descriptor_left_in_a_starting_scan(tmp_path):
+    """INV-153: another program the second scan could not read has a time at
+    the start that is unknown, so none of it is growth. One of the run's
+    own missed by the first scan gives no reading."""
+    tree = Tree(tmp_path)
+    tree.process(100, 1, "engine")
+    tree.client(100, 3, fdinfo(1, 0))
+    tree.process(200, 1, "kwin_wayland")
+    tree.client(200, 3, fdinfo(2, 3600))
+    tree.busy(0)
+    # Each scan opens /proc and then two processes: calls 0 to 2, and 3 to 5.
+    for first, count, started, bits in ((4, 2, "start 1", 0), (2, 1, "start 0", 0)):
+        out = run(build(tmp_path, tree, f"-DFAIL_FROM={first}", f"-DFAIL_COUNT={count}"), "start:0:100",
+                  f"finish:{100 * MS}")
+        assert (out[0], finished(out)[0]) == (started, bits)

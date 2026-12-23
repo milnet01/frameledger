@@ -293,7 +293,7 @@ A program that uses the graphics card during a run spoils its times.
 `include/frameledger_gpu.h`, also in the release zip, measures that
 on Linux with an amdgpu card. Call `fled_gpu_start` just before the
 first timed frame, `fled_gpu_tick` about every 100 ms, `fled_gpu_close` when a
-tick says a window is due, and `fled_gpu_finish` after the last. Ticks
+tick returns 1, and `fled_gpu_finish` after the last. Ticks
 are cheap. A close can take 2 ms, so make it on a thread of your own,
 or with no spare thread, between timed frames.
 
@@ -301,7 +301,7 @@ or with no spare thread, between timed frames.
 fled_gpu gpu;                       /* about 30 KB: make it static */
 fled_gpu_start(&gpu, now_ns(), 0);  /* 0: this process is the run */
 /* ... on your own thread: */
-if (fled_gpu_tick(&gpu, now_ns()))  /* due once a second */
+if (fled_gpu_tick(&gpu, now_ns()))  /* at once, then once a second */
     fled_gpu_close(&gpu, now_ns()); /* up to 2 ms */
 int got = fled_gpu_finish(&gpu, now_ns(), &peak, name, sizeof name, &ms);
 ```
@@ -769,7 +769,8 @@ A comparison is only as good as its runs:
   [§ 4.2](specs/FLED-0001-run-file-format.md#42-the-header) says how a
   writer samples them. A run above `--max-load`, 0.25 of the CPU by
   default, or `--max-gpu-busy`, 20% of the GPU by default, was taken
-  under load. `compare` then exits 2.
+  under load. `compare` then exits 2; `bisect` and `budget` judge the
+  run and warn, at those defaults.
 - **Leave out a slow start.** `--warmup-s 2` leaves the first 2 seconds
   of every run out of `compare`, `alternate` and `bisect`. Without it
   they count every frame, where `floor` leaves out 2 seconds by default.

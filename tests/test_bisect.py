@@ -704,3 +704,15 @@ def test_no_run_read_leaves_no_warmup_out(capsys, tmp_path):
     code = cli.main(["bisect", "--tested", str(tmp_path / "gone.csv"), *OPAQUE, "--bad-above", "10.000",
                      "--warmup-s", "2"])
     assert code == 125 and "are left out" not in capsys.readouterr().out
+
+
+def test_a_tested_run_under_load_is_named(capsys, tmp_path):
+    """The verdict stands, and the warning gives the peak and its limit."""
+    loaded = run(12.0, load={"start": 0.1, "end": 0.1, "peak": 0.95})
+    at_the_limits = run(12.0, load={"start": 0.1, "end": 0.1, "peak": 0.25},
+                        gpu_busy_pct={"start": 1, "end": 1, "peak": 20})
+    code, result = bisect(capsys, tmp_path, [at_the_limits, loaded, run(12.0)], *OPAQUE, "--bad-above", "10")
+    assert code == 1
+    assert [(w["code"], w["message"]) for w in result["warnings"]] == [
+        ("under_load", "tested-2: the run was taken under load, so other work may have slowed it: "
+                       "load.peak 0.95, above 0.25")]

@@ -8,7 +8,8 @@
 # beside the launcher, not beside the link. A symlink loop never gets
 # here: the system refuses to start the file. exec hands the process over
 # to Python: signals reach the analyser and its exit code is the
-# launcher's. Without python3 on PATH, the shell exits 127.
+# launcher's. With no python3 or no analyser it exits 128, which stops a
+# git bisect run: that reads 1 to 127, but for 125, as a bad commit.
 
 self=$0
 while [ -L "$self" ]; do
@@ -22,11 +23,14 @@ done
 here=$(dirname "$self")
 analyser=$here/frameledger.pyz
 [ -e "$analyser" ] || analyser=$here/../src/frameledger
-# Neither: the launcher was copied away from the analyser. 127, as for a
-# missing python3, so git bisect run never reads it as a verdict.
+# Neither: the launcher was copied away from the analyser.
 if [ ! -e "$analyser" ]; then
     echo "frameledger: no frameledger.pyz beside $here; link this launcher, do not copy it" >&2
-    exit 127
+    exit 128
+fi
+if ! command -v python3 >/dev/null; then
+    echo "frameledger: no python3 on PATH; it needs Python 3.10 or newer" >&2
+    exit 128
 fi
 
 exec python3 -I "$analyser" "$@"

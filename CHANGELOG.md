@@ -23,6 +23,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   pairs repeats in the order given, and the new warning `same_side_first`
   says when the runs took turns but one build ran first in every
   pair (FLED-0161, asked by DOOM Ants).
+- `bisect` and `budget` warn, as `under_load`, when a run they judge was
+  taken while other programs kept the CPU or GPU busy, above `compare`'s
+  default limits. No verdict changes (FLED-0168).
 - `report` counts hitches: frames that took over 1.5 times the median of
   the frames around them, as `explain` finds slow frames. For each segment
   kind it gives how many, how many in 1000, their share of the time, and
@@ -182,6 +185,17 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   top pass for an imported run, as `report` does.
 - A budget line with a quote never closed is refused, and several
   tracebacks on extreme numbers are now sentences.
+
+- `frameledger_gpu.h` counts the run's own GPU work as another program's in
+  fewer cases: its first window begins at the first `fled_gpu_close`, not
+  before `fled_gpu_start`'s scans, so `fled_gpu_tick` now returns 1 until
+  then; a compositor holding many files leaves room for the engine's; and
+  running out of file descriptors no longer reads as no work. With
+  `own_root` 0, a child process now counts as another program, as the spec
+  says.
+- The launchers exit 128, not 127 or 9009, when they cannot find the
+  analyser, and the Linux one when there is no `python3`, so `git bisect
+  run` stops instead of reading a bad commit.
 
 - An inconclusive `compare` no longer says to re-run with more runs a
   set. A measure is noisy when the change is within the runs' range, and

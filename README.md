@@ -172,8 +172,8 @@ $dir = "C:\tools\frameledger"   # the folder you unpacked into
 ```
 
 The Windows launcher uses the `py` launcher when it is installed, and
-`python` otherwise. Exit 9009 means it found no real Python, or no
-analyser beside it; the message says which. Ctrl+C stops the analyser,
+`python` otherwise. Exit 9009 means it found no real Python, and
+128 no analyser beside it. Ctrl+C stops the analyser,
 then `cmd` asks "Terminate batch job (Y/N)?"; either answer is fine.
 `cmd` may split an argument holding `&`, `|`, `<`, `>` or `^`, so keep
 those characters out of run file names.
