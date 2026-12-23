@@ -311,3 +311,64 @@ def test_report_says_imported(capsys, tmp_path):
     assert "imported from PresentMon" not in " ".join(out["summary"])
     assert {entry["name"] for entry in out["result"]["passes"]} == {"cpu_remainder", "gpu_remainder"}
     assert all(frame["top_pass"] is not None for frame in out["result"]["worst_frames"])  # so None above is the rule
+
+
+# Review findings A10 to A16
+
+def test_an_unclosed_quote_is_refused(capsys, tmp_path):
+    columns = [*(name for name in COLUMNS if name != "Extra"), "Extra"]  # nothing after it to miss
+    text = capture_text(frames(3), columns).replace(",x\n", ',"x\n', 1)
+    code, _, err = imported(capsys, tmp_path, text, *EVERY_FACT)
+    assert code == 3 and "not CSV" in err
+
+
+def test_a_column_line_past_csvs_limit_is_refused(capsys, tmp_path):
+    code, _, err = imported(capsys, tmp_path, "a" * 131_073 + "\n")
+    assert code == 3 and "column line is not CSV" in err
+
+
+@pytest.mark.parametrize("column", ["MsCPUBusy", "MsBetweenPresents"])
+@pytest.mark.parametrize("number", ["1e1000000", "1e9999999999999999999"])
+def test_a_number_past_decimals_range_is_refused(capsys, tmp_path, column, number):
+    presents = frames(3)
+    presents[1][column] = number
+    code, _, err = imported(capsys, tmp_path, capture_text(presents), *EVERY_FACT)
+    assert code == 3 and column in err
+
+
+def test_a_row_of_empty_fields_is_not_a_blank_line(capsys, tmp_path):
+    lines = capture_text(frames(2)).split("\n")
+    lines.insert(2, "," * (len(COLUMNS) - 1))
+    code, _, _ = imported(capsys, tmp_path, "\n".join(lines), *EVERY_FACT)
+    assert code == 3
+
+
+def test_unpadded_dates_are_read_and_their_order_checked(capsys, tmp_path):
+    presents = frames(2)
+    presents[0]["CPUStartDateTime"] = "2026-1-5 9:03:02.0Z"
+    presents[1]["CPUStartDateTime"] = "2026-1-5 9:03:01.0Z"
+    code, out, _ = imported(capsys, tmp_path, capture_text(presents))
+    assert code == 0, out
+    assert warned(out, "start_out_of_order")
+    assert ledger.read(str(tmp_path / "run.csv")).header["started_utc"] == "2026-01-05T09:03:02.0Z"
+
+
+def test_a_start_that_does_not_read_is_said(capsys, tmp_path):
+    presents = frames(3)
+    presents[1]["CPUStartDateTime"] = "later"
+    code, out, _ = imported(capsys, tmp_path, capture_text(presents))
+    assert code == 0, out
+    assert "1 start did not read, so its order was not checked." in out["summary"]
+
+
+def test_offset_minutes_above_59_are_refused(capsys, tmp_path):
+    presents = frames(2, CPUStartDateTime="2026-01-05T09:00:00+01:75")
+    code, _, err = imported(capsys, tmp_path, capture_text(presents))
+    assert code == 3 and "not a real date and time" in err
+
+
+def test_a_year_below_1000_keeps_four_digits(capsys, tmp_path):
+    presents = frames(2, CPUStartDateTime="0999-01-01T00:00:00Z")
+    code, out, _ = imported(capsys, tmp_path, capture_text(presents))
+    assert code == 0, out
+    assert ledger.read(str(tmp_path / "run.csv")).header["started_utc"] == "0999-01-01T00:00:00Z"

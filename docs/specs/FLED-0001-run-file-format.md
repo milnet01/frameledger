@@ -2814,7 +2814,8 @@ engines).
 
 **What it reads.** PresentMon 2's CSV with its default metrics. The
 capture is UTF-8 CSV, LF or CRLF, a byte-order mark at its start
-skipped, with a column line first. Columns are found by name, so their
+skipped, with a column line first. A line with no field, or one blank
+field, is skipped; a quote never closed is exit 3. Columns are found by name, so their
 order and any extra columns do not matter. It needs `Application`,
 `ProcessID`, `SwapChainAddress`, `MsBetweenPresents` and `MsCPUBusy`.
 `MsGPUBusy`, `DisplayedTime`, `PresentRuntime`, `SyncInterval`,
@@ -2855,7 +2856,8 @@ order is what pairs a row with the one before it, and the file holds
 presents in that order. A re-sort could pair the wrong two frames
 (DOOM Ants). **A start value lower than the row before it is warned
 as `start_out_of_order`**, naming both lines, and the rows stay in file
-order. PresentMon's documentation does not say its rows are in start
+order. A start that does not read is left out of that check, and the
+summary counts them. PresentMon's documentation does not say its rows are in start
 order, so a refusal could leave a real capture with no way through.
 Tick and second values compare as numbers. `CPUStartDateTime`
 values compare as times after conversion to UTC, never as text. Without a start column, order is not checked,
@@ -2919,7 +2921,7 @@ and the summary says so.
 | `tool` | `{"name": "PresentMon", "version": V}`, `V` from `--presentmon-version`, or `"unknown"` |
 | `api` | `PresentRuntime`, lower-cased, when every kept row has one value, not empty or `NA`; otherwise a stand-in |
 | `vsync` | true when every kept row's `SyncInterval` is above 0, false when every one is 0; otherwise, or with no `SyncInterval` column, a stand-in |
-| `started_utc` | `--started`, or the first frame's `CPUStartDateTime` when it reads as `YYYY-MM-DDTHH:MM:SS`, an optional fraction, then `Z` or a UTC offset; turned to UTC, the fraction kept to at most 20 digits as § 4.2 allows |
+| `started_utc` | `--started`, or the first frame's `CPUStartDateTime` when it reads as `YYYY-MM-DDTHH:MM:SS` (month, day and hour may be one digit), an optional fraction, then `Z` or a UTC offset (its minutes at most 59); turned to UTC, the fraction kept to at most 20 digits as § 4.2 allows |
 | `inputs` | `[]`, which § 4.2 warns on |
 | `unknown` | every field that holds a stand-in |
 

@@ -41,7 +41,8 @@ NO_VALUE = ("", "NA")  # what PresentMon writes in a column with nothing to say
 # other value, one PresentMon adds later included, is a generated frame (§ 4.18).
 APPLICATION = "Application"
 # CPUStartDateTime: a date, a time, an optional fraction, an optional zone.
-DATE_TIME = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]+))?"
+# The month, day and hour may be one digit.
+DATE_TIME = re.compile(r"([0-9]{4}-[0-9]{1,2}-[0-9]{1,2})[T ]([0-9]{1,2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]+))?"
                        r"(Z|[+-][0-9]{2}:[0-9]{2})?")
 # § 4.18's stand-ins: what a required field holds when nothing says its value.
 # Each key must be in ledger.UNKNOWABLE: _header lists the unknown ones in its order.
@@ -131,8 +132,12 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
         text = data.removeprefix(ledger.BOM).decode("utf-8")  # whole, as a quoted field may hold a line end
     except UnicodeDecodeError:
         raise ledger.LedgerError("the capture is not UTF-8 text", capture) from None
-    reader = csv.reader(io.StringIO(text, newline=""))
-    names = next(reader, None)
+    reader = csv.reader(io.StringIO(text, newline=""), strict=True)  # an unclosed quote takes the rows after it
+    try:
+        names = next(reader, None)
+    except csv.Error as error:
+        raise ledger.LedgerError(f"the column line is not CSV the import can read ({error})", capture,
+                                 reader.line_num) from None
     if not names:
         raise ledger.LedgerError("the capture is empty; its first line must name its columns", capture)
     names = [name.strip() for name in names]
@@ -151,7 +156,7 @@ def _read_capture(data: bytes, capture: str) -> tuple[set[str], list[_Row]]:
     rows = []
     try:
         for fields in reader:
-            if not any(field.strip() for field in fields):
+            if not fields or (len(fields) == 1 and not fields[0].strip()):
                 continue  # a blank line
             if len(fields) != len(names):
                 raise ledger.LedgerError(f"the row has {len(fields)} fields and the column line {len(names)}",
@@ -206,22 +211,28 @@ def _start_order(rows: list[_Row], columns: set[str]) -> tuple[list[ledger.Notic
         return [], ["The capture has no start column, so the order of its rows was not checked."]
     read = _date_time if column == "CPUStartDateTime" else _number
     back = []  # (the row before, the row whose start is lower)
+    unread = 0
     previous = None  # (start, row) of the last row whose start reads
     for row in rows:
         start = read(row.get(column))
         if start is None:
+            unread += 1
             continue
         if previous is not None and start < previous[0]:
             back.append((previous[1], row))
         previous = (start, row)
+    said = []
+    if unread:
+        said = [f"{unread} {'start' if unread == 1 else 'starts'} did not read, so "
+                f"{'its' if unread == 1 else 'their'} order was not checked."]
     if not back:
-        return [], []
+        return [], said
     before, after = back[0]
     more = f", and {len(back) - 1} more starts go back" if len(back) > 1 else ""
     late = quoting.quoted(after.get(column), quoting.LONG_QUOTE)
     early = quoting.quoted(before.get(column), quoting.LONG_QUOTE)
     return [ledger.Notice("start_out_of_order", f"line {after.line}'s {column} ({late}) is before line "
-                          f"{before.line}'s ({early}){more}; the rows are kept in file order")], []
+                          f"{before.line}'s ({early}){more}; the rows are kept in file order")], said
 
 
 def _number(text: str | None) -> Decimal | None:
@@ -261,6 +272,8 @@ def _parse_date_time(text: str) -> tuple[datetime, str, bool] | None:
     except ValueError:
         return None
     if zone and zone != "Z":
+        if int(zone[4:6]) > 59:  # timedelta would carry it into the hours
+            return None
         sign = 1 if zone[0] == "+" else -1
         offset = timedelta(hours=int(zone[1:3]), minutes=int(zone[4:6]))
         try:
@@ -326,7 +339,7 @@ def _started(rows: list[_Row], columns: set[str], started: str | None, capture: 
         raise ledger.LedgerError(f"the capture {said}, so the run's start in UTC is unknown; give --started",
                                  capture)
     moment, fraction, _ = parsed
-    return f"{moment:%Y-%m-%dT%H:%M:%S}{'.' + fraction if fraction else ''}Z"
+    return f"{moment.isoformat(timespec='seconds')}{'.' + fraction if fraction else ''}Z"  # %Y drops a year's zeros
 
 
 def _run_lines(rows: list[_Row], columns: set[str], header: dict,
@@ -372,12 +385,17 @@ def _run_lines(rows: list[_Row], columns: set[str], header: dict,
 def _value(row: _Row, column: str, capture: str) -> Decimal | None:
     """The column's value in thousandths, rounded half away from zero from
     its decimal text; None when it is not a number."""
-    number = _number(row.get(column))
+    text = row.get(column)
+    number = _number(text)
     if number is None:
-        return None
+        if text is None or not NUMBER.fullmatch(text):
+            return None
+        raise ledger.LedgerError(f"{column} is {quoting.quoted(text)}, a number the import cannot hold",
+                                 capture, row.line)
     # The size is checked before and after rounding: quantize raises on a
     # number too long for Decimal's precision, and 999999999.9996 rounds up.
-    value = None if abs(number) >= TOO_LARGE else number.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
+    # copy_abs rounds nothing, where abs() overflows on an exponent past the context's.
+    value = None if number.copy_abs() >= TOO_LARGE else number.quantize(THOUSANDTH, rounding=ROUND_HALF_UP)
     if value is None or abs(value) >= TOO_LARGE:
         raise ledger.LedgerError(f"{column} is {quoting.quoted(row.get(column))}, and a run holds values below "
                                  "1000000000 ms", capture, row.line)
