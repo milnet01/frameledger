@@ -24,6 +24,7 @@ import generated
 import ledger
 import quoting
 import run_report
+import settling
 import stats
 import trust
 import warmup
@@ -77,10 +78,12 @@ LACKS_NAMED = "none of its runs has a named measure"
 
 
 class Floors(NamedTuple):
-    """The smallest change that counts: --min-ms, --min-mb and --min-pct."""
+    """What counts as a change: the smallest one, --min-ms, --min-mb and
+    --min-pct, and whether a noisy measure gets --settle's second look."""
     min_ms: Decimal
     min_mb: Decimal
     min_pct: Decimal
+    settle: bool = False
 
     def minimum(self, category: str) -> Decimal:
         """The absolute floor, in the unit of a measure of `category`."""
@@ -237,6 +240,8 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     runs = named_set("old", called["old"], old) + named_set("new", called["new"], new)
     for r in runs:
         run_report.refuse_breaches(r.run)
+    if floors.settle:
+        refuse_too_many_to_settle(max(len(old), len(new)))
     override_list = [{"field": f, "reason": r} for f, r in overrides.items()]
     summary = overrides_sentences(override_list)
     if named_measures:
@@ -762,6 +767,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
     absent = _absent(per_run, named_measures)
     tick = largest_tick(runs)
     measures, unmatched, run_warnings = [], [], []
+    noisy = []  # (entry, old, new, floor) of each measure the first look leaves noisy
     # In kind order, which a set does not keep, so the run warnings come in it.
     for measure in sorted(set().union(*per_run), key=lambda m: run_report.kind_order(m.kind)):
         if not named_measures and (measure.category, measure.name) in {("frame", n) for n in NAMED_FRAME_NAMES}:
@@ -792,13 +798,56 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
                              for r, values, median in zip(runs, per_run, medians, strict=True)
                              if MIN_FAR_BELOW * values[measure].value < median]
         measures.append(judged)
+        if judged["verdict"] == "noisy":
+            noisy.append((judged, old, new, floor))
         if (is_judged_wall(measure.category, measure.name, measure.statistic, step3_statistic)
                 and judged["verdict"] == "noisy"):
             run_warnings += [_outlier_notice(judged, called[label],
-                                             [(name, taken.value) for name, taken in sets[label]], floor)
+                                             [(name, taken.value) for name, taken in sets[label]], floor,
+                                             floors.settle)
                              for label in ("old", "new")]
+    if floors.settle:
+        for judged, old, new, floor in noisy:
+            _look_again(judged, old, new, floor, len(noisy))
     return (sorted(measures, key=_rank), sorted(unmatched, key=_rank), absent,
             [notice for notice in run_warnings if notice is not None])
+
+
+def refuse_too_many_to_settle(runs: int) -> None:
+    """§ 4.26: the counting grows with the cube of a set's runs."""
+    if runs > settling.MOST_RUNS:
+        raise ledger.LedgerError(f"--settle takes at most {settling.MOST_RUNS} runs a set")
+
+
+def _look_again(judged: dict, old: list[int], new: list[int], floor: Fraction, looks: int) -> None:
+    """§ 4.26: give a noisy entry its `second_look`, and the verdict that
+    look reaches."""
+    look = settling.second_look(old, new, centre(new) - centre(old), floor, looks)
+    judged["verdict"] = MEM_VERDICTS.get(look.verdict, look.verdict) if judged["category"] == "mem" else look.verdict
+    judged["second_look"] = {
+        "low": None if look.low is None else look.low / 1000,
+        "high": None if look.high is None else look.high / 1000,
+        "looks": looks, "fewest_runs": look.fewest_runs, "runs_needed": look.runs_needed}
+
+
+def noisy_advice(measure: dict) -> str:
+    """What would settle a noisy entry, as a clause. More runs widen the
+    range the first look asks a change to pass, so they never help it
+    (FLED-0054); they do sharpen the second look."""
+    look = measure.get("second_look")
+    if look is None:
+        return "more runs will not settle it, but steadier runs or --settle may"
+    if look["low"] is None:
+        return (f"the second look needs at least {look['fewest_runs']} runs in each set to judge "
+                f"{run_report.counted(look['looks'], 'noisy measure')}"
+                + (", or name fewer with --measure" if look["looks"] > 1 else ""))
+    if look["runs_needed"] is None:
+        if measure["change"]:  # outside its own range
+            return "the runs fall into groups, which more runs would not settle, so steady the runs instead"
+        return "with no change seen and no smallest change set, no number of runs would settle it"
+    if look["runs_needed"] > settling.MOST_RUNS:
+        return f"it would take more than {settling.MOST_RUNS} runs a set to settle, so steady the runs instead"
+    return f"fresh sets of about {look['runs_needed']} runs each may settle it"
 
 
 def _min_notice(measure: Measure, run: str, least: int, median: int) -> ledger.Notice:
@@ -813,13 +862,14 @@ def _min_notice(measure: Measure, run: str, least: int, median: int) -> ledger.N
 
 
 def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]],
-                    floor: Fraction) -> ledger.Notice | None:
+                    floor: Fraction, settle: bool = False) -> ledger.Notice | None:
     """§ 4.10's `outlier_run` for one set of a noisy frame/wall statistic,
     the one step 3 judges, or
     None: the set's highest or lowest run, when the set's range is at
     least the floor and under half as wide without that run. `wall` is the
     judged measure; `named_values` holds each run's name and value, in
-    thousandths.
+    thousandths. Under `settle` it does not say to re-run that one:
+    § 4.26 holds for sets taken whole.
 
     In a set of three or more, no more than one run can be it. The range
     without the top run and the range without the bottom run together
@@ -839,7 +889,8 @@ def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]]
             return ledger.Notice(
                 "outlier_run",
                 f"{name} stands apart from the other {called} runs: its {_label(wall)} is {value / 1000:.3f} ms "
-                f"and theirs lie from {lowest / 1000:.3f} to {highest / 1000:.3f} ms; re-run it")
+                f"and theirs lie from {lowest / 1000:.3f} to {highest / 1000:.3f} ms; "
+                + ("steady the runs before a fresh set" if settle else "re-run it"))
     return None
 
 
@@ -996,7 +1047,7 @@ def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], sk
     if noisy_walls:
         noisy = noisy_walls[0]
         reason = (f"{_label(noisy)} moved {noisy['change']:+.3f} ms, within the runs' spread of "
-                  f"{noisy['spread']:.3f} ms; re-run with more runs a set")
+                  f"{noisy['spread']:.3f} ms; {noisy_advice(noisy)}")
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     if not measures:  # step 3's second half (UT Ants): never pass by judging nothing
         # Each name once, though unmatched lists it per kind, depth and statistic.
@@ -1085,9 +1136,11 @@ def _worse_sentence(opening: str, word: str, measures: list[dict]) -> str:
     """Names the largest change among `measures`, all in one unit."""
     worst = worst_of(measures)
     unit = worst["unit"]
+    look = worst.get("second_look")
+    why = (f"beyond the runs' spread of {worst['spread']:.3f} {unit}" if look is None else
+           f"which the second look puts between {look['low']:.3f} and {look['high']:.3f} {unit}")
     return (f"{opening}: {run_report.counted(len(measures), 'measure')} got {word}; the largest is "
-            f"{_label(worst)}, up {worst['change']:.3f} {unit}{_pct(worst)}, beyond the runs' spread of "
-            f"{worst['spread']:.3f} {unit}.")
+            f"{_label(worst)}, up {worst['change']:.3f} {unit}{_pct(worst)}, {why}.")
 
 
 def _wall_sentences(measures: list[dict]) -> list[str]:
@@ -1097,7 +1150,8 @@ def _wall_sentences(measures: list[dict]) -> list[str]:
     for m in measures:
         if (m["category"], m["name"], m["statistic"]) != ("frame", "wall", "median"):
             continue
-        uncalled = m["verdict"] in ("unchanged", "noisy") and m["smallest_change"]
+        # The first look's: --settle may call a smaller one.
+        uncalled = m["verdict"] in ("unchanged", "noisy") and m["smallest_change"] and "second_look" not in m
         # Rounded up, as render.py's table rounds it: an uncalled change never prints as large.
         smallest = Decimal(str(m["smallest_change"] or 0)).quantize(Decimal("0.001"), ROUND_CEILING)
         limit = f"; a change above {smallest} ms would have been called" if uncalled else ""

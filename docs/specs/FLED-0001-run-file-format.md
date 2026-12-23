@@ -1411,7 +1411,7 @@ A `mem` measure has no speed, so its `slower` is `larger` and its
 UT Ants and DOOM Ants) is the larger of the spread and the floor. A
 change equal to the spread is not called; one above it and equal to the
 floor is. By the table it is always the floor on an `unchanged` measure
-and the spread on a `noisy` one. So the text gives an `unchanged`
+and the spread on a `noisy` one, § 4.26's second look apart. So the text gives an `unchanged`
 measure's spread beside it: a spread far under the floor means a lower
 floor would find smaller changes. It decides no verdict. It is read from
 these runs' own scatter, so it is no promise: a real slowdown of about
@@ -1463,8 +1463,9 @@ weighs one `slower` among them.
 3. `inconclusive` (exit 2) when the `frame/wall` median, or its min
    as above, is `noisy` in
    any segment kind with at least 100 frames with a `frame/wall` in
-   every run (§ 4.9's `too_few_frames` bound): re-run with more runs a
-   set. A shorter kind, such as a loading stretch, is noisy almost
+   every run (§ 4.9's `too_few_frames` bound). More runs a set do not
+   help, since a range only widens as runs are added: steadier runs do,
+   or `--settle` (§ 4.26). A shorter kind, such as a loading stretch, is noisy almost
    every time; the summary names the kinds this step skipped
    (Vestige). When every kind is that short, as in a phase workload
    (§ 4.4), none is skipped, and the summary says so (FLED-0137). The
@@ -3729,6 +3730,99 @@ its sides, so a slow drift does not land on the last step. Under
 `measures_asked` (`--measure`'s names) and § 4.16's floors, limits and
 `all_frames`. A figure no compare gives is null. The text gives one table a
 measure, and its opening sentences name five measures at most.
+
+### 4.26 A second look at a noisy measure
+
+FLED-0054 builds this. § 4.10 calls a change above the runs' range, and
+a range only widens as runs are added, so more runs make `noisy`
+likelier. Agreed with the three engines 2026-12-23; off by default, so no
+gate changes its answer unasked.
+
+```
+compare, alternate: [--settle]
+```
+
+With it, each compare, a scene's, a variant's or a step's included, looks
+again at every measure § 4.10's table leaves `noisy`. Every other verdict
+stands. For one measure:
+
+- **The differences** are each new run's value less each old run's.
+- **The range** is what is left when, from each end, as many are dropped
+  as chance could put there: the exact Mann-Whitney count, in integers,
+  at 1 in 200 an end. It holds the change with 99% confidence.
+- **The confidence is shared** over the noisy measures of that compare:
+  with *k* of them, 1 in 200·*k* an end (UT Ants). Scenes, variants and
+  steps are not corrected for, as under § 4.10.
+
+| Verdict | When |
+|---|---|
+| `slower` | the range is above 0, and the change is at least the floor |
+| `faster` | the range is below 0, and minus the change is at least the floor |
+| `unchanged` | the range is inside the floor on both sides |
+| `noisy` | otherwise; or too few runs for a range; or a change outside its range |
+
+The change is a difference of medians, so it can lie outside the range
+where the runs fall into groups, such as two clock speeds. More runs
+would not mend that, and the reason says so.
+
+The verdict stands wherever § 4.10's would, in the exit code too. A mem
+measure's words are § 4.10's. The change, spread, floor and
+`smallest_change` stay the first look's, so the text gives no smallest
+change for a measure looked at again. `outlier_run` stays too, but its
+advice is to steady the runs: re-running one alone breaks a set.
+
+**The fewest runs** a set that give a range are 5 for one noisy measure,
+6 for two, 7 for five and 8 for twenty. Fewer decide nothing, and the
+reason says how many are needed, or to name fewer measures (Vestige).
+Every noisy measure of a compare counts, shown or not, so `--varies`
+gains from `--measure frame/wall:median`. Unequal sets can give a range
+with fewer in one: 3 runs against 20 do.
+
+**The runs needed**, for a measure still `noisy`: *n*·(half the range ÷
+the gap)²·7/4, rounded up and at least one more than *n*, the larger
+set's runs. The gap is from the change to 0, or to the floor for a
+change under it. The 7/4 settles it about 4 times in 5, not half the
+time, were the change seen the real one. The reason gives it, or says it
+is over 100, `alternate`'s most.
+
+**How well it works.** Simulated 2026-12-23 for one measure, normal
+noise with a standard deviation of 3%, the default 3% floor; refute by
+simulating it. How often each look calls a real slowdown `slower`:
+
+| Runs a set | 6%, first look | 6%, second | 9%, first look | 9%, second |
+|---|---|---|---|---|
+| 5 | 23% | 41% | 58% | 81% |
+| 8 | 7% | 75% | 39% | 99% |
+| 12 | 1% | 95% | 20% | 100% |
+| 20 | 0% | 100% | 5% | 100% |
+
+- With no change, 5 runs or more a set are called `slower` or `faster`
+  under 1% of the time, where both sets scatter alike. Where they do
+  not, it can be more: 6% for 5 scattered runs against 20 steady ones, as
+  a baseline file can give, and 2% for 12 against 12 at 8% and 1% noise.
+- **Adding runs until a verdict comes breaks that**: looking at 5, 8 and
+  12 runs calls a false change 1.5% of the time, and at 3, 5, 7 and so
+  on to 29, 6.8%. So the text says to pick the number first and take
+  fresh sets (the three engines), and `alternate` does not add runs.
+- Fresh sets of the runs needed, estimated from 5 noisy runs a set,
+  settled 81% of the time with no real change, 82% at 4.5% and 94% at
+  6%. Near the floor they seldom do: 23% at 2% and 42% at 3%. So the
+  reason says they may settle it, not that they will.
+
+It assumes sets run in turn; `not_interleaved` warns where they were
+not (DOOM Ants).
+
+**What is said.** One opening sentence says what the second look is,
+after any overrides. A `slower` or `larger` it finds is worded by its
+range, not by the spread. A plain compare's text lists every measure
+looked at in a table; a scene's, a variant's and a step's ranges are in
+`--json`. More than 100 runs a set is exit 3, since the counting grows
+with their cube; `alternate` refuses such a baseline before any run.
+
+**The result**: such a measure gains `second_look`: `low` and `high`,
+the range, null with too few runs; `looks`, *k*; `fewest_runs`; and
+`runs_needed`, null when settled, without a range, with no gap, or with
+the change outside its range.
 
 ## 5. Invariants
 
@@ -6261,7 +6355,8 @@ breaks.
   `cpu_span` that shrank adds time, or a missing one counts 0.
 - **INV-168** — A compare's measure gives as `smallest_change` the larger
   of its spread and its floor, null for a `too_few` one. The text says it
-  of an `unchanged` or `noisy` `frame/wall` median, unless it is 0, and
+  of an `unchanged` or `noisy` `frame/wall` median, unless it is 0 or `--settle` looked
+  again, and
   lists the unchanged measures with it and their spread, 20 a unit. The
   text rounds it up.
   *Test:* `tests/test_compare.py::test_smallest_change`: with a floor of
@@ -6379,6 +6474,47 @@ breaks.
   `test_alternate_names_the_step_whose_command_has_no_place_for_a_file`.
   *Breaks when:* drift lands on the last step, or runs start before a
   mistake in the command is found.
+- **INV-176** — An inconclusive compare never says that more runs would
+  settle § 4.10's own verdict.
+  *Test:* `tests/test_settle.py::test_more_runs_are_never_advised_without_settle`.
+  *Breaks when:* a reader adds runs, and the range only widens.
+- **INV-177** — `--settle` looks again at each `noisy` measure and at no
+  other, by § 4.26's table: exact counts, the confidence shared.
+  *Test:* `tests/test_settle.py::test_the_second_look_judges_a_noisy_measure`:
+  one run of ten apart from the rest.
+  `test_a_change_under_the_floor_is_never_called`,
+  `test_only_a_noisy_measure_is_looked_at_again`,
+  `test_memory_is_larger_or_smaller`,
+  `test_the_confidence_is_shared_over_the_noisy_measures`,
+  `test_the_edges_of_the_table`,
+  `test_runs_in_two_groups_are_never_settled`,
+  `test_the_counts_are_exact` and
+  `test_the_ends_dropped_are_the_published_ones`:
+  every order listed out, and the printed table.
+  *Breaks when:* a change under the floor is called, five runs decide two
+  measures, or a verdict the first look reached moves.
+- **INV-178** — A measure still `noisy` says how many runs would settle
+  it, that there are too few for a range, or that no practical number
+  would; one settled is worded by its range. Neither is given the first
+  look's smallest change.
+  *Test:* `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`,
+  `test_a_measure_still_noisy_says_what_would_settle_it`,
+  `test_the_runs_needed`,
+  `test_the_runs_needed_count_from_the_larger_set`,
+  `test_too_few_runs_for_several_measures_says_name_fewer`,
+  `test_what_the_first_look_says_is_not_said_of_the_second`,
+  `test_the_table_says_what_a_noisy_measure_needs` and
+  `test_the_text_tables_the_second_look`.
+  *Breaks when:* a change within the spread is said to be beyond it.
+- **INV-179** — `--settle` reaches scenes, variants and steps; one
+  sentence says what it assumes; over 100 runs a set is refused.
+  *Test:* `tests/test_settle.py::test_the_opening_says_what_settle_does`,
+  `test_scenes_and_variants_are_looked_at_again`,
+  `test_a_steps_noise_is_settled_or_says_what_would`,
+  `test_a_set_past_the_most_runs_is_refused`,
+  `test_a_baseline_past_the_most_runs_is_refused_before_any_run` and
+  `test_the_help_reads_as_written`.
+  *Breaks when:* a mode takes the flag and ignores it.
 
 ## 6. Failure modes
 
@@ -6465,6 +6601,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0148: INV-169.
 - FLED-0153: INV-170.
 - FLED-0158: INV-171 to INV-175.
+- FLED-0054: INV-176 to INV-179.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6703,6 +6840,10 @@ it on each release they pin.
 | INV-173 | `tests/test_stepping.py::test_a_header_field_is_checked_as_a_number`, `tests/test_stepping.py::test_a_header_that_disagrees_is_refused`, `tests/test_stepping.py::test_a_label_is_said_to_be_unchecked`, `tests/test_stepping.py::test_other_fields_that_differ_need_an_override`, `tests/test_stepping.py::test_a_long_header_value_can_be_named`, `tests/test_stepping.py::test_a_header_that_does_not_know_the_setting_is_refused`, `tests/test_stepping.py::test_an_override_used_by_one_step_is_not_unused`, `tests/test_stepping.py::test_nothing_is_worked_out_across_a_refused_step` |
 | INV-174 | `tests/test_stepping.py::test_vsync_is_warned_of_where_the_wall_is_judged`, `tests/test_stepping.py::test_a_warning_about_a_shared_step_is_given_once`, `tests/test_stepping.py::test_steps_taken_as_blocks_are_named` |
 | INV-175 | `tests/test_stepping.py::test_setup_errors`, `tests/test_stepping.py::test_alternate_runs_the_steps_forwards_then_backwards`, `tests/test_stepping.py::test_alternate_names_the_step_whose_command_has_no_place_for_a_file` |
+| INV-176 | `tests/test_settle.py::test_more_runs_are_never_advised_without_settle` |
+| INV-177 | `tests/test_settle.py::test_the_second_look_judges_a_noisy_measure`, `tests/test_settle.py::test_a_change_under_the_floor_is_never_called`, `tests/test_settle.py::test_only_a_noisy_measure_is_looked_at_again`, `tests/test_settle.py::test_memory_is_larger_or_smaller`, `tests/test_settle.py::test_the_confidence_is_shared_over_the_noisy_measures`, `tests/test_settle.py::test_the_edges_of_the_table`, `tests/test_settle.py::test_runs_in_two_groups_are_never_settled`, `tests/test_settle.py::test_the_counts_are_exact`, `tests/test_settle.py::test_the_ends_dropped_are_the_published_ones` |
+| INV-178 | `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`, `tests/test_settle.py::test_a_measure_still_noisy_says_what_would_settle_it`, `tests/test_settle.py::test_the_runs_needed`, `tests/test_settle.py::test_the_runs_needed_count_from_the_larger_set`, `tests/test_settle.py::test_too_few_runs_for_several_measures_says_name_fewer`, `tests/test_settle.py::test_what_the_first_look_says_is_not_said_of_the_second`, `tests/test_settle.py::test_the_table_says_what_a_noisy_measure_needs`, `tests/test_settle.py::test_the_text_tables_the_second_look` |
+| INV-179 | `tests/test_settle.py::test_the_opening_says_what_settle_does`, `tests/test_settle.py::test_scenes_and_variants_are_looked_at_again`, `tests/test_settle.py::test_a_steps_noise_is_settled_or_says_what_would`, `tests/test_settle.py::test_a_set_past_the_most_runs_is_refused`, `tests/test_settle.py::test_a_baseline_past_the_most_runs_is_refused_before_any_run`, `tests/test_settle.py::test_the_help_reads_as_written` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
@@ -6728,6 +6869,8 @@ it on each release they pin.
   its module, `explain.py`.
 - `docs/design.md`, `README.md` and `docs/guide.md` name `--varies`
   (§ 4.25); design.md names its module, `stepping.py`.
+- `docs/design.md` and `docs/guide.md` name `--settle` (§ 4.26);
+  design.md names its module, `settling.py`.
 
 ## 12. Cold-eyes loop log
 

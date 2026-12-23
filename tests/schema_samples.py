@@ -523,6 +523,13 @@ def _compare_noisy(f: Folder) -> list[str]:
     return compare_args(runs(f, "old", old), runs(f, "new", new, 1))
 
 
+def _compare_settle(f: Folder) -> list[str]:
+    """Ten runs a set: frame/wall settled past one stray run, gpu/opaque still noisy."""
+    old = [Taken(10.0 + i / 4, {"wall": 18.0 if i == 9 else 16.0}) for i in range(10)]
+    new = [Taken(10.5 + i / 4, {"wall": 17.0}) for i in range(10)]
+    return [*compare_args(runs(f, "old", old), runs(f, "new", new, 1)), "--settle"]
+
+
 def _compare_measure(f: Folder) -> list[str]:
     return [*compare_args(runs(f, "old", SAME), runs(f, "new", SLOWER, 1)), "--measure", "gpu/opaque"]
 
@@ -649,6 +656,10 @@ COMPARES = [
            _compare_pass_pass),
     Sample("compare-noisy", "compare", "plain", "verdict inconclusive on a noisy frame/wall; outlier_run",
            _compare_noisy),
+    Sample("compare-settle", "compare", "plain", "--settle: second_look settled, and with runs_needed",
+           _compare_settle),
+    Sample("compare-settle-few", "compare", "plain", "--settle on too few runs: low, high and runs_needed null",
+           lambda f: [*_compare_noisy(f), "--settle"]),
     Sample("compare-measure", "compare", "plain", "--measure: named_measures non-empty, the unmatched list",
            _compare_measure),
     Sample("compare-measure-p99-few", "compare", "plain", "--measure NAME:p99 on short runs: too_few, suffixed true",

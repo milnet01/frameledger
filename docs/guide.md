@@ -1119,7 +1119,7 @@ Reading it:
   `cpu_span` copy is judged as well, and the 99th percentile of five
   repeats is the slowest one.
 - With only `frame/wall:min` named, a noisy min makes the compare
-  inconclusive, exit 2: give each build more runs. Name bare
+  inconclusive, exit 2: `--settle`, below, may settle it. Name bare
   `frame/wall` as well, and its median decides that instead.
 - Each run's value shows its median beside its min: a run whose best
   repeat took 5000 ms and whose middle one 5100 ms shows
@@ -1197,9 +1197,38 @@ the floor, the larger of `--min-ms` (`--min-mb` for memory) and
 `--min-pct` percent of the old value; for a GPU pass, never finer than
 the GPU's clock. To find smaller changes, lower those flags. That
 helps while `spread`, how far the runs of one build differ, is well
-under `smallest`; below the spread a measure turns `noisy`, and only
-steadier runs help. A real slowdown of about the smallest size may
+under `smallest`; below the spread a measure turns `noisy`, and
+steadier runs or [`--settle`](#when-a-compare-is-too-noisy-to-call)
+help. A `-` marks a measure `--settle` judged, which can call smaller
+changes than that. A real slowdown of about the smallest size may
 still be missed.
+
+### When a compare is too noisy to call
+
+More runs do not settle a `noisy` measure by themselves: the spread is a
+range, and a range only widens as runs are added. Steadier runs help:
+`frameledger quiet` checks the graphics card first. Or add `--settle` to
+`compare` or `alternate`:
+
+```sh
+frameledger alternate --old './old-build --frame-log={run}' --new './new-build --frame-log={run}' --measure frame/wall:median --runs 12 --settle --out ab
+```
+
+It judges each noisy measure again by how the two builds' runs rank
+against each other, which does sharpen with more runs, and gives the
+range the change is in. Three things to know:
+
+- **Pick the number of runs first.** Adding runs until a verdict comes
+  makes a false one likelier. When a measure is still noisy, the text
+  says about how many runs a build may settle it: take that many
+  afresh, in a new folder. A change close to the smallest one that
+  counts may stay noisy even then.
+- **It needs at least five runs a build**, and a few more when several
+  measures are noisy at once, since they share the 99% confidence. So
+  name the measures you care about with `--measure`.
+- **Run the builds in turn**, as `alternate` does, and take as many of
+  each. A few scattered runs against many steady ones make a false
+  verdict likelier.
 
 ## Checking every build
 

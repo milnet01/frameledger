@@ -54,6 +54,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   a cost is not a failure. `--variant` can no longer be shortened to
   `--v`, `--va`, `--var` or `--vari` (FLED-0158, asked by DOOM Ants).
 
+- `compare` and `alternate` take `--settle`, a second look at each
+  measure too noisy to judge. It ranks the two sets' runs against each
+  other, gives the range the change is in at 99% confidence, and calls it
+  `slower`, `faster` or `unchanged` where that range allows. For one
+  still noisy it says about how many runs a set may settle it. It needs
+  five runs a set or more, picked beforehand. No verdict changes without
+  the flag (FLED-0054, asked by DOOM Ants, UT Ants and Vestige).
+
 - `compare` and `alternate` say how small a change they would have
   called. Each measure gives it as `smallest_change` in `--json`, the
   larger of the runs' spread and the floor. The text says it for the
@@ -124,6 +132,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   says how (FLED-0137, asked by UT Ants).
 
 ### Fixed
+
+- An inconclusive `compare` no longer says to re-run with more runs a
+  set. A measure is noisy when the change is within the runs' range, and
+  more runs only widen a range. It now says steadier runs, or `--settle`
+  (FLED-0054).
 
 - `report` shows a pass's share that rounds to zero as `0.0%`, never
   `-0.0%`, and `--json` gives `0.0`, never `-0.0`. A remainder just

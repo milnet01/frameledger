@@ -202,7 +202,8 @@ def _reason(built: dict, runs: list[compare.Named], named: bool) -> tuple[str | 
         if m["segment_kind"] in short and (m["category"], m["name"], m["statistic"]) in longer:
             kinds.add(m["segment_kind"])
         else:
-            parts.setdefault(verb, []).append(_phrase(m))
+            advice = f" ({compare.noisy_advice(m)})" if "second_look" in m else ""
+            parts.setdefault(verb, []).append(_phrase(m) + advice)
     reason = "; ".join(f"{quoting.listed(names)} {'is' if len(names) == 1 else 'are'} {verb}"
                        for verb, names in parts.items())
     return reason or None, sorted(kinds, key=run_report.kind_order)

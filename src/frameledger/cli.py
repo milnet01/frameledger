@@ -43,6 +43,7 @@ import run_report
 import scenes
 import schemas
 import selftest
+import settling
 import standard_error
 import stats
 import stepping
@@ -335,6 +336,12 @@ def _add_compare_flags(command) -> None:
                          help=f"the smallest change that counts for a mem measure, in MB (default {floors.min_mb})")
     command.add_argument("--min-pct", type=_bounded, default=floors.min_pct, metavar="P",
                          help=f"the smallest change that counts, in percent of the old (default {floors.min_pct})")
+    command.add_argument("--settle", action="store_true",
+                         help="judge each noisy measure again by how the two sets' runs rank, at 99%% confidence, "
+                         "and say how many runs may settle it; it needs "
+                         f"{settling.fewest_runs(1)} runs or more in each set, taken "
+                         "in turn. Pick the number of runs first and take fresh sets: adding runs until a verdict "
+                         "comes makes a false one likelier")
     command.add_argument("--max-load", type=_share(1), default=compare.DEFAULT_LIMITS.max_load, metavar="L",
                          help="a run whose load.peak, the CPU share other programs used, is above this "
                          f"was taken under load (default {compare.DEFAULT_LIMITS.max_load})")
@@ -926,9 +933,9 @@ def _compare(args: argparse.Namespace) -> dict:
                 raise ledger.LedgerError(f"--step {run_report.num(value)} has {len(paths)} runs; each needs at least "
                                          f"{compare.FEWEST_RUNS}, since two give too many false changes")
         built = _compare_steps("compare", args, steps, _overrides(args.override), _named(args.measure))
-        return _name_baseline(_say_warmup(built, args), None)
+        return _name_baseline(_say_settle(_say_warmup(built, args), args), None)
     kept = _take_baseline(args)
-    return _name_baseline(_say_warmup(_compare_sets(args, kept), args), kept)
+    return _name_baseline(_say_settle(_say_warmup(_compare_sets(args, kept), args), args), kept)
 
 
 def _steps(args: argparse.Namespace, other_flag: str | bool = False) -> dict[Decimal, list[str]]:
@@ -1021,10 +1028,26 @@ def _say_warmup(built: dict, args: argparse.Namespace) -> dict:
     warmup_us = _warmup_us(args.warmup_s)
     if built["result"]:
         built["result"] = {**built["result"], "warmup_s": warmup_us / floor_check.SECOND}
-    # A dry run, a stopped alternate and an unread file have none of these, or no run in them.
-    if warmup_us and any(built["result"].get(key) for key in ("runs", "scenes", "variants", "steps", "named_measures")):
+    if warmup_us and _runs_read(built):
         # After the overrides sentences, which S5 keeps first.
         built["summary"].insert(len(compare.overrides_sentences(built["overrides"])), warmup.runs_sentence(warmup_us))
+    return built
+
+
+def _runs_read(built: dict) -> bool:
+    """Whether some run was read: a dry run, a stopped alternate and an
+    unread file have none of these keys, or no run in them."""
+    return any(built["result"].get(key) for key in ("runs", "scenes", "variants", "steps", "named_measures"))
+
+
+def _say_settle(built: dict, args: argparse.Namespace) -> dict:
+    """§ 4.26: with --settle, one sentence says what the second look is."""
+    if args.settle and _runs_read(built):
+        # After the overrides sentences, which S5 keeps first.
+        built["summary"].insert(len(compare.overrides_sentences(built["overrides"])),
+                                "Under --settle a noisy measure is judged again by how its runs rank. That holds for a "
+                                "number of runs picked beforehand: adding runs until a verdict comes makes a false "
+                                "one likelier.")
     return built
 
 
@@ -1134,7 +1157,7 @@ def _compare_variants(command: str, sides: dict[str, list[str]], overrides: dict
 
 
 def _floors(args: argparse.Namespace) -> compare.Floors:
-    return compare.Floors(args.min_ms, args.min_mb, args.min_pct)
+    return compare.Floors(args.min_ms, args.min_mb, args.min_pct, args.settle)
 
 
 def _limits(args: argparse.Namespace) -> compare.LoadLimits:
@@ -1202,6 +1225,8 @@ def _alternate(args: argparse.Namespace) -> dict:
     steps = _steps(args)
     names = {stepping.step_name(args.varies, value): value for value in steps}  # each step's side, in number order
     kept = _take_baseline(args)
+    if args.settle and kept:
+        compare.refuse_too_many_to_settle(len(kept.runs))
     commands = ({name: steps[value][0] for name, value in names.items()}
                 or _variant_sides(args, takes_files=False, kept=kept)
                 or ({"new": args.new} if kept else {"old": args.old, "new": args.new}))
@@ -1218,7 +1243,7 @@ def _alternate(args: argparse.Namespace) -> dict:
         built = _result("alternate", "error", ERROR,
                         [*compare.overrides_sentences(listed), *alternate.stopped_sentences(stopped)],
                         [], {**added, "stopped": stopped}, listed)
-        return _name_baseline(_say_warmup(built, args), kept)
+        return _name_baseline(_say_settle(_say_warmup(built, args), args), kept)
     # Compared in run-number order, old-1, old-2, ..., as compare names them.
     timed = sorted((run for run in planned if run.timed), key=lambda run: run.number)
     paths = {side: [run.path for run in timed if run.side == side] for side in commands}
@@ -1234,7 +1259,7 @@ def _alternate(args: argparse.Namespace) -> dict:
         built = _compare_paths("alternate", paths["old"], paths["new"], overrides, args, named,
                                from_baseline=kept is not None)
     built["result"] = {**built["result"], **added, "stopped": None}
-    return _name_baseline(_say_warmup(built, args), kept)
+    return _name_baseline(_say_settle(_say_warmup(built, args), args), kept)
 
 
 def _compare_scenes(args: argparse.Namespace, old: list[str], named: tuple[str, ...], from_baseline: bool) -> dict:

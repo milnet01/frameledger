@@ -3435,6 +3435,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   (https://docs.gamebench.net/docs/web-dashboard/session-detail/summary/).
   2026-12-23: planned; DOOM Ants would use it for DOOM-0359's uneven
   pacing. Vestige and UT Ants did not ask for it.
+  2026-12-23, scope cut: floor --fps N gives the share of the run's time
+  spent in frames over budget; it decides no verdict. All three want it.
+  The time-weighted 99th percentile is left out: only Vestige would read
+  it, and UT Ants fears a second p99 beside the first would mislead.
   **Layman:** Measures how much of the playing time felt slow, which counts long stutters fairly.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3502,7 +3506,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: vestige-2026-11-13.
 
-- 📋 [FLED-0054] **A noisy compare says how many more runs would settle it.**
+- ✅ [FLED-0054] **A noisy compare says how many more runs would settle it.**
   On exit 2 for a noisy `frame/wall`, estimate the runs a side that
   would settle it; the run helper could keep alternating up to a cap.
   Chromium's bisect returned "need more data" and grew its sample:
@@ -3520,6 +3524,21 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23: planned. All three engines now say yes: their runs share a
   busy machine or drift. compare already gives each measure's spread and
   smallest change (FLED-0149), which an estimate can start from.
+  2026-12-23, design settled with all three engines. The premise was
+  false: a compare calls a change above the runs' range, and a range
+  only widens with more runs, so more runs make noisy likelier (a real 3
+  sd slowdown is called 74% of the time at 3 runs a set, 1% at 30). (1)
+  The advice to re-run with more runs is corrected. (2) --settle, off by
+  default, looks again at each noisy measure by ranks, tightened by how
+  many are noisy, and only there estimates the runs a side. The text
+  says to pick the number first and take fresh sets, since adding runs
+  until it settles raises false calls (1.5% for 5, 8, 12). The run
+  helper does not keep adding runs, for the same reason.
+  2026-12-23: built, to FLED-0001 § 4.26 (INV-176 to INV-179).
+  review-code gave 15 findings, all fixed: above all, a change outside
+  its own range, as when runs fall into two groups, stays noisy, where
+  it could have been called unchanged; and the text says fresh sets of
+  the runs named may settle it, since near the floor they often do not.
   **Layman:** Instead of just 'can't tell', frameledger suggests how many more test runs to do.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3638,6 +3657,12 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23, DOOM Ants: no longer needed for it, since render_scale, tier
   and ray_tracing already block a compare (§ 4.2). ExperiRays'
   extra.timing case stands.
+  2026-12-23, agreed by the three engines and ExperiRays: an optional
+  header field must_match lists extra keys, as ["extra.timing"]. Every
+  key any run names must match in every run, absent matching only
+  absent, or the compare refuses, printing the values; --override
+  extra.timing=REASON allows it. No schema change. ExperiRays will write
+  it once the reader accepts it.
   **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
   Kind: feature.
   Source: experirays-2026-12-14.
@@ -3930,6 +3955,11 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-12-23: planned; Vestige would use it on long runs. UT Ants and DOOM
   Ants did not ask for it. Its limits are to be tried on a long real run
   before the rule is fixed.
+  2026-12-23: waits on a real long run. UT Ants and DOOM Ants write no
+  mem rows. Vestige will make a healthy one of 10 minutes walking one
+  route several times, when the machine is free. Its advice: compare
+  memory lap against lap, leave out the first quarter or honour
+  --warmup-s, and say 'kept climbing', never 'leak'.
   **Layman:** Spots a possible memory leak: memory use that keeps growing while the game runs.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.

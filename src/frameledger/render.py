@@ -24,6 +24,7 @@ STATIC_LINES = 20  # the text lists this many static facts; --json lists every o
 UNCHANGED_LINES = 20  # a compare's unchanged measures shown per unit; --json has every one
 RUN_COLUMN = 8  # a run name's width in the text, as wide as tested-1; bisect widens it for tested-10 on
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
+MOST_RUNS = 100  # settling.MOST_RUNS, the most a set may have under --settle; this file imports no other
 WINDOW_SEGMENTS = 64  # a failing window's segments: what floor's three columns before it leave of WIDTH
 
 
@@ -370,6 +371,10 @@ def _compare_body(result: dict) -> list[Block]:
                  Column("verdict")],
                 [[_row_name(m), f"{m['old_centre']:.3f}", f"{m['new_centre']:.3f}", f"{m['change']:+.3f}",
                   f"{m['spread']:.3f}", verdict] for m, verdict in zip(rows, verdicts, strict=True)]))
+    for unit in ("ms", "MB"):
+        looked = [m for m in compared["measures"] if "second_look" in m and m["unit"] == unit]
+        if looked:
+            blocks += ["", _second_look_table(looked, unit)]
     unchanged = [m for m in compared["measures"] if m["verdict"] == "unchanged"]
     blocks += [f"{len(unchanged)} of {len(compared['measures'])} measures unchanged.", ""]
     for unit, title in (("ms", "Unchanged measures"), ("MB", "Unchanged memory measures")):
@@ -383,6 +388,8 @@ def _compare_body(result: dict) -> list[Block]:
              Column("change", 10, True), Column("spread", 10, True), Column("smallest", 10, True)],
             [[_row_name(m), f"{m['old_centre']:.3f}", f"{m['change']:+.3f}", f"{m['spread']:.3f}",
               # Rounded up, as compare._wall_sentences rounds it: an uncalled change never prints as large.
+              # It is the first look's, so not given for a measure --settle looked at again.
+              "-" if "second_look" in m else
               str(Decimal(str(m["smallest_change"])).quantize(Decimal("0.001"), ROUND_CEILING))]
              for m in rows[:UNCHANGED_LINES]]))
         if len(rows) > UNCHANGED_LINES:
@@ -403,6 +410,25 @@ def _compare_body(result: dict) -> list[Block]:
         if len(diff) > STATIC_LINES:
             blocks.append(f"  {len(diff) - STATIC_LINES} more: see --json.")
     return _trimmed(blocks)
+
+
+def _second_look_table(looked: list[dict], unit: str) -> Table:
+    """§ 4.26: the range --settle puts each noisy measure's change in;
+    `looked` are all in `unit`. In the runs column 5+ means too few runs
+    for a range, and 100+ more than --settle takes."""
+    rows = []
+    for m in looked:
+        look = m["second_look"]
+        low, high = ("-" if end is None else f"{end:+.3f}" for end in (look["low"], look["high"]))
+        needed = look["runs_needed"]
+        cell = (f"{look['fewest_runs']}+" if look["low"] is None else "-" if needed is None else
+                f"{MOST_RUNS}+" if needed > MOST_RUNS else str(needed))
+        rows.append([_row_name(m), f"{m['change']:+.3f}", low, high, cell, _verdict_cell(m)])
+    noun = "measure" if len(looked) == 1 else "measures"
+    return Table(f"The second look at {len(looked)} noisy {noun}, in {unit}: the change's range, and the runs "
+                 "that may settle it:",
+                 [Column("measure", MEASURE_WIDTH, fit=_fitter(MEASURE_WIDTH)), Column("change", 10, True),
+                  Column("low", 10, True), Column("high", 10, True), Column("runs", 6, True), Column("verdict")], rows)
 
 
 def _bisect_body(result: dict) -> list[Block]:

@@ -426,7 +426,7 @@
                             "number",
                             "null"
                           ],
-                          "description": "How large a change would have been called: the larger of the runs' spread and the floor, in unit; null when the verdict is too_few."
+                          "description": "How large a change would have been called, --settle apart: the larger of the runs' spread and the floor, in unit; null when the verdict is too_few."
                         },
                         "verdict": {
                           "$ref": "#/$defs/measure_verdict"
@@ -1124,7 +1124,7 @@
             "number",
             "null"
           ],
-          "description": "The smallest change these runs could have called: the larger of spread and floor. A change equal to spread is not called; one above spread and equal to floor is. Null for a too_few measure."
+          "description": "The smallest change the first look could have called: the larger of spread and floor. With second_look, --settle may call a smaller one. A change equal to spread is not called; one above spread and equal to floor is. Null for a too_few measure."
         },
         "verdict": {
           "$ref": "#/$defs/measure_verdict"
@@ -1132,6 +1132,9 @@
         "suffixed": {
           "type": "boolean",
           "description": "True when a --measure flag named this measure's statistic with a suffix."
+        },
+        "second_look": {
+          "$ref": "#/$defs/second_look"
         }
       },
       "required": [
@@ -1327,6 +1330,48 @@
         ]
       },
       "description": "The result of comparing one old set with one new set. Null where a scene could not be compared. A refused one holds only runs, refused and all_frames; any other holds every key."
+    },
+    "second_look": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The low end of the range the change is in, with 99 percent confidence shared over the noisy measures; null with too few runs to give a range."
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The high end of that range; null when low is."
+        },
+        "looks": {
+          "type": "integer",
+          "description": "How many noisy measures of this compare share the confidence."
+        },
+        "fewest_runs": {
+          "type": "integer",
+          "description": "The fewest runs a set that give a range for that many measures."
+        },
+        "runs_needed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "About how many runs a set would settle a measure still noisy, taken afresh; null for one that is settled, has no range, changed by 0 with a floor of 0, or whose change lies outside low to high."
+        }
+      },
+      "required": [
+        "fewest_runs",
+        "high",
+        "looks",
+        "low",
+        "runs_needed"
+      ],
+      "description": "Under --settle only, and only on a measure too noisy for its spread: the second look, by how the runs rank, that gave the entry its verdict."
     }
   }
 }

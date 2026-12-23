@@ -41,6 +41,8 @@ Four parts. The format spec is the only thing the other three share.
     (§ 4.8).
   - `stats.py` — percentiles, lows, spreads, one-second windows,
     frame-to-frame variation. Numbers in, numbers out.
+  - `settling.py` — `--settle`'s second look at a noisy measure, by rank
+    (FLED-0001 § 4.26). Numbers in, numbers out.
   - `trust.py` — whether a run can be trusted and whether two runs may
     be compared, with overrides (S5).
   - `run_report.py` — one run: cost ranking, bound-by, worst frames,
@@ -207,7 +209,8 @@ tool, not by any one part.
   are called only by `cli.py`. `render.py` imports no other analyser
   file; `picture.py` imports `render.py`, for the text's sentences and
   tables, and `floor_check.py`, `run_report.py`, `stats.py` and `ledger.py`.
-- **`quoting.py` and `stats.py` import no other analyser file, and
+- **`quoting.py`, `settling.py` and `stats.py` import no other analyser
+  file, `compare.py` and `cli.py` alone import `settling.py`, and
   `ledger.py` imports only `quoting.py`.** A file whose messages quote
   a value imports `quoting.py`, and `tests/test_layout.py` lists which
   do; the rest of this list leaves it out. `baseline.py`, `atomic.py`, `expect.py`, `kit.py` and `quiet.py`
