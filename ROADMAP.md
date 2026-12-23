@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=160 -->
+<!-- ants-roadmap-id-high-water: FLED=162 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -4132,3 +4132,32 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** A picture of how much slower the game gets with each step up in a setting.
   Kind: feature.
   Source: split from FLED-0158, 2026-12-23.
+
+- 📋 [FLED-0161] **compare can pair old and new runs and judge the differences within pairs.**
+  An opt-in that pairs each old run with one new run, by scene or by the
+  order given, and judges the differences within pairs, with a count of
+  pairs slower and faster. It answers "is the build slower over these
+  maps", not "is this map slower", and must say so.
+  DOOM Ants' usual shape is one run a map a build, over 68 maps.
+  --by-scene refuses it, since each scene needs 3 runs a side; overriding
+  scene and inputs pools the maps, so the difference between maps becomes
+  the spread. In 10 runs against 10 of one build, ten settings run once
+  in each set, --settle asked for about 93 runs a set, while the two runs
+  of a pair differed by 0.06 to 1.6 ms.
+  FLED-0159 is another question: it shows one figure and judges nothing.
+  Settle first with the engines: how a pair is named, the fewest pairs,
+  and how the rank method of FLED-0054 carries over.
+  Priority from DOOM Ants: normal; nothing waits on it.
+  **Layman:** Tells you whether a new build is slower over many levels, even when each level was only run once.
+  Kind: feature.
+  Source: doom-ants-2026-12-23.
+
+- 📋 [FLED-0162] **compare --settle puts a run that stands apart before its advice to take more runs.**
+  "fresh sets of about 93 runs each may settle it" reads as a plan. Where
+  outlier_run warns that one run stands apart, that warning is the more
+  useful line and could come first (compare.py, noisy_advice and
+  _outlier_notice). DOOM Ants saw it on 10 runs against 10 of one build,
+  where one setting was really faster.
+  **Layman:** When one odd run is what makes the result unclear, that is said first, instead of asking for dozens more runs.
+  Kind: ux.
+  Source: doom-ants-2026-12-23.
