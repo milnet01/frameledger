@@ -3552,7 +3552,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 📋 [FLED-0058] **report counts hitches against the local median.**
+- ✅ [FLED-0058] **report counts hitches against the local median.**
   Count frames longer than k times the rolling median of nearby frames,
   per segment kind. One number for judder that pacing (S14) and the
   worst-10 list do not give. A common practice; no authoritative
@@ -3582,6 +3582,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   (https://docs.gamebench.net/docs/studio-pro-desktop/fps-janks/). Its
   fixed limits suit 24 FPS video, not a 60 fps game; explain already uses
   1.5 times the local median (FLED-0134).
+  Built 2026-12-23: report counts hitches per segment kind, 1.5 times
+  the neighbours' median as explain does, with --hitch-over and, for
+  short frames, --hitch-min-ms (DOOM Ants); it names the worst (Vestige).
+  Not in compare: all three engines agreed.
   **Layman:** Counts sudden stutters: frames much slower than the frames around them.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -4133,7 +4137,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: split from FLED-0158, 2026-12-23.
 
-- 📋 [FLED-0161] **compare can pair old and new runs and judge the differences within pairs.**
+- ✅ [FLED-0161] **compare can pair old and new runs and judge the differences within pairs.**
   An opt-in that pairs each old run with one new run, by scene or by the
   order given, and judges the differences within pairs, with a count of
   pairs slower and faster. It answers "is the build slower over these
@@ -4148,6 +4152,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Settle first with the engines: how a pair is named, the fewest pairs,
   and how the rank method of FLED-0054 carries over.
   Priority from DOOM Ants: normal; nothing waits on it.
+  Built 2026-12-23: compare --pair-by scene|order, judged by counting
+  signs over 8 pairs or more. A pair left out, or a measure only one build
+  has in 8 pairs or more, makes the answer inconclusive.
   **Layman:** Tells you whether a new build is slower over many levels, even when each level was only run once.
   Kind: feature.
   Source: doom-ants-2026-12-23.
