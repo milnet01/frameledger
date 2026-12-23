@@ -3862,6 +3862,125 @@ the range, null with too few runs; `looks`, *k*; `fewest_runs`; and
 `runs_needed`, null when settled, without a range, with no gap, or with
 the change outside its range.
 
+### 4.27 One answer from pairs of runs
+
+FLED-0161 builds this. A build run once on each of many scenes gives no
+scene the three runs a side § 4.14 asks for, and pooling the scenes makes
+the difference between them the spread. Each scene's own difference still
+says which way it went. Agreed with the three engines 2026-12-23.
+
+```
+compare --pair-by scene|order --old FILE… --new FILE… [the § 4.10 flags but --settle]
+```
+
+**Setup.** `--pair-by` with `--by-scene`, `--settle`, `--baseline`,
+`--base`, `--variant` or `--varies` is exit 3. A pair is one old run and
+one new run:
+
+- **`scene`** pairs the runs of one header `scene`. Two runs of a scene on
+  one side is exit 3, naming both: which to take is not ours to pick.
+- **`order`** pairs the first old run with the first new one, and so on,
+  for repeats of one scene. Sides of unlike length are exit 3, and so is a
+  file given twice under either: one measurement is not two pairs, nor a
+  build compared with itself.
+
+**A pair is left out** when a side has no run, a run cannot be read, breaks
+the format, has no `frame/wall` or changed scene since it was first read, the two runs refuse
+under § 4.10, either is incomplete, or either was taken under load. Each is
+named with its reason. An `--override` applies to every pair.
+
+**The judging** is by signs. For each measure, over the pairs whose runs
+both hold it:
+
+- **The change** is the middle of the pairs' differences, new less old; of
+  an even number, the mean of the two middle ones.
+- **The percent** is the middle of each pair's own change in percent of its
+  old run, not the change over some middle frame time (DOOM Ants, Vestige).
+  From 0 to something is more than any percent, and is null in the result;
+  so is a middle between one such rise and one such fall.
+- **The range**, of each, is what is left when, from each end, as many are
+  dropped as chance could put there: the exact binomial count, in integers,
+  at 1 in 200 an end. It holds the middle change with 99% confidence.
+- **The confidence is shared** over the measures that enough pairs hold for
+  one measure alone to be judged: with *k* of them, 1 in 200·*k* an end.
+
+Counting asks only that the pairs are independent. § 4.26's ranks would
+also ask that differences scatter evenly round their middle, which scenes of
+2 ms and 20 ms do not promise. A segment kind is a measure of its own, as
+under § 4.10.
+
+| Verdict | When |
+|---|---|
+| `too_few` | too few pairs for a range |
+| `slower` | the range is above 0, and the change reaches both floors |
+| `faster` | the range is below 0, and the change reaches both floors |
+| `unchanged` | the range is inside either floor on both sides, or is 0 to 0 |
+| `noisy` | otherwise |
+
+The floors are `--min-ms`, or `--min-mb` for a mem measure, and never finer
+than the GPU clock's tick for a GPU one; and `--min-pct` against the
+percent. A mem measure's words are § 4.10's. **A pair whose runs are equal**
+goes neither way: it stays among the pairs, so it can hold a range at 0, and
+the text says how many there were (DOOM Ants, Vestige).
+
+**The fewest pairs** are 8 for one measure, 9 for two and 10 for three. So
+only the `frame/wall` median is judged unless `--measure` names others.
+§ 4.10's 1000 frames for a `:p99` are not asked for: a value that is one
+slow frame makes its pair's sign chance, and the count allows for chance.
+
+**How well it works.** Worked out 2026-12-23 for one measure and normal
+noise; refute by working the binomial out again. *Noise* is the standard
+deviation of one pair's difference, and the slowdown reaches the floors:
+
+| Pairs | May go the other way | Slowdown of 0.5 noise | of 1 | of 2 |
+|---|---|---|---|---|
+| 8 | 0 | 5% | 25% | 83% |
+| 20 | 3 | 9% | 61% | 99.9% |
+| 68 | 22 | 66% | 99.98% | 100% |
+
+With no change, `slower` or `faster` is said under 1% of the time.
+
+**The command's verdict**, first match wins:
+
+1. `error` (exit 3) for a `--measure` name no run read has, as § 4.14, or
+   when no pair could be judged.
+2. `inconclusive` (exit 2) when a pair was left out or a file belongs to no
+   scene that can be told, whatever the figures say: a broken scene must not
+   vanish into an answer (the three engines). The figures are still given,
+   marked as not the verdict (DOOM Ants).
+3. `fail` (exit 1) when a measure is `slower` or `larger`.
+4. `inconclusive` (exit 2) when a measure asked for is `too_few` in every
+   segment kind, or in no pair; when 8 pairs or more hold a kind or a depth of
+   one, but too few to judge it hold it in both runs, as where one build
+   renamed it; or when any is `noisy`. Any other `too_few` kind beside a
+   judged one is passed over, and named.
+5. `pass` (exit 0) otherwise.
+
+**Warnings.** Each run's own, and § 4.10's on what differs between two
+sets, open with the pair's name. `mixed_build` and `not_interleaved` are
+over all the pairs judged. **`same_side_first`** warns that one build started first
+in every pair: running in turn does not cancel what running second does, and
+signs cannot see it (DOOM Ants). `--help` says to swap. `noisy_run` and
+`outlier_run` are not given. § 4.24's sentence on the warm-up is given once a
+pair is judged.
+
+**The text** gives each measure's change, both ranges, the pairs each way,
+the pairs only one run holds the measure in, and the floors (UT Ants); that
+it judges the scenes together, not any one; that a `noisy` measure whose whole
+range is one side of 0 changed, but not clearly by enough; and a table of the ten pairs
+that moved most in percent, unjudged.
+
+**The result** holds `pair_by`; `pairs` (`name`, `old`, `new`, `first`, the
+side that started first, and `reason`, null when judged); `unread`, as
+§ 4.14's; `pair_measures` (a measure's fields, `verdict`, `pairs`,
+`fewest_pairs`, `one_sided`, `rose`, `fell`, `equal`, `change`, `low`,
+`high`, `change_pct`, `low_pct`, `high_pct`, `floor` and `differences`, each
+pair's `pair`, `old`, `new`, `change` and `change_pct`); `one_run_only`, the
+measures asked for that no pair holds in both runs (a measure's fields, and
+how many `old` and `new` runs do); `measures_asked`; and
+§ 4.16's floors, limits and `all_frames`. `alternate` does not take
+`--pair-by`: no engine needs it.
+
 ## 5. Invariants
 
 Each clause names its fixture under `tests/fixtures/` and the one rule that fixture
@@ -6581,6 +6700,66 @@ breaks.
   *Test:* `tests/test_floor.py::test_time_over_budget`: 2 frames of 28, and 640 of
   1056 ms. `test_time_over_budget_at_its_edges`.
   *Breaks when:* frames are counted, not weighed by their time.
+- **INV-183** — `--pair-by`'s range drops from each end exactly as many pairs
+  as chance could put there: 0 of 8 may go the other way, 3 of 20 and 22 of
+  68, and 7 pairs give no range.
+  *Test:* `tests/test_pairing.py::test_the_range_drops_what_chance_could_put_there`,
+  and `test_a_false_call_is_as_rare_as_said`.
+  *Breaks when:* one pair more is dropped, so a false change comes more than 1
+  time in 100.
+- **INV-184** — Each measure is judged by its range and both floors, the
+  percent being the middle of each pair's own; an equal pair goes neither
+  way; and the text gives what the verdict rests on, naming no one scene as
+  slower.
+  *Test:* `tests/test_pairing.py::test_the_verdict`,
+  `test_a_change_must_reach_both_floors`,
+  `test_the_percent_is_the_middle_of_each_scenes_own`,
+  `test_an_equal_pair_goes_neither_way`,
+  `test_a_gpu_change_is_no_finer_than_the_clock`,
+  `test_percents_with_no_end_both_ways`,
+  `test_a_change_too_small_to_count_is_not_called_disagreement`,
+  `test_a_change_just_under_the_floor_is_shown_as_under_it`,
+  `test_memory_is_larger_not_slower`,
+  `test_a_pass_that_was_free_has_no_percent`,
+  and `test_the_text_lists_what_moved_most`.
+  *Breaks when:* the percent is the middle change over a middle frame time, or
+  equal pairs are dropped.
+- **INV-185** — `scene` pairs by the header's scene in any order given, and
+  refuses a second run of one; `order` pairs as given, and refuses sides of
+  unlike length.
+  *Test:* `tests/test_pairing.py::test_scenes_pair_by_name_in_any_order`,
+  `test_a_scene_run_twice_on_a_side_is_refused`,
+  and `test_order_pairs_the_runs_as_given`.
+  *Breaks when:* one of two runs is quietly taken, or the longer side cut.
+- **INV-186** — A pair left out, for any reason, makes the command
+  `inconclusive` even where a measure is `slower`, with the figures given and
+  marked; with every pair left out it is exit 3.
+  *Test:* `tests/test_pairing.py::test_a_pair_left_out_makes_it_inconclusive`,
+  `test_a_file_of_no_scene_makes_it_inconclusive`,
+  `test_a_file_that_changes_scene_is_left_out`,
+  `test_a_key_one_pair_names_is_held_to_in_all`,
+  `test_a_key_that_cannot_be_compared_leaves_its_pair_out`,
+  `test_an_override_lets_a_pair_in`,
+  and `test_no_pair_compared_is_an_error`.
+  *Breaks when:* a scene whose new run crashed is missing from a pass.
+- **INV-187** — The measures enough pairs hold share the 99%; a segment kind
+  too few hold is passed over only beside one judged, and never where
+  enough hold it in one run only; and a name no run has is exit 3.
+  *Test:* `tests/test_pairing.py::test_a_name_no_run_has_is_an_error`,
+  `test_measures_share_the_99_percent`,
+  `test_a_kind_few_scenes_have_is_passed_over`,
+  `test_a_kind_one_build_renamed_is_not_passed`,
+  `test_a_kind_mostly_in_one_run_is_not_passed`,
+  and `test_a_pass_only_one_run_has_is_counted`.
+  *Breaks when:* one scene's extra segment kind raises the pairs every other
+  measure needs.
+- **INV-188** — `same_side_first` warns when one build started first in every
+  pair, `not_interleaved` when one ran wholly first, and a pair's own
+  warnings open with its name.
+  *Test:* `tests/test_pairing.py::test_the_order_of_the_runs_warns`,
+  `test_a_min_far_below_the_median_warns`,
+  and `test_warnings_name_their_scene_and_builds_are_checked_over_all`.
+  *Breaks when:* the builds take turns, always in one order, and nothing is said.
 
 ## 6. Failure modes
 
@@ -6670,6 +6849,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0054: INV-176 to INV-179.
 - FLED-0131: INV-180 and INV-181.
 - FLED-0057: INV-182.
+- FLED-0161: INV-183 to INV-188.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6915,6 +7095,12 @@ it on each release they pin.
 | INV-180 | `tests/test_must_match.py::test_a_named_key_that_differs_refuses`, `tests/test_must_match.py::test_runs_that_agree_or_name_nothing_are_compared`, `tests/test_must_match.py::test_the_keys_any_run_names_are_all_checked`, `tests/test_must_match.py::test_a_key_only_the_last_step_or_variant_names_is_checked_in_all`, `tests/test_must_match.py::test_a_named_value_that_cannot_be_compared_says_so`, `tests/test_must_match.py::test_an_override_that_let_nothing_through_is_unused`, `tests/test_must_match.py::test_every_command_that_compares_refuses` |
 | INV-181 | `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`, `tests/test_must_match.py::test_the_good_names_beside_a_bad_one_are_still_checked` |
 | INV-182 | `tests/test_floor.py::test_time_over_budget`, `tests/test_floor.py::test_time_over_budget_at_its_edges` |
+| INV-183 | `tests/test_pairing.py::test_the_range_drops_what_chance_could_put_there`, `tests/test_pairing.py::test_a_false_call_is_as_rare_as_said` |
+| INV-184 | `tests/test_pairing.py::test_the_verdict`, `tests/test_pairing.py::test_a_change_must_reach_both_floors`, `tests/test_pairing.py::test_the_percent_is_the_middle_of_each_scenes_own`, `tests/test_pairing.py::test_an_equal_pair_goes_neither_way`, `tests/test_pairing.py::test_a_gpu_change_is_no_finer_than_the_clock`, `tests/test_pairing.py::test_percents_with_no_end_both_ways`, `tests/test_pairing.py::test_a_change_too_small_to_count_is_not_called_disagreement`, `tests/test_pairing.py::test_a_change_just_under_the_floor_is_shown_as_under_it`, `tests/test_pairing.py::test_memory_is_larger_not_slower`, `tests/test_pairing.py::test_a_pass_that_was_free_has_no_percent`, `tests/test_pairing.py::test_the_text_lists_what_moved_most` |
+| INV-185 | `tests/test_pairing.py::test_scenes_pair_by_name_in_any_order`, `tests/test_pairing.py::test_a_scene_run_twice_on_a_side_is_refused`, `tests/test_pairing.py::test_order_pairs_the_runs_as_given` |
+| INV-186 | `tests/test_pairing.py::test_a_pair_left_out_makes_it_inconclusive`, `tests/test_pairing.py::test_a_file_of_no_scene_makes_it_inconclusive`, `tests/test_pairing.py::test_a_file_that_changes_scene_is_left_out`, `tests/test_pairing.py::test_a_key_one_pair_names_is_held_to_in_all`, `tests/test_pairing.py::test_a_key_that_cannot_be_compared_leaves_its_pair_out`, `tests/test_pairing.py::test_an_override_lets_a_pair_in`, `tests/test_pairing.py::test_no_pair_compared_is_an_error` |
+| INV-187 | `tests/test_pairing.py::test_a_name_no_run_has_is_an_error`, `tests/test_pairing.py::test_measures_share_the_99_percent`, `tests/test_pairing.py::test_a_kind_few_scenes_have_is_passed_over`, `tests/test_pairing.py::test_a_pass_only_one_run_has_is_counted`, `tests/test_pairing.py::test_a_kind_one_build_renamed_is_not_passed`, `tests/test_pairing.py::test_a_kind_mostly_in_one_run_is_not_passed` |
+| INV-188 | `tests/test_pairing.py::test_the_order_of_the_runs_warns`, `tests/test_pairing.py::test_warnings_name_their_scene_and_builds_are_checked_over_all`, `tests/test_pairing.py::test_a_min_far_below_the_median_warns` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

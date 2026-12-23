@@ -14,6 +14,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `compare --pair-by scene` says whether a new build is slower over many
+  scenes together, from one run a side of each. It pairs each scene's old
+  run with its new one, counts which way the pairs went, and gives the
+  middle change with a range at 99% confidence, in ms and in percent. It
+  needs 8 scenes or more, and says nothing of any one scene. A scene that
+  could not be compared makes the answer inconclusive. `--pair-by order`
+  pairs repeats in the order given, and the new warning `same_side_first`
+  says when the runs took turns but one build ran first in every pair (FLED-0161, asked by DOOM
+  Ants).
+
 - `floor` says how much of the time the frames over the budget filled,
   in its `Frames:` sentence and as `time_over_budget_pct` in `--json`.
   A few long frames can fill much of a run that a count calls mostly

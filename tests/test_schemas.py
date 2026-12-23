@@ -387,7 +387,7 @@ def test_every_shape_has_a_sample():
 
 
 COMPARE_SHAPES = {"measures": "plain", "scenes": "by_scene", "variants": "variants", "steps": "steps",
-                  "refused": "refused",
+                  "pairs": "pairs", "refused": "refused",
                   "named_measures": "absent_measure"}  # § 4.4's "told apart by", first match wins
 ALTERNATE_OWN = {"commands", "out", "warmup", "stopped", "baseline", "warmup_s"}
 
@@ -428,7 +428,7 @@ def test_each_sample_shows_its_shape(sample, outputs):
 NOT_REQUIRED = {("check", "expect", "expect"), ("compare", "by_scene", "scenes"), ("compare", "variants", "variants"),
                 ("compare", "refused", "refused"), ("compare", "absent_measure", "named_measures"),
                 ("compare", "absent_measure", "runs"), ("alternate", "variants", "variants"),
-                ("compare", "steps", "steps"), ("alternate", "steps", "steps"),
+                ("compare", "steps", "steps"), ("compare", "pairs", "pairs"), ("alternate", "steps", "steps"),
                 ("alternate", "refused", "refused"), ("alternate", "absent_measure", "named_measures"),
                 ("alternate", "absent_measure", "runs")}
 

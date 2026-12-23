@@ -161,7 +161,7 @@ disagree with it.
   and a later value is a breaking change: the top-level
   `verdict`, per command (§ 4.4); each entry's own `verdict` (a
   measure's, a scene's, a variant's, a surveyed run's); `set`;
-  `statistic`; `skip_reason`; and `exit_code`, per command, the codes
+  `statistic`; `skip_reason`; `pair_by`; `first_run`; and `exit_code`, per command, the codes
   its result can carry. `command` is a `const`, the file's own.
 - **Open sets** are a string: warning codes, breach rules, `category`,
   `unit`, segment kinds and every name an engine chose. A script must
@@ -210,10 +210,11 @@ writes as `required`.
 | `compare` | `--by-scene` | `scenes` |
 | `compare` | `--base` with `--variant` | `variants` |
 | `compare` | `--varies` with `--step` | `steps` |
+| `compare` | `--pair-by` | `pairs` |
 | `compare` | refused over blocking fields | `refused` with no `measures`; holds `runs`, `refused`, `all_frames` |
-| `compare` | a `--measure` name no run has | `named_measures` with none of `measures`, `scenes`, `variants`, `steps`; plain compare also holds `runs` |
-| `compare` | a file unread | `result` is `{}` |
-| `alternate` | each of `compare`'s shapes | as `compare`, with `commands`, `out`, `warmup` and a null `stopped` added; so a file unread holds those, `baseline` and `warmup_s`, never `{}` |
+| `compare` | a `--measure` name no run has | `named_measures` with none of `measures`, `scenes`, `variants`, `steps`, `pairs`; plain compare also holds `runs` |
+| `compare` | a file unread, but not with `--by-scene` or `--pair-by`, which leave it out | `result` is `{}` |
+| `alternate` | each of `compare`'s shapes but `--by-scene`'s and `--pair-by`'s | as `compare`, with `commands`, `out`, `warmup` and a null `stopped` added; so a file unread holds those, `baseline` and `warmup_s`, never `{}` |
 | `alternate` | stopped | `stopped` is not null; holds `commands`, `out`, `warmup`, `stopped`, `baseline`, `warmup_s` |
 | `bisect` | judged | `verdict` is `good` or `bad` |
 | `bisect` | skipped or stopped | `verdict` is `skip` or `stop`; `value` is null |
@@ -222,8 +223,8 @@ writes as `required`.
 
 Every `compare` and `alternate` result but `{}` also holds `baseline`
 (`cli._name_baseline`) and `warmup_s` (`cli._say_warmup`). `compare`'s refused, absent-name and
-unread rows have the verdict `error`, and so has a `--by-scene` or
-variants result in which nothing was judged; so `verdict` alone does
+unread rows have the verdict `error`, and so has a `--by-scene`,
+variants or `--pair-by` result in which nothing was judged; so `verdict` alone does
 not pick the shape, and the keys in the last column do.
 
 Those keys belong to their shapes. A release that adds one of them to
@@ -231,7 +232,7 @@ another shape makes a breaking change, since a pinned file would then
 read the result as the wrong shape. A new shape with keys of its own is
 an addition, unless it holds `refused` or `named_measures`: a pinned
 file takes either, with none of the shapes it knows, for an `error`. So
-the `steps` shape calls `--measure`'s names `measures_asked`.
+the `steps` and `pairs` shapes call `--measure`'s names `measures_asked`.
 
 ### 4.5 What changes in the output
 

@@ -39,7 +39,7 @@ SHAPES = [
     ("floor", "judged"), ("floor", "file_unread"),
     ("budget", "judged"), ("budget", "file_unread"),
     ("compare", "plain"), ("compare", "by_scene"), ("compare", "variants"), ("compare", "refused"),
-    ("compare", "steps"), ("compare", "absent_measure"), ("compare", "file_unread"),
+    ("compare", "steps"), ("compare", "pairs"), ("compare", "absent_measure"), ("compare", "file_unread"),
     ("alternate", "plain"), ("alternate", "variants"), ("alternate", "refused"),
     ("alternate", "steps"), ("alternate", "absent_measure"), ("alternate", "file_unread"), ("alternate", "stopped"),
     ("bisect", "judged"), ("bisect", "skipped_or_stopped"),
@@ -913,6 +913,63 @@ STEPS = [
 ]
 
 
+# --pair-by
+
+def pair_args(f: Folder, news: list, *flags: str, old: float = 10.0) -> list[str]:
+    """One old and one new run a scene, the new gpu/opaque from `news`; a None leaves the new run out."""
+    sides = {"old": [], "new": []}
+    for i, value in enumerate(news):
+        for side, opaque in (("old", old), ("new", value)):
+            if opaque is not None:
+                sides[side] += scene_runs(f, f"m{i}", side, [opaque], 2 * i + ((side == "new") != (i % 2 == 1)))
+    return ["compare", "--pair-by", "scene", "--old", *sides["old"], "--new", *sides["new"], *flags]
+
+
+def _pairs_slower(f: Folder) -> list[str]:
+    return pair_args(f, [11.0, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7], "--measure", "gpu/opaque")
+
+
+def _pairs_left_out(f: Folder) -> list[str]:
+    """A scene with no new run, and a file with no scene that can be told."""
+    args = pair_args(f, [10.0] * 8 + [None])
+    return [*args[:4], str(f.root / "missing.csv"), *args[4:]]
+
+
+def _pairs_few(f: Folder) -> list[str]:
+    """Too few pairs for a range, by order, of a pass the old build did in no time."""
+    args = pair_args(f, [1.0] * 3, "--measure", "gpu/opaque", old=0.0)
+    return [*args[:2], "order", *args[3:]]
+
+
+def _pairs_renamed(f: Folder) -> list[str]:
+    """A pass only the old builds have, beside one both do."""
+    args = ["compare", "--pair-by", "scene"]
+    for side, name in (("old", "shade"), ("new", "light")):
+        paths = scene_runs(f, "m", side, [10.0], side == "new")
+        text = Path(paths[0]).read_text(encoding="utf-8").replace("gpu,opaque,", f"gpu,{name},")
+        args += [f"--{side}", f.put(f"renamed-{side}.csv", text)]
+    return [*args, "--measure", "frame/wall:median", "--measure", "gpu/shade"]
+
+
+def _pairs_none(f: Folder) -> list[str]:
+    return ["compare", "--pair-by", "scene", "--old", *scene_runs(f, "a", "old", [10.0], 0),
+            "--new", *scene_runs(f, "b", "new", [10.0], 1)]
+
+
+def _pairs_absent(f: Folder) -> list[str]:
+    return pair_args(f, [10.0] * 8, "--measure", "gpu/nothing")
+
+
+PAIRS = [
+    Sample("pairs-slower", "compare", "pairs", "verdict fail; a range in unit and percent", _pairs_slower),
+    Sample("pairs-left-out", "compare", "pairs", "a pair left out, with its reason; an unread file", _pairs_left_out),
+    Sample("pairs-few", "compare", "pairs", "pair_by order; too_few, null low and high; null percents", _pairs_few),
+    Sample("pairs-renamed", "compare", "pairs", "one_run_only", _pairs_renamed),
+    Sample("pairs-none", "compare", "pairs", "verdict error with no pair compared", _pairs_none),
+    Sample("pairs-absent", "compare", "absent_measure", "named_measures alone, for --pair-by", _pairs_absent),
+]
+
+
 # ---------------------------------------------------------------------------
 # alternate
 
@@ -1390,7 +1447,7 @@ SELFTESTS = [Sample("selftest", "selftest", "one", "checks with name and pass", 
 UNSAMPLED = {"quiet"} if os.name == "nt" else set()
 
 SAMPLES = [sample for sample in (*CHECKS, *REPORTS, *EXPLAINS, *FLOORS, *BUDGETS, *COMPARES, *SCENES, *VARIANTS,
-                                 *STEPS, *ALTERNATES, *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
+                                 *STEPS, *PAIRS, *ALTERNATES, *BISECTS, *SURVEYS, *IMPORTS, *KITS, *QUIETS, *SELFTESTS)
            if sample.command not in UNSAMPLED]
 
 

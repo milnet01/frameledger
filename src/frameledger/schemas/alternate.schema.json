@@ -819,7 +819,7 @@
         "unchanged",
         "too_few"
       ],
-      "description": "What became of one measure: slower or faster for a time, larger or smaller for memory, noisy when the runs disagree too much to say, unchanged, or too_few when a run has too few frames for a 99th percentile. A closed set."
+      "description": "What became of one measure: slower or faster for a time, larger or smaller for memory, noisy when the runs or the pairs disagree too much to say, or it is not clear the change is enough to count, unchanged, or too_few when a run has too few frames for a 99th percentile, or under --pair-by too few pairs hold the measure. A closed set."
     },
     "entry_verdict": {
       "enum": [

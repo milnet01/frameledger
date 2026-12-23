@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "frameledger compare --json",
-  "description": "The result of `frameledger compare --json`: an old set of runs against a new one; with --by-scene, each scene apart; with --base and --variant, each variant against the base; with --varies and --step, each step against the one before. A later release may add keys, and values to the open sets; a script ignores what it does not know. Print this file from the same frameledger that printed the result.",
+  "description": "The result of `frameledger compare --json`: an old set of runs against a new one; with --by-scene, each scene apart; with --base and --variant, each variant against the base; with --varies and --step, each step against the one before; with --pair-by, one old run against one new run over many pairs. A later release may add keys, and values to the open sets; a script ignores what it does not know. Print this file from the same frameledger that printed the result.",
   "type": "object",
   "properties": {
     "frameledger": {
@@ -59,7 +59,7 @@
         },
         "min_pct": {
           "type": "number",
-          "description": "--min-pct: the smallest change that counts, in percent of the old centre."
+          "description": "--min-pct: the smallest change that counts, in percent of the old centre, or under --pair-by of each pair's old run."
         },
         "max_load": {
           "type": "number",
@@ -188,7 +188,7 @@
             ],
             "description": "One file left out."
           },
-          "description": "The files left out because they could not be read, have no frame to judge or could not be sorted into a scene."
+          "description": "The files left out because they could not be read, have no frame to judge or could not be sorted into a scene. Under --pair-by scene, only those whose scene cannot be told, and under order none: any other is named in its pair's reason."
         },
         "judged": {
           "type": "object",
@@ -479,7 +479,7 @@
           "items": {
             "type": "string"
           },
-          "description": "--measure's names in the order given, a suffix included, under --varies; empty without the flag, when the frame/wall median is judged."
+          "description": "--measure's names in the order given, a suffix included, under --varies and --pair-by; empty without the flag, when the frame/wall median is judged."
         },
         "baseline": {
           "type": [
@@ -491,9 +491,280 @@
         "warmup_s": {
           "type": "number",
           "description": "--warmup-s: the seconds left out at the start of every run; 0 without it."
+        },
+        "pair_by": {
+          "$ref": "#/$defs/pair_by"
+        },
+        "pairs": {
+          "type": "array",
+          "description": "Each pair, by scene name or in the order given, those left out included.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The scene, or pair 1, pair 2 and so on under order."
+              },
+              "old": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The old run's path as given; null when the scene has none."
+              },
+              "new": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The new run's path as given; null when the scene has none."
+              },
+              "first": {
+                "$ref": "#/$defs/first_run"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why the pair was left out; null for one that was judged."
+              }
+            },
+            "required": [
+              "first",
+              "name",
+              "new",
+              "old",
+              "reason"
+            ],
+            "description": "One old run and one new run."
+          }
+        },
+        "pair_measures": {
+          "type": "array",
+          "description": "The measures judged over the pairs; empty when no pair could be compared.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "category": {
+                "type": "string",
+                "description": "The row's category. An open set: today frame, cpu, gpu or mem."
+              },
+              "name": {
+                "type": "string",
+                "description": "The row's name."
+              },
+              "depth": {
+                "type": "integer",
+                "description": "The row's nesting depth."
+              },
+              "statistic": {
+                "$ref": "#/$defs/statistic"
+              },
+              "unit": {
+                "type": "string",
+                "description": "The unit of the measure's values. An open set that follows from category: today ms, or MB for mem."
+              },
+              "verdict": {
+                "$ref": "#/$defs/measure_verdict"
+              },
+              "pairs": {
+                "type": "integer",
+                "description": "The pairs judged whose runs both hold the measure."
+              },
+              "fewest_pairs": {
+                "type": "integer",
+                "description": "The fewest pairs that can give a verdict, with this many measures sharing the 99%."
+              },
+              "one_sided": {
+                "type": "integer",
+                "description": "The pairs judged of which only one run holds the measure."
+              },
+              "rose": {
+                "type": "integer",
+                "description": "The pairs whose new run was the larger."
+              },
+              "fell": {
+                "type": "integer",
+                "description": "The pairs whose new run was the smaller."
+              },
+              "equal": {
+                "type": "integer",
+                "description": "The pairs whose runs gave the same value; they count neither way."
+              },
+              "change": {
+                "type": "number",
+                "description": "The middle of the pairs' changes, new less old, in unit."
+              },
+              "low": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The low end of the range holding the middle change, in unit; null for too_few."
+              },
+              "high": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The high end of that range; null for too_few."
+              },
+              "change_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The middle of each pair's own change in percent of its old run; null when that has no end, as where too many old values are 0."
+              },
+              "low_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The low end of the range in percent; null for too_few, or where change_pct would be."
+              },
+              "high_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The high end of the range in percent; null as low_pct is."
+              },
+              "floor": {
+                "type": "number",
+                "description": "The smallest change that counts, in unit: --min-ms or --min-mb, or the GPU clock's tick where that is larger. min_pct must be reached too."
+              },
+              "differences": {
+                "type": "array",
+                "description": "Each pair holding the measure in both runs.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pair": {
+                      "type": "string",
+                      "description": "The pair's name."
+                    },
+                    "old": {
+                      "type": "number",
+                      "description": "The old run's value, in unit."
+                    },
+                    "new": {
+                      "type": "number",
+                      "description": "The new run's value, in unit."
+                    },
+                    "change": {
+                      "type": "number",
+                      "description": "new less old, in unit. It is not judged."
+                    },
+                    "change_pct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "The change in percent of the old run; null when that is 0 and the new is not."
+                    }
+                  },
+                  "required": [
+                    "change",
+                    "change_pct",
+                    "new",
+                    "old",
+                    "pair"
+                  ],
+                  "description": "One pair's values."
+                }
+              }
+            },
+            "required": [
+              "category",
+              "change",
+              "change_pct",
+              "depth",
+              "differences",
+              "equal",
+              "fell",
+              "fewest_pairs",
+              "floor",
+              "high",
+              "high_pct",
+              "low",
+              "low_pct",
+              "name",
+              "one_sided",
+              "pairs",
+              "rose",
+              "segment_kind",
+              "statistic",
+              "unit",
+              "verdict"
+            ],
+            "description": "One measure, judged over the pairs."
+          }
+        },
+        "one_run_only": {
+          "type": "array",
+          "description": "The measures asked for that no pair holds in both runs, so none is judged; where enough runs hold one, the verdict is inconclusive.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+              },
+              "category": {
+                "type": "string",
+                "description": "The row's category. An open set: today frame, cpu, gpu or mem."
+              },
+              "name": {
+                "type": "string",
+                "description": "The row's name."
+              },
+              "depth": {
+                "type": "integer",
+                "description": "The row's nesting depth."
+              },
+              "statistic": {
+                "$ref": "#/$defs/statistic"
+              },
+              "unit": {
+                "type": "string",
+                "description": "The unit of the measure's values. An open set that follows from category: today ms, or MB for mem."
+              },
+              "old": {
+                "type": "integer",
+                "description": "The pairs judged whose old run alone holds it."
+              },
+              "new": {
+                "type": "integer",
+                "description": "The pairs judged whose new run alone holds it."
+              }
+            },
+            "required": [
+              "category",
+              "depth",
+              "name",
+              "new",
+              "old",
+              "segment_kind",
+              "statistic",
+              "unit"
+            ],
+            "description": "One measure."
+          }
         }
       },
-      "description": "One of six shapes, told apart by its keys. measures: a plain compare. scenes: --by-scene. variants: --base with --variant. refused with no measures: the runs differ in a blocking field, and it holds runs, refused and all_frames. named_measures with none of those: a --measure name is in no run; a plain compare also holds runs. {}: a file could not be read. Every shape but {} also holds baseline and warmup_s. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
+      "description": "One of these shapes, told apart by its keys. measures: a plain compare. scenes: --by-scene. variants: --base with --variant. pairs: --pair-by. refused with no measures: the runs differ in a blocking field, and it holds runs, refused and all_frames. named_measures with none of those: a --measure name is in no run; a plain compare also holds runs. {}: a file could not be read, but not under --by-scene or --pair-by, which leave it out. Every shape but {} also holds baseline and warmup_s. The keys that tell the shapes apart are kept to their shapes: a release that adds one to another shape makes a breaking change."
     }
   },
   "required": [
@@ -665,6 +936,38 @@
     },
     {
       "if": {
+        "properties": {
+          "result": {
+            "required": [
+              "pairs"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "required": [
+              "all_frames",
+              "baseline",
+              "max_gpu_busy",
+              "max_load",
+              "measures_asked",
+              "min_mb",
+              "min_ms",
+              "min_pct",
+              "one_run_only",
+              "pair_by",
+              "pair_measures",
+              "unread",
+              "warmup_s"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "properties": {
@@ -745,6 +1048,11 @@
                       "required": [
                         "steps"
                       ]
+                    },
+                    {
+                      "required": [
+                        "pairs"
+                      ]
                     }
                   ]
                 }
@@ -777,7 +1085,7 @@
         "inconclusive",
         "error"
       ],
-      "description": "The verdict of compare: pass, fail, inconclusive, or error: a file could not be read, the runs were refused, a --measure name is in no run, or no scene or variant could be judged. A closed set."
+      "description": "The verdict of compare: pass, fail, inconclusive, or error: a file could not be read, the runs were refused, a --measure name is in no run, or no scene, variant or pair could be judged; under --by-scene and --pair-by an unread file is one left out. A closed set."
     },
     "compare_exit_code": {
       "enum": [
@@ -857,7 +1165,7 @@
         "unchanged",
         "too_few"
       ],
-      "description": "What became of one measure: slower or faster for a time, larger or smaller for memory, noisy when the runs disagree too much to say, unchanged, or too_few when a run has too few frames for a 99th percentile. A closed set."
+      "description": "What became of one measure: slower or faster for a time, larger or smaller for memory, noisy when the runs or the pairs disagree too much to say, or it is not clear the change is enough to count, unchanged, or too_few when a run has too few frames for a 99th percentile, or under --pair-by too few pairs hold the measure. A closed set."
     },
     "entry_verdict": {
       "enum": [
@@ -1372,6 +1680,21 @@
         "runs_needed"
       ],
       "description": "Under --settle only, and only on a measure too noisy for its spread: the second look, by how the runs rank, that gave the entry its verdict."
+    },
+    "pair_by": {
+      "enum": [
+        "scene",
+        "order"
+      ],
+      "description": "--pair-by: whether runs were paired by the header's scene or in the order given. A closed set."
+    },
+    "first_run": {
+      "enum": [
+        "old",
+        "new",
+        null
+      ],
+      "description": "Which run started first; null when the pair has no two runs that could be compared, or both started together. A closed set."
     }
   }
 }

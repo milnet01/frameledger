@@ -1244,6 +1244,43 @@ range the change is in. Three things to know:
   each. A few scattered runs against many steady ones make a false
   verdict likelier.
 
+### One run each over many scenes
+
+`compare` needs three runs a build, and `--by-scene` three runs a build
+of every scene. With many scenes, such as every level of a game, one run
+a build of each can answer another question: is the new build slower
+over all of them?
+
+```sh
+frameledger compare --pair-by scene --old old/*.csv --new new/*.csv
+```
+
+It pairs the runs by the header's `scene`, takes each scene's change,
+and counts how many scenes went each way:
+
+```text
+Over 20 scenes the new build is slower: the middle change in frame/wall median in view is +0.384 ms (99% range +0.112 to +0.807), +4.64% (+1.88% to +6.59%); 19 slower, 1 faster. A change counts from 0.050 ms and 3%.
+This judges the build over the scenes together, not any one scene.
+```
+
+- **It judges the scenes together, never one scene.** The table lists
+  those that moved most, as places to look. To judge one of them, run it
+  three times or more a build.
+- **It needs at least 8 scenes**, and one or two more where it judges
+  several measures. Each segment kind counts as one. More scenes find
+  smaller changes.
+- **Swap which build runs first from scene to scene.** Otherwise what
+  running second does, such as meeting a warmer GPU, looks like a
+  change. It warns `same_side_first` when one build ran first in
+  every scene, and `not_interleaved` when all its runs came before the
+  other's.
+- **A scene that cannot be compared makes the answer inconclusive**, exit
+  2: one whose new run crashed, say. The figures over the other scenes
+  are still shown.
+
+To pair repeats of one scene, use `--pair-by order`: the first old run
+with the first new one, and so on.
+
 ## Checking every build
 
 An engine's automatic checks can run frameledger on each build:

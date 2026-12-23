@@ -237,14 +237,15 @@ The spec lists the flags and exit codes:
 [alternate](docs/specs/FLED-0001-run-file-format.md#415-alternating-runs),
 [variants against one base](docs/specs/FLED-0001-run-file-format.md#416-variants-against-one-base),
 [what a setting costs as it goes up](docs/specs/FLED-0001-run-file-format.md#425-cost-as-one-setting-changes),
+[one answer over many scenes](docs/specs/FLED-0001-run-file-format.md#427-one-answer-from-pairs-of-runs),
 [a saved baseline](docs/specs/FLED-0001-run-file-format.md#417-a-saved-baseline),
 [bisect](docs/specs/FLED-0001-run-file-format.md#411-bisect-verdicts),
 [budget](docs/specs/FLED-0001-run-file-format.md#412-pass-budgets) and
 [survey](docs/specs/FLED-0001-run-file-format.md#413-surveying-many-runs).
 
 The [guide](docs/guide.md) shows how to read each result, and how to
-compare two builds, variants of one build, or a saved baseline, and
-what a setting costs as it goes up.
+compare two builds, variants of one build, or a saved baseline, what
+a setting costs as it goes up, and two builds over many scenes.
 
 ## Working on it
 

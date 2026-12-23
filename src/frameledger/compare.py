@@ -75,6 +75,8 @@ ABSENT = object()  # a run's header field that is absent: it matches only anothe
 # (§ 4.14); a variant when none of its own runs has, whatever the base runs
 # have (§ 4.16).
 LACKS_NAMED = "none of its runs has a named measure"
+NOT_INTERLEAVED = ledger.Notice("not_interleaved", "every run of one set started before every run of the other, so a "
+                                "drift over time reads as a change")
 
 
 class Floors(NamedTuple):
@@ -276,7 +278,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     short, every_kind_short = short_kinds(runs)
     # Step 3 skips a short kind only beside a kind with enough frames (FLED-0137).
     skipped = [] if every_kind_short else short
-    verdict, sentences, reason = _verdict(_incomplete_reason(runs), loaded, measures, skipped, apart,
+    verdict, sentences, reason = _verdict(incomplete_reason(runs), loaded, measures, skipped, apart,
                                           bool(named_measures), unmatched, _starved(suffixed, measures),
                                           step3_statistic)
     summary += sentences + _too_few_sentences(measures)
@@ -502,9 +504,9 @@ def refusal_reason(refused: list[dict]) -> str:
     return "; ".join(parts)
 
 
-def unused_override_notices(unused: list[str]) -> list[ledger.Notice]:
+def unused_override_notices(unused: list[str], why: str = "every run has the same value") -> list[ledger.Notice]:
     """An override_unused warning for each overridden field that did not differ."""
-    return [ledger.Notice("override_unused", f"--override {field} was given, but every run has the same value"
+    return [ledger.Notice("override_unused", f"--override {field} was given, but {why}"
                           + (" or no run's must_match names it" if ledger.is_extra_name(field) else ""))
             for field in unused]
 
@@ -529,7 +531,7 @@ def _incomplete_sentences(runs: list[Named]) -> list[str]:
     return sentences
 
 
-def _incomplete_reason(runs: list[Named]) -> str | None:
+def incomplete_reason(runs: list[Named]) -> str | None:
     """Why _incomplete_sentences' runs make the compare inconclusive, in one
     clause, or None. Scenes and variants show only this. A run cut short
     comes first: it lost frames, where an unsure warm-up only misplaced some."""
@@ -564,6 +566,22 @@ def run_notices(runs: list[Named]) -> list[ledger.Notice]:
         for notice in r.run.notices + trust.warnings(r.run, run_report.walled_frames(r.run)):
             found.append(dataclasses.replace(notice, message=f"{r.name}: {notice.message}", line=None))
     return found
+
+
+def pair_notices(runs: list[Named]) -> list[ledger.Notice]:
+    """The warnings about one old run and one new run: each run's own, and
+    what differs between them. pairing.py gives those on the whole set."""
+    called = {"old": "old", "new": "new"}
+    return run_notices(runs) + _differ_notices(runs, called) + _setting_differ_notices(runs, called)
+
+
+def min_notices(values: dict[str, dict[Measure, Taken]], asked: set[tuple[str, str, str]]) -> list[ledger.Notice]:
+    """`min_far_below_median` for one old and one new run's `run_values`,
+    by set, over the minimums in `asked`."""
+    return [_min_notice(measure, f"the {label} run", taken.value, median)
+            for label, held in values.items() for measure, taken in held.items()
+            if measure.statistic == "min" and (measure.category, measure.name, "min") in asked
+            and MIN_FAR_BELOW * taken.value < (median := held[measure._replace(statistic="median")].value)]
 
 
 def noise_of(run: ledger.Run) -> list[dict]:
@@ -616,8 +634,7 @@ def _set_notices(runs: list[Named], called: dict[str, str], baseline: bool = Fal
     if baseline and max(starts["old"]) < min(starts["new"]):
         found.append(_baseline_first_notice(runs, called, min(starts["old"]), min(starts["new"])))
     elif max(starts["old"]) < min(starts["new"]) or max(starts["new"]) < min(starts["old"]):
-        found.append(ledger.Notice("not_interleaved", "every run of one set started before every run "
-                                   "of the other, so a drift over time reads as a change"))
+        found.append(NOT_INTERLEAVED)
     for label in ("old", "new"):
         found += mixed_build_notices([r for r in runs if r.set == label], called[label])
     found += _differ_notices(runs, called) + _setting_differ_notices(runs, called)
@@ -803,7 +820,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
             continue
         present = [r.name for r, values in zip(runs, per_run, strict=True) if measure in values]
         if len(present) < len(runs):
-            unmatched.append({**_measure_fields(measure), "present_in": present})
+            unmatched.append({**measure_fields(measure), "present_in": present})
             continue
         sets = {label: [(r.name, values[measure]) for r, values in zip(runs, per_run, strict=True)
                         if r.set == label] for label in ("old", "new")}
@@ -970,18 +987,18 @@ def _judge(measure: Measure, old: list[int], new: list[int], old_frames: list[in
     if measure.category == "mem":
         verdict = MEM_VERDICTS.get(verdict, verdict)
     return {
-        **_measure_fields(measure),
+        **measure_fields(measure),
         "old": [v / 1000 for v in old],
         "new": [v / 1000 for v in new],
         "old_frames": old_frames,
         "new_frames": new_frames,
-        "old_centre": _four_places(old_centre),
-        "new_centre": _four_places(new_centre),
-        "change": _four_places(change),
-        "change_pct": None if old_centre == 0 else _round(change / old_centre * 100, 2),
-        "spread": _four_places(spread),
-        "floor": _four_places(floor),
-        "smallest_change": _four_places(max(spread, floor)),  # where change_verdict starts to call one
+        "old_centre": four_places(old_centre),
+        "new_centre": four_places(new_centre),
+        "change": four_places(change),
+        "change_pct": None if old_centre == 0 else rounded(change / old_centre * 100, 2),
+        "spread": four_places(spread),
+        "floor": four_places(floor),
+        "smallest_change": four_places(max(spread, floor)),  # where change_verdict starts to call one
         "verdict": verdict,
         "suffixed": suffixed,
     }
@@ -1034,7 +1051,7 @@ def largest_tick(runs: list[Named]) -> Fraction:
     return max(ticks, default=Fraction(0))
 
 
-def _measure_fields(measure: Measure) -> dict:
+def measure_fields(measure: Measure) -> dict:
     return {"segment_kind": measure.kind, "category": measure.category, "name": measure.name,
             "depth": measure.depth, "statistic": measure.statistic, "unit": unit_of(measure.category)}
 
@@ -1074,7 +1091,7 @@ def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], sk
     it is inconclusive, or None. ms and MB never rank against each other,
     so slower passes and larger memory each get a sentence. `named` says
     --measure was given: then a compare that judged nothing cannot pass.
-    `incomplete` is _incomplete_reason's.
+    `incomplete` is incomplete_reason's.
     `starved` names each :p99 measure with no entry judged (FLED-0076),
     and whether some entry of it was too_few. `step3_statistic` is the
     frame/wall statistic step 3 judges; `skipped` the kinds it skips.
@@ -1267,12 +1284,12 @@ def _flatten(value: dict, prefix: str = "") -> dict:
     return facts
 
 
-def _four_places(thousandths: Fraction | int) -> float:
+def four_places(thousandths: Fraction | int) -> float:
     """A measure's value in its unit, to four places, half away from zero (§ 4.10)."""
-    return _round(Fraction(thousandths) / 1000, 4)
+    return rounded(Fraction(thousandths) / 1000, 4)
 
 
-def _round(value: Fraction, places: int) -> float:
+def rounded(value: Fraction, places: int) -> float:
     """`value` to `places` decimal places, half away from zero, in integers:
     a Decimal division would round once at its own precision first (DOOM
     Ants)."""

@@ -36,7 +36,7 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     placed_unread, paths = [], {"old": defaultdict(list), "new": defaultdict(list)}
     given = [("old", p) for p in old] + [("new", p) for p in new]
     for place, (label, path) in enumerate(given):
-        scene, reason = _scene_of(path, all_frames, warmup_us)
+        scene, reason = scene_of(path, all_frames, warmup_us)
         if reason is None:
             paths[label][scene].append((place, path))
         else:
@@ -142,7 +142,7 @@ def _read_failure(error: ledger.LedgerError) -> str:
     return error.reason if error.line is None else f"{error.reason} (line {error.line})"
 
 
-def _scene_of(path: str, all_frames: bool, warmup_us: int) -> tuple[str | None, str | None]:
+def scene_of(path: str, all_frames: bool, warmup_us: int) -> tuple[str | None, str | None]:
     """The file's scene, or why it is unread. Only the header line is
     read, so each file is read whole once, when its scene is judged
     (_read_scene), which finds any other breach. A header that gives no
@@ -150,7 +150,7 @@ def _scene_of(path: str, all_frames: bool, warmup_us: int) -> tuple[str | None, 
     scene = _header_scene(path)
     if scene is not None:
         return scene, None
-    run, reason = _read_whole(path, all_frames, warmup_us)
+    run, reason = read_whole(path, all_frames, warmup_us)
     if run is None:
         return None, reason
     if "scene" in run.unknown:
@@ -174,9 +174,9 @@ def _header_scene(path: str) -> str | None:
     return run.header["scene"] or None
 
 
-def _read_whole(path: str, all_frames: bool, warmup_us: int) -> tuple[ledger.Run | None, str | None]:
+def read_whole(path: str, all_frames: bool, warmup_us: int) -> tuple[ledger.Run | None, str | None]:
     """The run at `path`, read whole, or None and why it is unread: it
-    cannot be read, breaks the format, or has no frame to judge."""
+    cannot be read, breaks the format, or has no frame left after a warm-up."""
     try:
         run = warmup.read(path, all_frames, warmup_us)
         run_report.refuse_breaches(run)
@@ -192,7 +192,7 @@ def _read_scene(placed: list[tuple[int, str]], label: str, all_frames: bool,
     without them."""
     runs, unread = [], []
     for place, path in placed:
-        run, reason = _read_whole(path, all_frames, warmup_us)
+        run, reason = read_whole(path, all_frames, warmup_us)
         if run is None:
             unread.append((place, {"path": path, "set": label, "reason": reason}))
         else:

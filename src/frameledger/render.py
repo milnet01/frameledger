@@ -25,6 +25,7 @@ UNCHANGED_LINES = 20  # a compare's unchanged measures shown per unit; --json ha
 RUN_COLUMN = 8  # a run name's width in the text, as wide as tested-1; bisect widens it for tested-10 on
 SLOW_FRAMES = 10  # the text lists this many; --json lists every one
 MOST_RUNS = 100  # settling.MOST_RUNS, the most a set may have under --settle; this file imports no other
+MOVED_PAIRS = 10  # the pairs --pair-by's text lists; --json lists every one
 WINDOW_SEGMENTS = 64  # a failing window's segments: what floor's three columns before it leave of WIDTH
 
 
@@ -347,6 +348,8 @@ def _compare_body(result: dict) -> list[Block]:
         return _variants_body(compared)
     if "steps" in compared:
         return _steps_body(compared)
+    if "pairs" in compared:
+        return _pairs_body(compared)
     blocks: list[Block] = [Table("Runs:", [Column("run"), Column("path")],
                                  [[r["name"], r["path"]] for r in compared["runs"]],
                                  text_layout=lambda t: [_fit(f"  {name:<{RUN_COLUMN}}  {path}", WIDTH)
@@ -460,7 +463,7 @@ def _reached_judging(compared: dict) -> bool:
     """Whether a compare's result got as far as the runs' header check:
     a file error and a named measure no run has stop before it, and have
     nothing to show past their sentences."""
-    return bool({"scenes", "variants", "steps", "measures", "refused"} & compared.keys())
+    return bool({"scenes", "variants", "steps", "pairs", "measures", "refused"} & compared.keys())
 
 
 def _per_run_table(compared: dict) -> Table:
@@ -727,6 +730,30 @@ def _steps_body(compared: dict) -> list[Block]:
                          [Column("value", 19, True), Column(f"centre {unit}", 10, True), Column("spread", 8, True),
                           Column(f"change {unit}", 10, True), Column("per 1 more", 11, True),
                           Column("from first", 10, True), Column("verdict")], rows), ""]
+    return _trimmed(blocks)
+
+
+def _pairs_body(compared: dict) -> list[Block]:
+    """A table a measure: the pairs that moved most, which nothing judges
+    (§ 4.27), within 100 columns in the text."""
+    blocks: list[Block] = []
+    noun = compared["pair_by"] if compared["pair_by"] == "scene" else "pair"
+    for measure in compared["pair_measures"]:
+        unit = measure["unit"]
+        # By percent, since a scene of 20 ms moves further in ms than one of 2; no percent, from 0, is the most.
+        moved = sorted((d for d in measure["differences"] if d["change"]),
+                       key=lambda d: (d["change_pct"] is not None, -abs(d["change_pct"] or 0), -abs(d["change"])))
+        if not moved:
+            continue
+        rows = [[d["pair"], f"{d['old']:.3f}", f"{d['new']:.3f}", f"{d['change']:+.3f}",
+                 "-" if d["change_pct"] is None else f"{d['change_pct']:+.2f}%"] for d in moved[:MOVED_PAIRS]]
+        blocks.append(Table(f"{_row_name(measure)}, the {noun}s that moved most, not judged one by one:",
+                            [Column(noun, 40, fit=lambda p: _fit_left(p, 40)), Column(f"old {unit}", 12, True),
+                             Column(f"new {unit}", 12, True), Column(f"change {unit}", 12, True),
+                             Column("change %", 12, True)], rows))
+        if len(moved) > MOVED_PAIRS:
+            blocks.append(f"  {len(moved) - MOVED_PAIRS} more: see --json.")
+        blocks.append("")
     return _trimmed(blocks)
 
 

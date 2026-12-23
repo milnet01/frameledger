@@ -34,6 +34,7 @@ import generated
 import kit
 import explain
 import ledger
+import pairing
 import picture
 import presentmon
 import quiet
@@ -155,6 +156,12 @@ def _parser() -> _Parser:
     compare_cmd.add_argument("--by-scene", action="store_true",
                              help="judge each scene apart, by the header's scene, at least "
                              f"{compare.FEWEST_RUNS} runs a side each")
+    compare_cmd.add_argument("--pair-by", choices=pairing.PAIR_BY,
+                             help="judge the old and new builds over many pairs of runs, one run a side each, and "
+                             "give one answer for them all, not one a pair: by the header's scene, or in the order "
+                             f"given. It needs {pairing.fewest_pairs(1)} pairs or more, and one or two more "
+                             "where several measures or segment kinds are judged. Swap which build runs first from "
+                             "pair to pair")
     compare_cmd.add_argument("--base", nargs="+", metavar="FILE",
                              help="instead of --old and --new: the runs every variant is judged against, "
                              f"at least {compare.FEWEST_RUNS}")
@@ -927,7 +934,8 @@ def _compare(args: argparse.Namespace) -> dict:
     """§ 4.10: exit 0 pass, 1 a measure got slower, 2 inconclusive, 3 when a
     file cannot be read or breaks the format, or the compare is refused.
     With --baseline, § 4.17, the file's runs are --old's or --base's."""
-    steps = _steps(args, other_flag=args.by_scene and "--by-scene")
+    other_flag = _pair_flag(args) or args.by_scene and "--by-scene"
+    steps = _steps(args, other_flag=other_flag)
     if steps:
         for value, paths in steps.items():
             if len(paths) < compare.FEWEST_RUNS:
@@ -1037,7 +1045,10 @@ def _say_warmup(built: dict, args: argparse.Namespace) -> dict:
 
 def _runs_read(built: dict) -> bool:
     """Whether some run was read: a dry run, a stopped alternate and an
-    unread file have none of these keys, or no run in them."""
+    unread file have none of these keys, or no run in them. Pairs hold the
+    files given, read or not, so there it is whether one was judged (§ 4.27)."""
+    if "pairs" in built["result"]:
+        return any(pair["reason"] is None for pair in built["result"]["pairs"])
     return any(built["result"].get(key) for key in ("runs", "scenes", "variants", "steps", "named_measures"))
 
 
@@ -1054,7 +1065,8 @@ def _say_settle(built: dict, args: argparse.Namespace) -> dict:
 
 def _compare_sets(args: argparse.Namespace, kept: _Kept | None) -> dict:
     named = _named(args.measure)
-    sides = _variant_sides(args, takes_files=True, other_flag=args.by_scene and "--by-scene", kept=kept)
+    sides = _variant_sides(args, takes_files=True, other_flag=_pair_flag(args) or args.by_scene and "--by-scene",
+                           kept=kept)
     if sides:
         if kept:
             sides = {variants.BASE: kept.runs, **sides}
@@ -1066,6 +1078,8 @@ def _compare_sets(args: argparse.Namespace, kept: _Kept | None) -> dict:
         return _compare_variants("compare", sides, _overrides(args.override), args, named,
                                  from_baseline=kept is not None)
     old = kept.runs if kept else args.old
+    if args.pair_by:
+        return _compare_pairs(args, named)
     if args.by_scene:
         return _compare_scenes(args, old, named, from_baseline=kept is not None)
     for label, paths in (("--old", old), ("--new", args.new)):
@@ -1274,6 +1288,30 @@ def _compare_scenes(args: argparse.Namespace, old: list[str], named: tuple[str, 
                             warmup_us=_warmup_us(args.warmup_s))
     code = VERDICT_EXITS[built["verdict"]]
     return _result("compare", built["verdict"], code, built["summary"], built["warnings"],
+                   built["result"], built["overrides"])
+
+
+def _pair_flag(args: argparse.Namespace) -> str | None:
+    """§ 4.27: --pair-by as given, or None; refused beside a flag that
+    judges sets of runs, which a pair is not."""
+    if args.pair_by is None:
+        return None
+    clash = next((flag for flag, given in (("--by-scene", args.by_scene), ("--settle", args.settle),
+                                           ("--baseline", args.baseline is not None)) if given), None)
+    if clash:
+        raise ledger.LedgerError(f"--pair-by judges one old run against one new run at a time: {clash} cannot be "
+                                 "given with it")
+    return "--pair-by"
+
+
+def _compare_pairs(args: argparse.Namespace, named: tuple[str, ...]) -> dict:
+    """§ 4.27: exit 0 no change for the worse, 1 a measure got worse over
+    the pairs, 2 not clear or a pair left out, 3 no pair compared. A file
+    that cannot be read is left out, with its pair, never a LedgerError."""
+    built = pairing.compare_pairs(args.old, args.new, args.pair_by, _overrides(args.override), _floors(args),
+                                  _limits(args), named, all_frames=args.all_frames,
+                                  warmup_us=_warmup_us(args.warmup_s))
+    return _result("compare", built["verdict"], VERDICT_EXITS[built["verdict"]], built["summary"], built["warnings"],
                    built["result"], built["overrides"])
 
 

@@ -70,6 +70,8 @@ Four parts. The format spec is the only thing the other three share.
     variant one `compare.py` compare against the base, then ranked.
   - `stepping.py` — cost as one setting changes, `--varies`: each step
     one `compare.py` compare against the step before (FLED-0001 § 4.25).
+  - `pairing.py` — one old run against one new run over many pairs,
+    `--pair-by`, and one answer by counting signs (FLED-0001 § 4.27).
   - `baseline.py` — reads a baseline file into the run paths it names
     (S24).
   - `presentmon.py` — turns a PresentMon capture into a run file (S25).
@@ -193,12 +195,14 @@ tool, not by any one part.
   built from the spec alone (S7) meets the same contract as ours.
 - **Inside the analyser, imports run one way:** `cli.py` →
   `bisecting.py`, `budgeting.py`, `scenes.py`, `alternate.py`,
-  `variants.py`, `stepping.py` → `compare.py`, `survey.py` → `floor_check.py` →
+  `variants.py`, `stepping.py`, `pairing.py` → `compare.py`, `survey.py` → `floor_check.py` →
   `run_report.py` → `trust.py`, `stats.py`, `ledger.py`. `compare.py` and
   `survey.py` may import `run_report.py`; it imports neither. `bisecting.py` may import
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
   `scenes.py`, `alternate.py`, `variants.py` and `stepping.py`, which
-  also imports `variants.py`, for its rule on names.
+  also imports `variants.py`, for its rule on names. `pairing.py` imports
+  `compare.py`, `run_report.py`, `settling.py`, and `scenes.py`, for how it
+  reads a scene's files.
   `explain.py` imports `floor_check.py`, `run_report.py`, `stats.py` and
   `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;
