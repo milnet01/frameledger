@@ -1307,6 +1307,11 @@ given for 25% (DOOM Ants). A limit at its top turns the check off
 - **A file that cannot be read, or breaks the format**, gives exit 3,
   as under `report`.
 
+**One file, one run.** A file given twice in one set, under any
+spelling of its path, is exit 3, naming it: one run counted twice
+narrows the spread. So is a flag that lists runs given twice. A set
+may hold the other set's files.
+
 **Refusals.** Every run is held against every other, within a set and
 across the two, on § 4.2's compare-blocking fields and the keys their
 `must_match` names. `inputs` match when
@@ -1447,7 +1452,7 @@ away from zero.
   value minus lowest).
 - The **change** is the new centre minus the old.
 - The **floor** is the larger of `--min-ms` and `--min-pct` percent of
-  the old centre. For a `gpu` pass, `gpu_remainder` and
+  the old centre's size, since a remainder can be below 0. For a `gpu` pass, `gpu_remainder` and
   `frame/gpu_span` it is at least the largest `gpu_tick_ns` among the
   runs. For a `mem` measure `--min-mb` stands in for `--min-ms`, and
   `gpu_tick_ns` does not apply. As under § 4.11, the percent usually
@@ -1748,8 +1753,11 @@ A standard output closed before the start is not a failed write: no
 one asked for the sentences, so they are dropped, and the exit code is
 the verdict's (DOOM Ants).
 
+A Python older than 3.10 is one sentence on standard error, exit 3, and
+128 on a bisect command line.
+
 Not covered: a failure before the analyser's own code runs, such as a
-missing or too old `python3` or a broken archive. A shell exits 127
+missing `python3` or a broken archive. A shell exits 127
 when it cannot find `python3`, which reads as bad. Running the dry run
 below by hand first shows these.
 
@@ -1774,7 +1782,8 @@ git bisect run sh -c 'make || exit 125; rm -f t1.csv t2.csv t3.csv; for i in 1 2
   segment, so a slowdown in one camera view is not pooled away (UT
   Ants); `--unsegmented`, frames with no segment. A frame's segment is
   § 4.8's. A `KIND` holding `:`, or a `--segment` without both parts,
-  is 128, since it would skip every commit (Vestige, DOOM Ants).
+  is 128, since it would skip every commit (Vestige, DOOM Ants). So is
+  an empty `KIND`.
 - `--statistic` is `median`, the default, `p99` or `min`, as § 4.10's
   `:median`, `:p99` and `:min` judge them (FLED-0076, FLED-0137).
   `p99` or `min` on a `mem` measure is 128.
@@ -1803,7 +1812,8 @@ git bisect run sh -c 'make || exit 125; rm -f t1.csv t2.csv t3.csv; for i in 1 2
 
 **The runs must match.** Every run, tested and reference, is held
 against every other on § 4.10's compare-blocking fields, as its
-refusals are, in both modes: tested runs of one commit that differ in
+refusals are, in both modes; a file given twice in one set is 128, as
+there; and one run alone is held against nothing: tested runs of one commit that differ in
 `scene` would be judged silently otherwise (DOOM Ants). A mismatch is
 128, and the sentence names each field, the runs' values and the
 `--override` that would allow it. `--override` and its
@@ -2211,7 +2221,8 @@ The flags are § 4.10's, with its defaults and bounds.
 - **A scene is unjudged, and the others go on** (all three engines),
   when it has no old runs or no new runs, naming the side it lacks
   ("e2m2: no new runs"; DOOM Ants), when a side has fewer than three
-  runs, or when it refuses. One broken map must not hide a slowdown on
+  runs, when it refuses, or when its runs hold a `must_match` value no
+  two can be compared on (§ 4.2). One broken map must not hide a slowdown on
   another. The scenes need not be the same in both sets: a subset
   judged before a release leaves the others unjudged (DOOM Ants).
 - **A scene's runs are read when it is judged, and let go after**, so
@@ -2255,7 +2266,8 @@ The flags are § 4.10's, with its defaults and bounds.
    sentence and § 4.10's sentence naming it, and the result is only
    `named_measures`, every name given, as for a plain compare (UT Ants,
    DOOM Ants). When some file or some scene's runs went unread, the
-   sentence says "No run read has" (DOOM Ants).
+   sentence says "No run read has" (DOOM Ants). A scene unjudged for
+   lacking runs still has its names counted.
 3. `fail` (exit 1) when any scene fails.
 4. `inconclusive` (exit 2) when any scene is inconclusive or unjudged,
    or any file is unread. A scene unjudged for having none of the
@@ -4984,9 +4996,10 @@ breaks.
   text, `--measure gpu/z --measure gpu/y`, plain or under
   `--by-scene`, prints only "No run has gpu/z or gpu/y, so they cannot
   be judged; a name matches exactly, case included." Under
-  `--by-scene`, `named_measures` lists every name given, and with a
-  scene of two old runs, never read, the sentence opens "No run read
-  has". With a 10-frame kind, `--measure gpu/b` gives no sentence on
+  `--by-scene`, `named_measures` lists every name given, and with an
+  unread file beside the scenes the sentence opens "No run read has".
+  A name only a scene of two old runs has is in no refusal: that scene
+  is unjudged. With a 10-frame kind, `--measure gpu/b` gives no sentence on
   kinds too short for step 3.
   Under `--by-scene`, with scene atrium's runs holding `gpu/w` and
   hall's not, `--measure gpu/w`: exit 0 when atrium's `gpu/w` is
@@ -7140,6 +7153,12 @@ it on each release they pin.
 | INV-189 | `tests/test_hitches.py::test_a_hitch_is_counted_with_the_worst_named`, `tests/test_hitches.py::test_the_worst_has_the_most_extra_time`, `tests/test_hitches.py::test_the_limits_are_set_for_one_call`, `tests/test_hitches.py::test_kinds_are_never_added_together`, `tests/test_hitches.py::test_a_frame_with_too_few_around_it_is_said_apart`, `tests/test_hitches.py::test_a_cut_frame_is_no_neighbour`, `tests/test_hitches.py::test_a_warmup_is_out_of_the_count`, `tests/test_hitches.py::test_report_and_explain_name_the_same_frames`, `tests/test_hitches.py::test_a_limit_that_means_nothing_is_refused` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
+| 4.10 and 4.11, a file or a flag given twice | `tests/test_compare.py::test_a_file_given_twice_in_one_set_is_refused`, `tests/test_compare.py::test_a_set_given_twice_is_refused`, `tests/test_bisect.py::test_a_run_given_twice_stops` |
+| 4.10, the percent floor of a centre below 0 | `tests/test_compare.py::test_a_negative_centre_has_the_same_floor` |
+| 4.11, a Python too old | `tests/test_cli.py::test_an_older_python_is_told_so` |
+| 4.14, a scene that cannot be compared hides no other | `tests/test_compare_scenes.py::test_one_scene_that_cannot_be_compared_hides_no_other`, `tests/test_compare_scenes.py::test_an_unjudged_scene_keeps_the_names_it_has` |
+| 4.7, a stop among the last shown frames | `tests/test_shown.py::test_a_stop_among_the_last_shown_frames_is_seen`, `tests/test_shown.py::test_a_first_generated_frame_with_neither_row` |
+| 4.20, a generated interval of zero or less | `tests/test_shown.py::test_a_generated_interval_of_zero_stops_the_floor` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
 | 4.6, MSVC | **`Partial:`** Vestige's and UT Ants' Windows builds, per pinned release; nothing here |
 | 4.16, the variants table, a 32-character name shown whole | `tests/test_compare_variants.py::test_text_table`, `tests/test_compare_variants.py::test_markdown_table` |

@@ -319,10 +319,15 @@ def _worst_frames(run: ledger.Run) -> list[dict]:
     timed = [(rows[("frame", "wall")].thousandths, frame, rows)
              for frame, rows in run.frames.items() if ("frame", "wall") in rows]
     timed.sort(key=lambda t: (-t[0], t[1]))
-    no_passes = imported(run)  # its remainder would be the whole span, which names no pass
     return [{"frame": frame, "segment": ledger.frame_segment(rows), "wall_ms": ms(wall),
-             "top_pass": None if no_passes else top_pass(rows)}
+             "top_pass": run_top_pass(run, rows)}
             for wall, frame, rows in timed[:WORST_FRAMES]]
+
+
+def run_top_pass(run: ledger.Run, rows: dict) -> str | None:
+    """top_pass of one of the run's frames; None for an imported run, whose
+    remainder would be the whole span, which names no pass (§ 4.18)."""
+    return None if imported(run) else top_pass(rows)
 
 
 def top_pass(rows: dict) -> str | None:

@@ -452,3 +452,16 @@ def test_standard_error_on_a_closed_pipe(args, code):
     finally:
         os.close(writer)
     assert done.returncode == code
+
+
+@pytest.mark.parametrize("command, code", (("check", 3), ("bisect", 128)))
+def test_an_older_python_is_told_so(command, code):
+    """The whole-codebase review of 2026-12-23: on Python 3.9 the first
+    import ended in a traceback and exit 1, a regression to a caller and a
+    bad commit to git bisect run."""
+    main = Path(__file__).parent.parent / "src" / "frameledger" / "__main__.py"
+    pretend = (f"import runpy, sys; sys.version_info = (3, 9, 0); sys.argv = ['frameledger', '--json', {command!r}]; "
+               f"runpy.run_path({str(main)!r}, run_name='__main__')")
+    done = subprocess.run([sys.executable, "-I", "-c", pretend], capture_output=True, text=True)
+    assert (done.returncode, done.stdout) == (code, "")
+    assert done.stderr.startswith("frameledger: Python 3.10 or newer is needed")

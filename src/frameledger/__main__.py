@@ -13,7 +13,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import cli  # noqa: E402 - needs the path above
+# An older Python stops inside an import with a traceback and exit 1, which
+# reads as a regression, or to git bisect run as a bad commit. This file is
+# all such a Python runs, so it must stay plain enough for it to parse.
+if sys.version_info < (3, 10):  # noqa: UP036 - the package's floor binds pip alone
+    sys.stderr.write(f"frameledger: Python 3.10 or newer is needed; this is {sys.version.split()[0]}\n")
+    # The command is the first argument without a dash, as cli._command finds it.
+    sys.exit(128 if next((arg for arg in sys.argv[1:] if arg[:1] != "-"), None) == "bisect" else 3)
+
+import cli  # noqa: E402 - needs the path and the check above
 
 # A Windows console may not encode every character in a path; print a
 # stand-in rather than stop with an encoding error.

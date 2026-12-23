@@ -155,9 +155,9 @@ def _parser() -> _Parser:
     _add_output_flags(floor)
     compare_cmd = commands.add_parser("compare", help="did the new runs get slower than the old, "
                                       "measure by measure?")
-    compare_cmd.add_argument("--old", nargs="+", metavar="FILE",
+    compare_cmd.add_argument("--old", action=_Once, nargs="+", metavar="FILE",
                              help=f"the old build's runs, at least {compare.FEWEST_RUNS}")
-    compare_cmd.add_argument("--new", nargs="+", metavar="FILE",
+    compare_cmd.add_argument("--new", action=_Once, nargs="+", metavar="FILE",
                              help=f"the new build's runs, at least {compare.FEWEST_RUNS}")
     compare_cmd.add_argument("--by-scene", action="store_true",
                              help="judge each scene apart, by the header's scene, at least "
@@ -168,10 +168,10 @@ def _parser() -> _Parser:
                              f"given. It needs {pairing.fewest_pairs(1)} pairs or more, and one or two more "
                              "where several measures or segment kinds are judged. Swap which build runs first from "
                              "pair to pair")
-    compare_cmd.add_argument("--base", nargs="+", metavar="FILE",
+    compare_cmd.add_argument("--base", action=_Once, nargs="+", metavar="FILE",
                              help="instead of --old and --new: the runs every variant is judged against, "
                              f"at least {compare.FEWEST_RUNS}")
-    compare_cmd.add_argument("--baseline", metavar="FILE",
+    compare_cmd.add_argument("--baseline", action=_Once, metavar="FILE",
                              help="instead of --old, or of --base: a baseline file naming those runs")
     # nargs="*", so a name with too few files is this module's error, not argparse's.
     compare_cmd.add_argument("--variant", nargs="*", action="append", default=[], metavar="NAME FILE",
@@ -386,11 +386,11 @@ def _add_all_frames(command) -> None:
 def _add_alternate(commands) -> None:
     command = commands.add_parser("alternate", help="run the old and new builds in turn, each into "
                                     "its own run file, then compare them")
-    command.add_argument("--old", metavar="CMD",
+    command.add_argument("--old", action=_Once, metavar="CMD",
                            help=f"the old build's command; {alternate.PLACEHOLDER} is its run file's path")
-    command.add_argument("--new", metavar="CMD",
+    command.add_argument("--new", action=_Once, metavar="CMD",
                            help=f"the new build's command; {alternate.PLACEHOLDER} is its run file's path")
-    command.add_argument("--base", metavar="CMD",
+    command.add_argument("--base", action=_Once, metavar="CMD",
                            help="instead of --old and --new: the command every variant is judged against")
     command.add_argument("--variant", nargs=2, action="append", default=[], metavar=("NAME", "CMD"),
                            help="a named variant's command; give it once per variant")
@@ -398,7 +398,7 @@ def _add_alternate(commands) -> None:
     command.add_argument("--step", nargs=2, action="append", default=[], metavar=("VALUE", "CMD"),
                            help="with --varies: one value of the setting and the command that runs it; give it once "
                            f"per value, for {stepping.FEWEST_STEPS} or more. The steps run forwards, then backwards")
-    command.add_argument("--baseline", metavar="FILE",
+    command.add_argument("--baseline", action=_Once, metavar="FILE",
                            help="instead of --old, or of --base: a baseline file naming runs already "
                            "taken, so only the other commands run")
     command.add_argument("--out", required=True, metavar="DIR", help="an existing folder for the run files")
@@ -414,7 +414,7 @@ def _add_bisect(commands) -> None:
                                  "0 good, 1 bad, 125 skip, 128 stop")
     # Every file list follows its own flag, so a file cannot join the wrong
     # set by being written after --bad (UT Ants).
-    bisect.add_argument("--tested", nargs="+", metavar="FILE", help="the runs of the commit under test")
+    bisect.add_argument("--tested", action=_Once, nargs="+", metavar="FILE", help="the runs of the commit under test")
     frame_measures = ", ".join(f"frame/{n}" for n in compare.JUDGED_FRAME_NAMES)
     bisect.add_argument("--measure", required=True, metavar="CATEGORY/NAME",
                         help=f"{frame_measures}, a cpu or gpu pass, or a mem row")
@@ -426,10 +426,10 @@ def _add_bisect(commands) -> None:
                         help="min is the smallest value; p99 and min are not for a mem measure (default median)")
     bisect.add_argument("--depth", type=_whole, metavar="D", help="the depth, where a name has two")
     bisect.add_argument("--bad-above", type=_value, metavar="X", help="bad when the value is above X")
-    bisect.add_argument("--good", nargs="+", metavar="FILE", help=f"at least {bisecting.FEWEST_REFERENCES} "
-                        "runs of a known-good commit")
-    bisect.add_argument("--bad", nargs="+", metavar="FILE", help=f"at least {bisecting.FEWEST_REFERENCES} "
-                        "runs of a known-bad commit")
+    bisect.add_argument("--good", action=_Once, nargs="+", metavar="FILE",
+                        help=f"at least {bisecting.FEWEST_REFERENCES} runs of a known-good commit")
+    bisect.add_argument("--bad", action=_Once, nargs="+", metavar="FILE",
+                        help=f"at least {bisecting.FEWEST_REFERENCES} runs of a known-bad commit")
     bisect.add_argument("--override", action="append", type=_override, default=[],
                         metavar="FIELD=REASON", help="let one compare-blocking header field, or extra.KEY, differ")
     # No default: None says the flag was not given, so a floor given with
@@ -454,6 +454,16 @@ def _add_bisect(commands) -> None:
 # A file's values are below this (§ 4.4), so a flag compared with them is
 # kept below it too, in its own unit: _milliseconds, _value, _bounded and
 # _frame_time_us. Whole-number flags, --scale and --fps have other bounds.
+class _Once(argparse.Action):
+    """A flag given twice is refused: argparse would keep the last alone,
+    and the runs the first named would go unjudged, unsaid."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, "is given twice")
+        setattr(namespace, self.dest, values)
+
+
 FLAG_LIMIT = Decimal(ledger.VALUE_LIMIT // 1000)
 
 
@@ -932,6 +942,8 @@ def _floor(args: argparse.Namespace) -> dict:
     # must be in range only when one of those is used.
     frame_us = (_frame_time_us(args.fps, "; to judge frames alone, pass --budget-ms and --no-windows")
                 if args.budget_ms is None or not args.no_windows else None)
+    if args.fps >= FLAG_LIMIT:  # with --no-windows nothing else bounds it, and sentences print it
+        raise ledger.LedgerError(f"--fps {args.fps} must be below {FLAG_LIMIT}")
     budget_us = frame_us if args.budget_ms is None else _budget_us(args.budget_ms)
     try:
         run = generated.read(args.file, args.all_frames)
@@ -953,6 +965,7 @@ def _compare(args: argparse.Namespace) -> dict:
     steps = _steps(args, other_flag=other_flag)
     if steps:
         for value, paths in steps.items():
+            baseline.refuse_repeats(paths, f"--step {run_report.num(value)} takes each file once")
             if len(paths) < compare.FEWEST_RUNS:
                 raise ledger.LedgerError(f"--step {run_report.num(value)} has {len(paths)} runs; each needs at least "
                                          f"{compare.FEWEST_RUNS}, since two give too many false changes")
@@ -1028,7 +1041,7 @@ def _take_baseline(args: argparse.Namespace) -> _Kept | None:
         raise ledger.LedgerError(f"--baseline names the runs {clash} would: {clash} cannot be given with it")
     if args.new is None and not args.variant:
         raise ledger.LedgerError("--baseline needs --new, or --variant NAME, to judge against it")
-    path = os.path.abspath(args.baseline)
+    path = baseline.absolute(args.baseline)
     return _Kept(variants.BASE if args.variant else "old", path, baseline.read(path))
 
 
@@ -1064,6 +1077,8 @@ def _runs_read(built: dict) -> bool:
     files given, read or not, so there it is whether one was judged (§ 4.27)."""
     if "pairs" in built["result"]:
         return any(pair["reason"] is None for pair in built["result"]["pairs"])
+    if built["command"] == "bisect":  # it lists its unread files among its runs
+        return any(entry["run_id"] is not None for entry in built["result"]["runs"])
     return any(built["result"].get(key) for key in ("runs", "scenes", "variants", "steps", "named_measures"))
 
 
@@ -1086,8 +1101,9 @@ def _compare_sets(args: argparse.Namespace, kept: _Kept | None) -> dict:
         if kept:
             sides = {variants.BASE: kept.runs, **sides}
         for name, paths in sides.items():
+            flag = "--base" if name == variants.BASE else f"--variant {name}"
+            baseline.refuse_repeats(paths, f"{flag} takes each file once")
             if len(paths) < compare.FEWEST_RUNS:
-                flag = "--base" if name == variants.BASE else f"--variant {name}"
                 raise ledger.LedgerError(f"{flag} has {len(paths)} runs; each needs at least "
                                          f"{compare.FEWEST_RUNS}, since two give too many false changes")
         return _compare_variants("compare", sides, _overrides(args.override), args, named,
@@ -1095,6 +1111,8 @@ def _compare_sets(args: argparse.Namespace, kept: _Kept | None) -> dict:
     old = kept.runs if kept else args.old
     if args.pair_by:
         return _compare_pairs(args, named)
+    for label, paths in (("--old", old), ("--new", args.new)):
+        baseline.refuse_repeats(paths, f"{label} takes each file once")
     if args.by_scene:
         return _compare_scenes(args, old, named, from_baseline=kept is not None)
     for label, paths in (("--old", old), ("--new", args.new)):
@@ -1448,6 +1466,8 @@ def _bisect(args: argparse.Namespace) -> dict:
         min_ms=default.min_ms if args.min_ms is None else args.min_ms,
         min_mb=default.min_mb if args.min_mb is None else args.min_mb,
         min_pct=default.min_pct if args.min_pct is None else args.min_pct)
+    for flag, paths in (("--tested", args.tested), ("--good", args.good), ("--bad", args.bad)):
+        baseline.refuse_repeats(paths or [], f"{flag} takes each file once")
     tested, good, bad = (_load(paths, args.all_frames, _warmup_us(args.warmup_s))
                          for paths in (args.tested, args.good, args.bad))
     built = bisecting.bisect(wanted, tested, good, bad, overrides, floors, bad_above=args.bad_above,
@@ -1466,6 +1486,8 @@ def _wanted(args: argparse.Namespace) -> bisecting.Wanted:
                                  "median")
     if category == "frame" and args.depth is not None:
         raise ledger.LedgerError("--depth picks a pass's depth; a frame measure has none")
+    if args.kind == "":
+        raise ledger.LedgerError("--kind needs a segment kind; --unsegmented judges the frames with none")
     if args.kind is not None and ":" in args.kind:
         raise ledger.LedgerError(f"--kind {args.kind} is a segment; --segment {args.kind} judges one segment")
     if args.segment is not None:

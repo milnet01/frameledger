@@ -191,18 +191,25 @@ def test_absent_text(capsys, tmp_path, scenes):
 
 def test_by_scene_absent_json_and_unread(capsys, tmp_path):
     """INV-85: under --by-scene, a refusal's named_measures is every name
-    given, as a plain compare's (DOOM Ants); and when some scene's runs
-    were not read, the sentence claims only the runs read."""
+    given, as a plain compare's (DOOM Ants); and when a file was not read,
+    the sentence claims only the runs read. A scene of too few runs to
+    judge was still read: the name it alone has is in a run."""
     old_h, new_h = scene_runs("hall", None, None)
     code, result = compare(capsys, tmp_path, old_h, new_h, "--by-scene", "--measure", "gpu/b",
                            "--measure", "gpu/zz")
     assert code == 3 and result["result"]["named_measures"] == ["gpu/b", "gpu/zz"]
     assert result["summary"][0].startswith("No run has gpu/zz,")
 
-    old_c, new_c = scene_runs("cellar", 4.0, 4.0)  # two old runs: unjudged, never read
+    code, result = compare(capsys, tmp_path, [*old_h, ""], new_h, "--by-scene", "--measure", "gpu/w")
+    assert code == 3 and result["summary"][0].startswith("No run read has gpu/w,")
+
+    old_c, new_c = scene_runs("cellar", 4.0, 4.0)  # two old runs: unjudged
     code, result = compare(capsys, tmp_path, old_h + old_c[:2], new_h + new_c, "--by-scene",
                            "--measure", "gpu/w")
-    assert code == 3 and result["summary"][0].startswith("No run read has gpu/w,")
+    assert code == 3 and result["summary"][0].startswith("No scene could be judged: cellar (the old side has 2 runs")
+    code, result = compare(capsys, tmp_path, old_h + old_c[:2], new_h + new_c, "--by-scene",
+                           "--measure", "gpu/b", "--measure", "gpu/w")
+    assert code == 2 and [s["verdict"] for s in result["result"]["scenes"]] == ["unjudged", "pass"]
 
 
 def test_short_kind_sentence_needs_frame_wall(capsys, tmp_path):

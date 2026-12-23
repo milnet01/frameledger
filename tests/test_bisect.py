@@ -664,3 +664,43 @@ def test_long_path_is_cut_in_the_runs_table(capsys, tmp_path):
     line = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("  tested-1 "))
     assert len(line) == render.WIDTH and line.endswith("...") and path not in line
     assert path.startswith(line[:-3].split()[-1])  # the path's start, cut at the right
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_a_run_given_twice_stops(capsys, tmp_path):
+    """One noisy good run given three times would move the line alone."""
+    path = tmp_path / "good.csv"
+    path.write_text(run(10.9), encoding="utf-8")
+    bads = []
+    for i in range(3):
+        bads.append(tmp_path / f"bad-{i}.csv")
+        bads[-1].write_text(run(12.0), encoding="utf-8")
+    code = cli.main(["bisect", *OPAQUE, "--dry-run", "11.2", "--good", *[str(path)] * 3, "--bad", *map(str, bads)])
+    assert code == 128 and "--good takes each file once" in capsys.readouterr().err
+
+
+def test_one_run_is_compared_with_nothing(capsys, tmp_path):
+    assert bisect(capsys, tmp_path, [run(9.0, inputs=[])], *OPAQUE, "--bad-above", "10.000")[0] == 0
+
+
+def test_a_stop_after_the_values_shows_them(capsys, tmp_path):
+    code, out = references(capsys, tmp_path, [10.0] * 3, [10.2] * 3, "--dry-run", "10.1")
+    assert code == 128 and [r["value"] for r in out["result"]["runs"]] == [10.0] * 3 + [10.2] * 3
+
+
+def test_a_huge_tick_is_a_sentence(capsys, tmp_path):
+    wide = [run(10.0, gpu_tick_ns=1e300)] * 3
+    code, out = references(capsys, tmp_path, wide, [12.0] * 3, "--dry-run", "11")
+    assert code == 128 and out is not None
+
+
+def test_an_empty_kind_stops(capsys, tmp_path):
+    code, _ = bisect(capsys, tmp_path, [run(9.0)], "--measure", "gpu/opaque", "--kind", "", "--bad-above", "10.000")
+    assert code == 128 and "--kind needs a segment kind" in bisect.stderr
+
+
+def test_no_run_read_leaves_no_warmup_out(capsys, tmp_path):
+    code = cli.main(["bisect", "--tested", str(tmp_path / "gone.csv"), *OPAQUE, "--bad-above", "10.000",
+                     "--warmup-s", "2"])
+    assert code == 125 and "are left out" not in capsys.readouterr().out

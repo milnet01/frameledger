@@ -241,7 +241,7 @@ GOOD = moved(9, 9, 9, 9, 9, 9, 9, 9)
     ((16.0, None), "no new run"),
     ((None, 16.0), "no old run"),
     ((16.0, run_text("map08", 17, rows_of(16.0), resolution=[1, 1])), "resolution differs"),
-    ((16.0, run_text("map08", 17, rows_of(16.0)).rsplit("# frameledger-close", 1)[0]), "a run is incomplete"),
+    ((16.0, run_text("map08", 17, rows_of(16.0)).rsplit("# frameledger-close", 1)[0]), "new has no close line"),
     ((16.0, run_text("map08", 17, rows_of(16.0), load={"start": 0.1, "end": 0.1, "peak": 0.9})), "under load"),
     ((16.0, run_text("map08", 17, rows_of(16.0)) + "junk\n"), "the new run is unread"),
     ((16.0, run_text("map08", 17, rows_of(16.0), frames=0)), "the new run has no frame/wall to judge"),

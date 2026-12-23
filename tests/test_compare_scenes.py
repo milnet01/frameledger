@@ -301,3 +301,59 @@ def test_a_scenes_warnings_keep_their_count_and_rule(capsys, tmp_path):
     counted = [(w["code"], w.get("count"), w.get("rule")) for w in out["warnings"]
                if w["message"].startswith("a: old-1: ") and w["code"] != "cut_in_stretch"]
     assert counted == [("unknown_frame_name", FRAMES, None), ("forgiven_breach", 2, "row_quoting")]
+
+
+# The whole-codebase review of 2026-12-23.
+
+def water(opaque: float, passes: float | None = 3.0) -> dict:
+    rows = alike(opaque)
+    return rows if passes is None else {**rows, ("gpu", "water"): passes}
+
+
+def test_an_unjudged_scene_keeps_the_names_it_has(capsys, tmp_path):
+    """Only b's runs have gpu/water, and b has no new runs. a's slowdown
+    is still the answer: "No run read has gpu/water" is false."""
+    files = Files(tmp_path)
+    a_old = [files.run("a", {"view:1": water(10.0, None)}) for _ in range(3)]
+    a_new = [files.run("a", {"view:1": water(15.0, None)}) for _ in range(3)]
+    b_old = [files.run("b", {"view:1": water(10.0)}) for _ in range(3)]
+    named = ("--measure", "gpu/opaque", "--measure", "gpu/water")
+    for more in ([], b_old[:2]):  # no new runs, and then too few
+        code, out = by_scene(capsys, a_old + b_old, a_new + more, *named) if not more else \
+            by_scene(capsys, a_old + more, a_new + b_old[2:], *named)
+        assert (code, scene(out, "a")["verdict"], scene(out, "b")["verdict"]) == (1, "fail", "unjudged")
+
+
+def test_one_scene_that_cannot_be_compared_hides_no_other(capsys, tmp_path):
+    files = Files(tmp_path)
+    huge = {"must_match": ["extra.k"], "extra": {"k": float("inf")}}
+    old = files.runs("a", [10.0] * 3) + files.runs("b", [10.0] * 3)
+    new = files.runs("a", [15.0] * 3) + files.runs("b", [10.0] * 2) + files.runs("b", [10.0], **huge)
+    text = Path(new[-1]).read_text(encoding="utf-8")
+    Path(new[-1]).write_text(text.replace("Infinity", "1e999"), encoding="utf-8")
+    code, out = by_scene(capsys, old, new)
+    assert (code, scene(out, "a")["verdict"], scene(out, "b")["verdict"]) == (1, "fail", "unjudged")
+    assert "extra.k holds a number too large" in scene(out, "b")["reason"]
+
+
+def test_a_name_in_no_scene_is_said_when_none_is_judged(capsys, tmp_path):
+    files = Files(tmp_path)
+    code, out = by_scene(capsys, files.runs("a", [10.0] * 3), files.runs("a", [10.0] * 3, device="another"),
+                         "--measure", "gpu/typo")
+    assert code == 3 and out["summary"][0].startswith("No run has gpu/typo")
+
+
+def test_what_a_scene_says_of_its_runs(capsys, tmp_path):
+    """A scene lacking the named measure keeps its runs' warnings; one with a
+    run under load names the run; and an override no scene needed says so
+    of the scenes, whose runs do differ from each other's."""
+    files = Files(tmp_path)
+    other = {"inputs": [{"name": "b", "hash": "sha256:" + "cd" * 32, "bytes": 1}]}
+    a_old = [files.run("a", {"view:1": water(10.0)}) for _ in range(3)]
+    a_new = [files.run("a", {"view:1": water(10.0)}, load={"start": 0.0, "end": 0.0, "peak": 0.9}) for _ in range(3)]
+    b_old, b_new = (files.runs("b", [10.0] * 3, build_type="debug", **other) for _ in range(2))
+    code, out = by_scene(capsys, a_old + b_old, a_new + b_new, "--measure", "gpu/water", "--override", "inputs=why")
+    assert code == 2
+    assert any(w["code"] == "debug_build" and w["message"].startswith("b: ") for w in out["warnings"])
+    assert any(s.startswith("a: new-1 was taken under load: load.peak 0.9") for s in out["summary"])
+    assert any("--override inputs was given, but it differs in no scene" in w["message"] for w in out["warnings"])

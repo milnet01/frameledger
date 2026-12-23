@@ -36,10 +36,10 @@ def survey(paths: list[str], budget_us: int, warmup_us: int, allowed: int, all_f
         entry["rank"] = rank
     runs = ranked + [e for e in entries if e["p99_ms"] is None]
 
-    warmup = f"{floor_check.seconds(warmup_us)} s warm-up"
+    warmup = _warmup_named(warmup_us)
     summary = [said for _, said in read if said]
     summary += [_flag_sentence(e, warmup, budget_us, allowed) for e in runs if e["verdict"] == "flagged"]
-    summary += [_unjudged_sentence(e, warmup) for e in runs if e["verdict"] in ("inconclusive", "unjudged")]
+    summary += [_unjudged_sentence(e) for e in runs if e["verdict"] in ("inconclusive", "unjudged")]
     warnings = [w for e in runs for w in e["warnings"]]
     summary += [f"Warning: {w['message']}." for w in warnings]
     flagged = sum(e["verdict"] == "flagged" for e in runs)
@@ -78,16 +78,16 @@ def _entry(path: str, budget_us: int, warmup_us: int, allowed: int, all_frames: 
     entry["generated_frames"] = generated.count(run)
     entry["verdict"] = VERDICTS[check.state]
     if check.state == "inconclusive":
-        entry["reason"] = " ".join(check.reasons) or None
+        entry["reason"] = " ".join(check.reasons) or f"No frame ends after the {_warmup_named(warmup_us)}."
     entry["frames_over_budget"] = len(check.slow)
     if check.slow:
-        entry["slowest_over"] = floor_check.slow_frame(min(check.slow, key=lambda t: (-t.wall, t.frame)))
+        entry["slowest_over"] = floor_check.slow_frame(run, min(check.slow, key=lambda t: (-t.wall, t.frame)))
     entry["kinds"], worst = _kinds(check.judged)
     if worst:
         entry.update(worst)
     notices = floor_check.judged_notices(run, check.judged)
     entry["warnings"] = [n.entry(f"{path}: {n.message}")
-                         for n in notices if n.code not in floor_check.FLOOR_REASONS]
+                         for n in notices if check.state != "inconclusive" or not check.said_by_reasons(n)]
     return entry, generated.sentence(run, all_frames, path)
 
 
@@ -130,8 +130,11 @@ def _flag_sentence(entry: dict, warmup: str, budget_us: int, allowed: int) -> st
             "per-second check was not run.")
 
 
-def _unjudged_sentence(entry: dict, warmup: str) -> str:
+def _unjudged_sentence(entry: dict) -> str:
     if entry["verdict"] == "unjudged":
         return f"{entry['path']} is unjudged: {entry['reason']}."
-    reason = entry["reason"] or f"No frame ends after the {warmup}."
-    return f"{entry['path']} is inconclusive: {reason}"
+    return f"{entry['path']} is inconclusive: {entry['reason']}"
+
+
+def _warmup_named(warmup_us: int) -> str:
+    return f"{floor_check.seconds(warmup_us)} s warm-up"

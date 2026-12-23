@@ -10,7 +10,7 @@ builds the one result from what was settled before it.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from typing import NamedTuple
 
@@ -72,7 +72,6 @@ class _Run(NamedTuple):
 
 
 class _References(NamedTuple):
-    values: dict[str, int]  # each reference's value, in thousandths
     depth: int | None
     good_centre: Fraction
     bad_centre: Fraction
@@ -118,14 +117,13 @@ def bisect(wanted: Wanted, tested: list[Loaded], good: list[Loaded], bad: list[L
     skip_reason = None
     try:
         if refs:
-            references = _judge_references(wanted, refs, overrides, floors)
-            values.update(references.values)
+            references = _judge_references(wanted, refs, overrides, floors, values)
             line = references.midpoint
         else:
             line = Fraction(bad_above) * 1000
         if dry_value is None:
             depth = references.depth if references else None
-            values.update(_tested_values(wanted, refs, tested_runs, overrides, depth))
+            _tested_values(wanted, refs, tested_runs, overrides, depth, values)
             value = compare.centre([values[r.name] for r in tested_runs])
             notices = _tested_notices(refs, tested_runs, overrides)
             straddle = _straddle(tested_runs, values, line, wanted.unit)
@@ -173,9 +171,10 @@ def _named(label: str, loaded: list[Loaded]) -> list[_Run]:
 
 
 def _judge_references(wanted: Wanted, refs: list[_Run], overrides: dict[str, str],
-                      floors: compare.Floors) -> _References:
+                      floors: compare.Floors, values: dict[str, int]) -> _References:
     """The references' values and midpoint, once every reference check of
-    § 4.11 has passed."""
+    § 4.11 has passed. Each value goes into `values` as it is found, so a
+    stop after it still shows it."""
     for label in ("good", "bad"):
         count = sum(r.set == label for r in refs)
         if count < FEWEST_REFERENCES:
@@ -193,7 +192,6 @@ def _judge_references(wanted: Wanted, refs: list[_Run], overrides: dict[str, str
     depth, mixed_sentence = _one_depth(wanted, found)
     if mixed_sentence:
         raise _Stop(f"{mixed_sentence}; --depth picks one.")
-    values = {}
     for r in refs:
         value = _value(wanted, found[r.name], depth)
         if value is None:
@@ -229,19 +227,21 @@ def _judge_references(wanted: Wanted, refs: list[_Run], overrides: dict[str, str
         listed = ", ".join(f"{r.name} at {_shown(values[r.name], unit)}" for r in wrong)
         raise _Stop(f"The references straddle their own midpoint of {_shown(midpoint, unit)}: {listed}, "
                     "so a run like it would be misjudged.")
-    return _References(values, depth, good_centre, bad_centre, spread, floor, midpoint)
+    return _References(depth, good_centre, bad_centre, spread, floor, midpoint)
 
 
 def _tested_values(wanted: Wanted, refs: list[_Run], tested_runs: list[_Run], overrides: dict[str, str],
-                   ref_depth: int | None) -> dict[str, int]:
-    """Each tested run's value, once every one of them can be judged."""
+                   ref_depth: int | None, values: dict[str, int]) -> None:
+    """Put each tested run's value in `values`, once every one of them can
+    be judged."""
     unreadable = [f"{r.name} cannot be judged: {problem}." for r in tested_runs
                   if (problem := _unreadable(r))]
     if unreadable:
         raise _Skip(unreadable, "unreadable")
-    refused, _ = compare.refusals(refs + tested_runs, overrides)
-    if refused:
-        raise _Stop(compare.refusal_sentence(refused), refused)
+    if len(refs + tested_runs) > 1:  # one run alone is compared with nothing
+        refused, _ = compare.refusals(refs + tested_runs, overrides)
+        if refused:
+            raise _Stop(compare.refusal_sentence(refused), refused)
     incomplete = [f"{r.name} cannot be judged: {problem}." for r in tested_runs
                   if (problem := _incomplete(r))]
     if incomplete:
@@ -262,7 +262,7 @@ def _tested_values(wanted: Wanted, refs: list[_Run], tested_runs: list[_Run], ov
              if (held := _frames_if_short(wanted, found[r.name], depth)) is not None]
     if short:
         raise _Skip(short, "short")
-    return {r.name: _value(wanted, found[r.name], depth) for r in tested_runs}
+    values.update({r.name: _value(wanted, found[r.name], depth) for r in tested_runs})
 
 
 def _unreadable(r: _Run) -> str | None:
@@ -414,7 +414,11 @@ def _exact(thousandths: Fraction | int) -> Decimal:
     quarters, percents), so it is a finite decimal."""
     fraction = Fraction(thousandths) / 1000
     value = Decimal(fraction.numerator) / Decimal(fraction.denominator)
-    return value if value.as_tuple().exponent <= -3 else value.quantize(Decimal("0.001"))
+    if value.as_tuple().exponent <= -3:
+        return value
+    with localcontext() as context:
+        context.prec = 400  # a gpu_tick_ns, and so a floor, can be as large as a double
+        return value.quantize(Decimal("0.001"))
 
 
 def _number(thousandths: Fraction | int) -> float:

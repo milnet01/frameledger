@@ -14,12 +14,12 @@ Values are thousandths, as stats.py's.
 from __future__ import annotations
 
 import math
-import os
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from typing import NamedTuple
 
+import baseline
 import compare
 import ledger
 import quoting
@@ -162,13 +162,7 @@ def _by_scene(old: list[str], new: list[str], all_frames: bool, warmup_us: int) 
 
 
 def _refuse_twice(paths: list[str]) -> None:
-    seen: dict[str, str] = {}  # the file itself, whatever the spelling of its path -> the path given
-    for path in paths:
-        real = os.path.realpath(path)
-        if real in seen:
-            again = "given twice" if path == seen[real] else f"{seen[real]} again"
-            raise ledger.LedgerError(f"--pair-by takes each file once: {path} is {again}")
-        seen[real] = path
+    baseline.refuse_repeats(paths, "--pair-by takes each file once")
 
 
 def _by_order(old: list[str], new: list[str], _all_frames: bool, _warmup_us: int) -> tuple[list[_Pair], list[dict]]:
@@ -215,11 +209,12 @@ def _read_pairs(pairs: list[_Pair], pair_by: str, overrides: dict[str, str], lim
         pair.first = _first(runs)
         loaded = [sentence.removesuffix(".") for sentence in compare.load_sentences(runs, limits)]
         pair.reason = (compare.refusal_reason(refused) if refused else
-                       compare.incomplete_reason(runs) or "; ".join(loaded) or None)
-        if pair.reason:
-            continue
+                       "; ".join(s.removesuffix(".") for s in compare.incomplete_sentences(runs)) or
+                       "; ".join(loaded) or None)
         opening = f"{_shown(pair)}: "
         said += [opening + sentence for sentence in compare.generated_sentences(runs, all_frames)]
+        if pair.reason:
+            continue
         own = compare.pair_notices(runs) + compare.min_notices(values, asked)
         notices += [ledger.Notice.from_entry(n.entry(), opening) for n in own]
         tick = max(tick, compare.largest_tick(runs))

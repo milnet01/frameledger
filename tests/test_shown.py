@@ -493,3 +493,53 @@ def test_generated_shown(capsys, tmp_path):
                             generated_lines({n: {"shown": None, "not_displayed": 1.0} for n in range(1, 600, 2)}),
                             "--fps", "30", *SHOWN)
     assert not any("no shown data" in s for s in unshown_all["summary"]), unshown_all["summary"]
+
+
+# The whole-codebase review of 2026-12-23 ------------------------------------
+
+def test_a_stop_among_the_last_shown_frames_is_seen(capsys, tmp_path):
+    """From frame 400 on, the generated frames have neither shown row, so no
+    application frame's interval is known. The frames after are not in
+    flight: the file holds their intervals. Read as in flight, the run
+    passed though 100 frames were each held for half a second."""
+    lines = rows(0, wall=8.333)
+    for n in range(1, 602):
+        generated = n % 2 == 1
+        shown = 8.333 if n <= 400 else None if generated else 500.0
+        lines += rows(n, wall=8.333 if n < 601 else None, shown=shown, generated=generated)
+    path = write(tmp_path, run_text(header(refresh_hz=120), lines))
+    out = run_json(capsys, "floor", path, "--fps", "60", "--measure", "frame/shown_interval")
+    assert (out["verdict"], out["exit_code"]) == ("inconclusive", 2)
+    assert "Frame 402 has no frame/shown_interval once" in " ".join(out["summary"])
+
+
+def test_a_first_generated_frame_with_neither_row(capsys, tmp_path):
+    """Two frames with neither shown row, then an application frame whose
+    interval that makes unknown: a stop, never a traceback."""
+    lines = rows(0, wall=16.667) + rows(1, wall=16.667, generated=True)
+    lines += rows(2, wall=16.667, shown=16.667) + rows(3)
+    path = write(tmp_path, run_text(header(refresh_hz=60), lines))
+    out = run_json(capsys, "floor", path, "--fps", "60", "--measure", "frame/shown_interval")
+    assert out["verdict"] == "inconclusive"
+    assert "Frame 2 has no frame/shown_interval once" in " ".join(out["summary"])
+
+
+def test_a_generated_interval_of_zero_stops_the_floor(capsys, tmp_path):
+    """No time a screen took is no time to add, so the application frame
+    after it has no known interval; --all-frames stops at it too."""
+    lines = rows(0, wall=16.667)
+    for n in range(1, 402):
+        lines += rows(n, wall=16.667 if n < 401 else None, shown=0.0 if n == 301 else 16.667, generated=n % 2 == 1)
+    path = write(tmp_path, run_text(header(refresh_hz=60), lines))
+    flags = ("floor", path, "--fps", "30", "--measure", "frame/shown_interval")
+    out = run_json(capsys, *flags)
+    assert out["verdict"] == "inconclusive"
+    assert any(s.startswith("Frame 302 has no frame/shown_interval once") for s in out["summary"])
+    assert run_json(capsys, *flags, "--all-frames")["verdict"] == "inconclusive"
+
+
+def test_a_refresh_rate_too_low_to_count_in(capsys, tmp_path):
+    lines = rows(0, wall=16.667) + rows(1, wall=16.667, shown=16.667) + rows(2)
+    path = write(tmp_path, run_text(header(refresh_hz=1e-310), lines))
+    out = run_json(capsys, "floor", path, "--fps", "60", "--measure", "frame/shown_interval")
+    assert out["verdict"] == "inconclusive" and "refresh_hz is so low" in out["summary"][-1]

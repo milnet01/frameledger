@@ -329,3 +329,20 @@ def test_text_and_errors(capsys, tmp_path):
     budget_path.write_text(budget_text(), encoding="utf-8")
     assert cli.main(["budget", str(run_path), "--budgets", str(budget_path)]) == 3
     assert "the file holds no budget, so there is nothing to judge" in capsys.readouterr().out
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_a_quote_never_closed_is_refused(capsys, tmp_path):
+    code, out = budget(capsys, tmp_path, run_text([frame()] * 3), budget_text('frame,cpu_span,view,,p99,"20.000'))
+    assert code == 3 and "line 3" in out["summary"][0]
+
+
+def test_a_cut_in_the_warmup_is_not_warned_of(capsys, tmp_path):
+    frames = [frame()] * 400
+    frames[20] = (frames[20][0], {**frames[20][1], ("event", "cut", 0): 1.0})
+    lines = budget_text("frame,cpu_span,view,,p99,20.000")
+    code, out = budget(capsys, tmp_path, run_text(frames), lines, "--warmup-s", "2")
+    assert code == 0 and "cut_in_stretch" not in {w["code"] for w in out["warnings"]}
+    _, out = budget(capsys, tmp_path, run_text(frames), lines)
+    assert "cut_in_stretch" in {w["code"] for w in out["warnings"]}

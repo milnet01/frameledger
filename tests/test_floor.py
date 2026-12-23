@@ -500,3 +500,25 @@ def test_breach_is_exit_3(capsys):
     code, out = run_floor(capsys, FIXTURES / "zero-wall.csv")
     assert (code, out["verdict"], out["result"]) == (3, "error", {})
     assert "line" in out["summary"][0]
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_only_the_stops_own_warning_is_left_to_it(capsys, tmp_path):
+    """Frame 10 has no wall and frame 50 is missing. The reason says the
+    first, so the second needs its own sentence."""
+    lines = run_text([16.0] * 300).splitlines()
+    kept = [line for line in lines if ",10,frame,wall," not in line and ",50," not in line]
+    path = tmp_path / "run.csv"
+    path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    assert cli.main(["floor", str(path), "--fps", "60"]) == 2
+    out = capsys.readouterr().out
+    assert "Frame 10 has no frame/wall" in out and "no row names frame 50" in out
+    assert out.count("frame 10") == 0
+
+
+def test_a_frame_rate_too_large_to_print(capsys, tmp_path):
+    path = tmp_path / "run.csv"
+    path.write_text(run_text([16.0] * 10), encoding="utf-8")
+    assert cli.main(["floor", str(path), "--fps", "1e1000000", "--budget-ms", "16.667", "--no-windows"]) == 3
+    assert "must be below" in capsys.readouterr().err

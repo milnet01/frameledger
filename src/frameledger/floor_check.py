@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left, bisect_right
+from collections.abc import Callable
 from decimal import ROUND_CEILING, Decimal
 from fractions import Fraction
 from typing import NamedTuple
@@ -39,12 +40,9 @@ def seconds(microseconds: int) -> str:
     return f"{whole}.{part:06d}".rstrip("0").rstrip(".")
 
 
-# The warnings incomplete() says itself, as a reason, so a caller that
-# gives its reasons leaves these out: the first two always, and the
-# stop's two when it passes a stop. floor's timeline always has its stop.
+# The warnings incomplete() always says itself, as a reason, so a caller that
+# gives its reasons leaves these out; said_by_reasons adds the stop's own.
 INCOMPLETE_CODES = ("rows_dropped", "unfinished")
-STOP_CODES = ("wall_missing", "frame_missing")
-FLOOR_REASONS = INCOMPLETE_CODES + STOP_CODES
 # --measure's two names (§ 4.7): the CPU loop, or what reached the screen.
 WALL_MEASURE, SHOWN_MEASURE = "frame/wall", "frame/shown_interval"
 MEASURES = (WALL_MEASURE, SHOWN_MEASURE)
@@ -113,8 +111,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     verdict, opening, said = _verdict(fps, bool(reasons), window_check, single_frame_check)
 
     notices = judged_notices(run, judged) + (trust.shown_wall_mismatch(run) if shown else [])
-    said_by_reasons = _said_by_stop(stop) if shown else (lambda notice: notice.code in FLOOR_REASONS)
-    said_here = [n for n in notices if not said_by_reasons(n)]
+    said_here = [n for n in notices if not check.said_by_reasons(n)]
     summary = reasons + run_report.warning_sentences(said_here) + [opening]
     if shown:
         summary.append(f"Judged on frame/shown_interval, each interval rounded to whole refreshes at "
@@ -156,7 +153,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
                      "mean_ms": round(_window_mean(w), 3) if w.frames else None,
                      "pass": _window_passes(w, limit), "segments": w.segments} for w in full],
         "windows_skipped": skipped,
-        "slow_frames": [slow_frame(t) for t in slow],
+        "slow_frames": [slow_frame(run, t) for t in slow],
         "frames_over_budget": len(slow),
         "time_over_budget_pct": None if share is None else round(float(share), 2),
         "allowed": allowed,
@@ -195,15 +192,16 @@ def _unshowable(run: ledger.Run) -> str | None:
     if "refresh_hz" not in run.header:
         return ("the header has no refresh_hz, which --measure frame/shown_interval needs to count "
                 "intervals in refreshes")
+    if Fraction(SECOND) / Fraction(repr(run.header["refresh_hz"])) >= ledger.VALUE_LIMIT:
+        return "the header's refresh_hz is so low that one refresh is longer than any interval a run file can hold"
     return None
 
 
-def _said_by_stop(stop: ledger.Stop | None):
-    """Whether floor's reasons say a notice in place of its own sentence on
-    the shown timeline: an incomplete run's always; frame_missing when the
-    stop is a missing frame; and the stop frame's own shown_rows warning,
-    not another frame's. A missing wall stops nothing there, so
-    wall_missing keeps its sentence."""
+def said_by_reasons(stop: ledger.Stop | None):
+    """Whether a run's reasons (`incomplete`) say a notice in place of its
+    own sentence: an incomplete run's always; frame_missing or wall_missing
+    when that is the stop; and on the shown timeline the stop frame's own
+    shown_rows warning, not another frame's."""
     def said(notice: ledger.Notice) -> bool:
         if notice.code in INCOMPLETE_CODES:
             return True
@@ -211,6 +209,8 @@ def _said_by_stop(stop: ledger.Stop | None):
             return False
         if stop.why == ledger.MISSING:
             return notice.code == "frame_missing"
+        if stop.why == ledger.NO_WALL:
+            return notice.code == "wall_missing"
         return (stop.why in SHOWN_ROWS_STOPS and notice.code == "shown_rows"
                 and notice.message.startswith(f"frame {stop.frame} "))
     return said
@@ -284,6 +284,7 @@ class FrameCheck(NamedTuple):
     judged: list[Timed]  # timeline() entries ending at or after the warm-up
     slow: list[Timed]  # the judged entries over the budget
     reasons: list[str]  # why the run is incomplete, as sentences
+    said_by_reasons: Callable[[ledger.Notice], bool]  # whether `reasons` say a notice
 
 
 def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int,
@@ -299,15 +300,15 @@ def frame_check(run: ledger.Run, warmup_us: int, budget: int, allowed: int,
     slow = [t for t in judged if t.wall > budget]
     reasons = [f"{reason[0].upper()}{reason[1:]}." for reason in incomplete(run, stop)]
     state = "fail" if len(slow) > allowed else "inconclusive" if reasons or not judged else "pass"
-    return FrameCheck(state, judged, slow, reasons)
+    return FrameCheck(state, judged, slow, reasons, said_by_reasons(stop))
 
 
 def incomplete(run: ledger.Run, stop: ledger.Stop | None = None) -> list[str]:
     """Why a run's frames cannot all be trusted, as clauses for a sentence
     to join: no close line, dropped rows, and a stop in its timeline.
     floor, budget and bisect all say it in these words; compare names
-    the run in its own sentences. INCOMPLETE_CODES and STOP_CODES are
-    the warnings these clauses repeat."""
+    the run in its own sentences. said_by_reasons tells which warnings
+    these clauses repeat."""
     reasons = []
     if run.close is None:
         reasons.append("the file has no close line, so the run did not finish")
@@ -324,11 +325,11 @@ def judged_notices(run: ledger.Run, judged: list[Timed]) -> list[ledger.Notice]:
     return run.notices + trust.warnings(run, len(judged), {t.frame for t in judged})
 
 
-def slow_frame(entry: Timed) -> dict:
-    """One timeline() entry as § 4.8's worst_frames shape."""
+def slow_frame(run: ledger.Run, entry: Timed) -> dict:
+    """One of the run's timeline() entries as § 4.8's worst_frames shape."""
     frame, rows, _end, wall = entry
     return {"frame": frame, "segment": ledger.frame_segment(rows), "wall_ms": run_report.ms(wall),
-            "top_pass": run_report.top_pass(rows)}
+            "top_pass": run_report.run_top_pass(run, rows)}
 
 
 def frame_time_us(fps: Decimal) -> int:
@@ -406,12 +407,13 @@ def shown_timeline(run: ledger.Run, refresh_hz: float) -> tuple[list[Timed], lis
     it may be a generated one left out; the generated frames shown between
     it and the first application frame start the timeline late. A frame
     never shown ends nowhere; a cut on it moves to the next shown frame.
-    The frames in flight end the timeline, as a last frame does. It stops
+    The frames in flight, those after the last with a shown row as written, end
+    the timeline, as a last frame does. It stops
     at no first shown frame, a missing frame number, a frame with neither
     row, or an interval of zero or less."""
     frames = run.frames
     written = frames if run.written_frames is None else run.written_frames
-    first, last_held = ledger.first_shown(written), ledger.last_shown_row(frames)
+    first, last_held = ledger.first_shown(written), ledger.last_shown_row(written)
     if first is None:
         lowest = min(n for n, rows in written.items() if ledger.SHOWN in rows)
         return [], [], ledger.Stop(lowest, NO_FIRST_SHOWN), 0

@@ -182,3 +182,22 @@ def test_table_names_a_shared_directory_once(capsys, tmp_path, monkeypatch):
 
     _, out = survey(capsys, ["runs/a.csv", "runs/b.csv"], "--fps", "60")
     assert sorted(entry["path"] for entry in out["result"]["runs"]) == ["runs/a.csv", "runs/b.csv"]
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_a_flagged_run_says_it_never_finished(capsys, tmp_path):
+    """A flagged run gives no reason, so its warnings are all that say its
+    rows are not the whole run."""
+    path = tmp_path / "run.csv"
+    text = run_text([*steady(60, 16.0), ("view:1", 80.0), *steady(60, 16.0)])
+    path.write_text(text[:text.index("# frameledger-close")], encoding="utf-8")
+    code, out = survey(capsys, [path], "--fps", "60")
+    assert (code, out["result"]["runs"][0]["verdict"]) == (1, "flagged")
+    assert [w["code"] for w in out["warnings"]] == ["unfinished"]
+
+
+def test_a_run_inside_the_warmup_gives_its_reason(capsys, tmp_path):
+    path = write(tmp_path, "short.csv", steady(3, 16.0))
+    code, out = survey(capsys, [path], "--fps", "60", "--warmup-s", "60")
+    assert (code, out["result"]["runs"][0]["reason"]) == (2, "No frame ends after the 60 s warm-up.")

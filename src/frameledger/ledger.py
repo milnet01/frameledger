@@ -754,9 +754,10 @@ def _text(thousandths: int) -> str:
 
 def frame_segment(rows: dict) -> str:
     """A frame's segment (§ 4.8): its frame/cpu_span row's, or else its
-    first row's. `rows` is one entry of Run.frames."""
-    row = rows.get(("frame", "cpu_span")) or min(rows.values(), key=lambda r: r.line)
-    return row.segment
+    first row's. `rows` is one entry of Run.frames; one left with no row,
+    its only wall taken away (§ 4.20), has none."""
+    row = rows.get(("frame", "cpu_span")) or min(rows.values(), key=lambda r: r.line, default=None)
+    return "" if row is None else row.segment
 
 
 def _row_problem(run_id, segment, frame, category, name, depth, value,

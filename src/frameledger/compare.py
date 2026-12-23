@@ -265,14 +265,14 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
                 "unused": unused, "absent": [], "generated": said,
                 "result": {"runs": run_list, "refused": refused, "all_frames": all_frames}}
 
-    incomplete = _incomplete_sentences(runs)
+    incomplete = incomplete_sentences(runs)
     loaded = load_sentences(runs, limits)
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
     step3_statistic = wall_statistic(asked)
     measures, unmatched, absent, run_warnings, apart = _judge_all(
         runs, floors, called, named_measures, asked, suffixed, step3_statistic, suffix_named(named_measures))
     notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + run_warnings
-    shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
+    shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
 
     short, every_kind_short = short_kinds(runs)
@@ -511,7 +511,7 @@ def unused_override_notices(unused: list[str], why: str = "every run has the sam
             for field in unused]
 
 
-def _incomplete_sentences(runs: list[Named]) -> list[str]:
+def incomplete_sentences(runs: list[Named]) -> list[str]:
     """A run with dropped rows or no close line cannot pass or fail a compare
     (docs/design.md, the writer), nor one whose warm-up has no sure end
     (§ 4.24)."""
@@ -532,7 +532,7 @@ def _incomplete_sentences(runs: list[Named]) -> list[str]:
 
 
 def incomplete_reason(runs: list[Named]) -> str | None:
-    """Why _incomplete_sentences' runs make the compare inconclusive, in one
+    """Why incomplete_sentences' runs make the compare inconclusive, in one
     clause, or None. Scenes and variants show only this. A run cut short
     comes first: it lost frames, where an unsure warm-up only misplaced some."""
     if any(r.run.close is None or r.run.close["rows_dropped"] for r in runs):
@@ -581,7 +581,8 @@ def min_notices(values: dict[str, dict[Measure, Taken]], asked: set[tuple[str, s
     return [_min_notice(measure, f"the {label} run", taken.value, median)
             for label, held in values.items() for measure, taken in held.items()
             if measure.statistic == "min" and (measure.category, measure.name, "min") in asked
-            and MIN_FAR_BELOW * taken.value < (median := held[measure._replace(statistic="median")].value)]
+            and MIN_FAR_BELOW * taken.value < (median := held[measure._replace(statistic="median")].value)
+            and median > 0]
 
 
 def noise_of(run: ledger.Run) -> list[dict]:
@@ -812,8 +813,8 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
     measures, unmatched, run_warnings = [], [], []
     apart: dict[Measure, list[str]] = {}
     noisy = []  # (entry, old, new, floor) of each measure the first look leaves noisy
-    # In kind order, which a set does not keep, so the run warnings come in it.
-    for measure in sorted(set().union(*per_run), key=lambda m: run_report.kind_order(m.kind)):
+    # In one order, which a set does not keep, so the run warnings come in it.
+    for measure in sorted(set().union(*per_run), key=lambda m: (run_report.kind_order(m.kind), m[1:])):
         if not named_measures and (measure.category, measure.name) in {("frame", n) for n in NAMED_FRAME_NAMES}:
             continue  # judged only when named
         if named_measures and (measure.category, measure.name, measure.statistic) not in asked:
@@ -840,7 +841,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
                                                              if r.set == label] for label in ("old", "new"))
             run_warnings += [_min_notice(measure, r.name, values[measure].value, median)
                              for r, values, median in zip(runs, per_run, medians, strict=True)
-                             if MIN_FAR_BELOW * values[measure].value < median]
+                             if MIN_FAR_BELOW * values[measure].value < median and median > 0]
         measures.append(judged)
         if judged["verdict"] == "noisy":
             noisy.append((judged, old, new, floor))
@@ -896,7 +897,7 @@ def _second_look_advice(measure: dict, look: dict) -> str:
                 f"{run_report.counted(look['looks'], 'noisy measure')}"
                 + (", or name fewer with --measure" if look["looks"] > 1 else ""))
     if look["runs_needed"] is None:
-        if measure["change"]:  # outside its own range
+        if not look["low"] <= measure["change"] <= look["high"]:
             return "the runs fall into groups, which more runs would not settle, so steady the runs instead"
         return "with no change seen and no smallest change set, no number of runs would settle it"
     if look["runs_needed"] > settling.MOST_RUNS:
@@ -995,7 +996,7 @@ def _judge(measure: Measure, old: list[int], new: list[int], old_frames: list[in
         "old_centre": four_places(old_centre),
         "new_centre": four_places(new_centre),
         "change": four_places(change),
-        "change_pct": None if old_centre == 0 else rounded(change / old_centre * 100, 2),
+        "change_pct": None if old_centre == 0 else rounded(change / abs(old_centre) * 100, 2),
         "spread": four_places(spread),
         "floor": four_places(floor),
         "smallest_change": four_places(max(spread, floor)),  # where change_verdict starts to call one
@@ -1013,9 +1014,10 @@ def change_floor(category: str, name: str, old_centre: Fraction, minimum: Decima
                  tick: Fraction) -> Fraction:
     """The smallest change that counts, in thousandths: `minimum`, in the
     measure's own unit (--min-ms, or --min-mb for a mem measure), or
-    `min_pct` percent of the old centre, whichever is larger. A GPU
-    timing is also no finer than the clock that took it."""
-    floor = max(Fraction(minimum) * 1000, Fraction(min_pct) / 100 * old_centre)
+    `min_pct` percent of the old centre's size, whichever is larger: a
+    remainder can be below 0 (§ 4.4). A GPU timing is also no finer than
+    the clock that took it."""
+    floor = max(Fraction(minimum) * 1000, Fraction(min_pct) / 100 * abs(old_centre))
     if category == "gpu" or (category, name) == ("frame", "gpu_span"):
         floor = max(floor, tick)
     return floor

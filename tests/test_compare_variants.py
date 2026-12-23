@@ -12,8 +12,10 @@ import re
 import pytest
 
 import cli
+import compare
 import ledger
 import run_report
+import variants
 from alternate_bench import analyser, without_added
 from scene_files import FRAMES, Files, run_text
 from variant_bench import VariantBench, flags, variant
@@ -539,3 +541,15 @@ def test_a_variants_warnings_keep_their_count_and_rule(capsys, tmp_path):
     counted = [(w["code"], w.get("count"), w.get("rule")) for w in out["warnings"]
                if w["message"].startswith("a-1: ") and w["code"] != "cut_in_stretch"]
     assert counted == [("unknown_frame_name", FRAMES, None), ("forgiven_breach", 2, "row_quoting")]
+
+
+def test_an_unread_variant_keeps_the_names_it_has(capsys, tmp_path):
+    """The whole-codebase review of 2026-12-23: only b has gpu/x, and one of
+    b's files cannot be read. a's slowdown is still the answer."""
+    files = Files(tmp_path)
+    base, slow = side(files, [None] * 3), [files.run("atrium", {"view:1": rows(None, wall=21.0)}) for _ in range(3)]
+    b = side(files, SAME)
+    b[1] = files.write("")
+    out = variants.against_base(base, {"a": slow, "b": b}, {}, compare.DEFAULT_FLOORS,
+                                named_measures=("frame/wall", "gpu/x"), unread_is_unjudged=True)
+    assert (out["verdict"], variant(out, "a")["verdict"], variant(out, "b")["verdict"]) == ("fail", "fail", "unjudged")

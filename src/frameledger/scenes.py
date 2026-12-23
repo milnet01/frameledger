@@ -43,6 +43,7 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
             placed_unread.append((place, {"path": path, "set": label, "reason": reason}))
 
     scenes, unused, absent, lacking = [], set(overrides), set(named_measures), set()
+    some_scene_read = False
     every_scene_read = True  # whether every run's names were seen, for the absent sentence
     for name in sorted(set(paths["old"]) | set(paths["new"])):
         old_runs, old_unread = _read_scene(paths["old"][name], "old", all_frames, warmup_us)
@@ -56,8 +57,9 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
         scenes.append(entry)
         if scene_unused is not None:  # the scene's runs were read
             unused &= scene_unused
-        if scene_absent is not None:  # judged, or read and left out for lacking every name
+        if scene_absent is not None:
             absent &= scene_absent
+            some_scene_read = True
         else:
             every_scene_read = False
         if entry["reason"] == compare.LACKS_NAMED:
@@ -79,18 +81,19 @@ def by_scene(old: list[str], new: list[str], overrides: dict[str, str], floors: 
     scene_notices = [[ledger.Notice.from_entry(w, f"{_named(e)}: ") for w in e.pop("warnings")]
                      for e in scenes]
     said = [f"{_named(e)}: {sentence}" for e in scenes for sentence in e.pop("generated")]
-    unused_notices = compare.unused_override_notices([f for f in overrides if f in unused])
+    loaded = [f"{_named(e)}: {sentence}" for e in scenes for sentence in e.pop("loaded")]
+    unused_notices = compare.unused_override_notices([f for f in overrides if f in unused], "it differs in no scene")
     notices = [n for group in scene_notices for n in group] + unused_notices
     measures = sum(len(e["compare"]["measures"]) for e in judged)
-    # In named_measures' order, and only when some scene was judged or lacks a named measure.
-    absent_named = [n for n in named_measures if n in absent] if judged or lacking else []
+    # In named_measures' order, and only when some scene's names were seen.
+    absent_named = [n for n in named_measures if n in absent] if some_scene_read else []
     if absent_named:  # § 4.14 step 2: refused as a plain compare is, with nothing judged shown
         return {"verdict": "error", "summary": [*compare.overrides_sentences(override_list),
                                                 compare.absent_sentence(absent_named, all_read)],
                 "warnings": [], "overrides": override_list,
                 "result": {"named_measures": list(named_measures)}}
     verdict = _verdict(scenes, unread, lacking) if judged else "error"
-    summary = _summary(override_list, said, scenes, unread, failing, len(judged), measures,
+    summary = _summary(override_list, said, loaded, scenes, unread, failing, len(judged), measures,
                        [*scene_notices, unused_notices])
     result = {
         "scenes": scenes,
@@ -113,15 +116,18 @@ def _named(entry: dict) -> str:
     return quoting.clip(entry["scene"], quoting.LONG_QUOTE)
 
 
-def _summary(override_list: list[dict], said: list[str], scenes: list[dict], unread: list[dict], failing: list[dict],
-             judged_count: int, measures: int, notice_groups: list[list[ledger.Notice]]) -> list[str]:
+def _summary(override_list: list[dict], said: list[str], loaded: list[str], scenes: list[dict],
+             unread: list[dict], failing: list[dict], judged_count: int, measures: int,
+             notice_groups: list[list[ledger.Notice]]) -> list[str]:
     """§ 4.14's text sentences, in its order. `said` holds § 4.20's
-    sentences on generated frames. Each scene's warnings are
+    sentences on generated frames, `loaded` § 4.10's on runs taken under
+    load. Each scene's warnings are
     grouped apart, so two scenes with the same warning both say so."""
     summary = compare.overrides_sentences(override_list) + said
     if judged_count:
         summary += [_fail_sentence(e) for e in failing]
         summary += [f"{_named(e)} is inconclusive: {e['reason']}." for e in scenes if e["verdict"] == "inconclusive"]
+        summary += loaded
         summary += [f"{_named(e)} is unjudged: {e['reason']}." for e in scenes if e["verdict"] == "unjudged"]
         summary += [f"{u['path']} is unread: {u['reason']}." for u in unread]
     else:
@@ -206,10 +212,11 @@ def _judge(name: str, old: list[ledger.Run], new: list[ledger.Run], overrides: d
     """One scene's entry; the overridden fields that differed in none of
     its runs, None when its runs were not compared; and the names in
     `named_measures` none of its runs has, for a scene whose runs were
-    read: judged, refused, or left out for lacking them all. None for
-    any other unjudged scene, which says nothing of which names it has."""
+    read, judged or not. None for a scene a file of which has moved to
+    another, which says nothing of which names it has."""
     entry = {"scene": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
-             "segment": None, "compare": None, "warnings": [], "generated": []}
+             "segment": None, "compare": None, "warnings": [], "generated": [], "loaded": []}
+    absent_here = set(compare.absent_names(old + new, named_measures))
     moved = next((run for run in old + new if run.header["scene"] != name), None)
     if moved is not None:  # its header line named this scene a moment ago
         entry["reason"] = (f"{moved.path} changed since it was first read: "
@@ -220,24 +227,32 @@ def _judge(name: str, old: list[ledger.Run], new: list[ledger.Run], overrides: d
              for label, runs in (("old", old), ("new", new)) if 0 < len(runs) < compare.FEWEST_RUNS]
     if missing:
         entry["reason"] = f"no {missing[0]} runs"
-        return entry, None, None
+        return entry, None, absent_here
     if short:
         entry["reason"] = f"{' and '.join(short)}; each side needs at least {compare.FEWEST_RUNS}"
-        return entry, None, None
+        return entry, None, absent_here
 
-    built = compare.compare(old, new, overrides, floors, limits, named_measures, baseline=baseline,
-                            all_frames=all_frames)
+    if floors.settle:  # the command's error, not one scene's
+        compare.refuse_too_many_to_settle(max(len(old), len(new)))
+    try:
+        built = compare.compare(old, new, overrides, floors, limits, named_measures, baseline=baseline,
+                                all_frames=all_frames)
+    except ledger.LedgerError as error:  # a must_match value that cannot be compared
+        entry["reason"] = str(error)
+        return entry, None, absent_here
     unused, absent = set(built["unused"]), set(built["absent"])
     entry["generated"] = built["generated"]
+    entry["warnings"] = [w for w in built["warnings"] if w["code"] != "override_unused"]
     if named_measures and absent == set(named_measures):  # judges nothing here, by the caller's choice
         entry["compare"], entry["reason"] = built["result"], compare.LACKS_NAMED
         return entry, unused, absent
     entry["compare"] = built["result"]
-    entry["warnings"] = [w for w in built["warnings"] if w["code"] != "override_unused"]
     if built["verdict"] == "error":  # refused, so its compare looked for no measure; its runs were still read
         entry["reason"] = built["reason"]
-        return entry, unused, set(compare.absent_names(old + new, named_measures))
+        return entry, unused, absent_here
     entry["verdict"], entry["reason"] = built["verdict"], built["reason"]
+    for label, runs in (("old", old), ("new", new)):
+        entry["loaded"] += compare.load_sentences(compare.named_set(label, label, runs), limits)
     if built["verdict"] == "fail":
         entry["measure"] = compare.worse_measure(built["result"]["measures"])
         entry["segment"] = _segment(entry["measure"], old, new)

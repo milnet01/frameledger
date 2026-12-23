@@ -56,9 +56,10 @@ class _Judged(NamedTuple):
     # None when its runs were not read.
     unused: set[str] | None
     # The names in --measure's list none of its runs has, the base runs'
-    # included unless it was refused; None when its runs were not read.
+    # included; None when none of its runs was read.
     absent: set[str] | None
     lacks_named: bool  # unjudged because none of its own runs has a named measure
+    all_read: bool = True  # whether every one of its files was read
     generated: tuple[str, ...] = ()  # § 4.20's sentence for each of its own runs holding generated frames
 
 
@@ -97,12 +98,12 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
     lacking = {j.entry["name"] for j in judged_all if j.lacks_named}
     override_list = [{"field": f, "reason": r} for f, r in overrides.items()]
 
-    # § 4.16's step 2. With no variant judged or lacking, the base runs'
-    # names were in no `absent`, so step 3 speaks instead.
-    absent = set(named_measures).intersection(*(j.absent for j in judged_all if j.absent is not None))
-    absent_names = [n for n in named_measures if n in absent] if judged or lacking else []
+    # § 4.16's step 2. With no variant's run read, step 3 speaks instead.
+    seen = [j.absent for j in judged_all if j.absent is not None]
+    absent = set(named_measures).intersection(*seen)
+    absent_names = [n for n in named_measures if n in absent] if seen else []
     if absent_names:  # refused as a plain compare is, with nothing judged shown
-        every_run_read = all(j.absent is not None for j in judged_all)
+        every_run_read = all(j.all_read for j in judged_all)
         return {"verdict": "error", "summary": [*compare.overrides_sentences(override_list),
                                                 compare.absent_sentence(absent_names, every_run_read)],
                 "warnings": [], "overrides": override_list,
@@ -151,21 +152,28 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
     this returns."""
     entry = {"name": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
              "compare": None}
+    runs = []
     try:
-        runs = [warmup.read(path, all_frames, warmup_us) for path in paths]
+        for path in paths:
+            runs.append(warmup.read(path, all_frames, warmup_us))
+            run_report.refuse_breaches(runs[-1])
         built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
                                 baseline=baseline, all_frames=all_frames, keys=keys)
     except ledger.LedgerError as error:  # cannot be read, or breaks the format
         if not unread_is_unjudged:
             raise
         entry["reason"] = str(error)
-        return _Judged(entry, [], [], None, None, False)
+        # The files after the first at fault may hold a named measure too.
+        read = [run for path in paths if (run := _read_or_none(path, all_frames, warmup_us)) is not None]
+        absent = set(compare.absent_names(base_runs + read, named_measures)) if read else None
+        return _Judged(entry, [], [], None, absent, False, all_read=len(read) == len(paths))
     entry["compare"] = built["result"]
     unused = set(built["unused"])
     said = tuple(compare.generated_sentences(compare.named_set("new", name, runs), all_frames))
     if built["verdict"] == "error":  # refused, so its compare looked for no measure
         entry["reason"] = built["reason"]
-        return _Judged(entry, [], [], unused, set(compare.absent_names(runs, named_measures)), False, said)
+        return _Judged(entry, [], [], unused, set(compare.absent_names(base_runs + runs, named_measures)), False,
+                       generated=said)
     # override_unused is the command's to give, once: `_unused`.
     warnings = [w for w in built["warnings"] if w["code"] != "override_unused"]
     loaded = compare.load_sentences(compare.named_set("new", name, runs), limits)
@@ -174,7 +182,17 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
         entry["reason"] = compare.LACKS_NAMED
     else:
         entry["verdict"], entry["reason"] = built["verdict"], built["reason"]
-    return _Judged(entry, warnings, loaded, unused, set(built["absent"]), lacks_named, said)
+    return _Judged(entry, warnings, loaded, unused, set(built["absent"]), lacks_named, generated=said)
+
+
+def _read_or_none(path: str, all_frames: bool, warmup_us: int) -> ledger.Run | None:
+    """The run at `path`, or None when it cannot be read or breaks the format."""
+    try:
+        run = warmup.read(path, all_frames, warmup_us)
+        run_report.refuse_breaches(run)
+    except ledger.LedgerError:
+        return None
+    return run
 
 
 def _base_outliers(judged_all: list[_Judged], base_names: set[str]) -> list[ledger.Notice]:

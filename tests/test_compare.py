@@ -13,7 +13,8 @@ import pytest
 import cli
 import compare as comparing
 import render
-from compare_runs import alike, compare, new, old, run_text
+from compare_runs import alike, compare, new, old, run_text, runs
+from run_files import write_runs
 
 
 def verdicts(result):
@@ -527,3 +528,52 @@ def test_outlier_run(capsys, tmp_path):
     assert [w["message"].split(" is ")[0] for w in result["warnings"] if w["code"] == "outlier_run"] == [
         f"new-3 stands apart from the other new runs: its frame/wall median in {kind} segments"
         for kind in ("spot", "view")]
+
+
+# The whole-codebase review of 2026-12-23.
+
+@pytest.mark.parametrize("sign", (1, -1))
+def test_a_negative_centre_has_the_same_floor(capsys, tmp_path, sign):
+    """Passes that overlap can sum past their span, so gpu/gpu_remainder
+    can be below 0. The percent floor is of the centre's size: 0.1 ms on
+    10 ms is under 3% either way."""
+    def set_of(remainder, start):
+        return runs([alike(12.0 - remainder)] * 3, start)
+    code, result = compare(capsys, tmp_path, set_of(sign * 10.0, 0), set_of(sign * 10.1, 1),
+                           "--measure", "gpu/gpu_remainder")
+    entry = result["result"]["measures"][0]
+    assert (code, entry["verdict"], entry["floor"]) == (0, "unchanged", 0.3)
+    assert (entry["change"], entry["change_pct"]) == (sign * 0.1, sign * 1.0)
+
+
+def test_a_file_given_twice_in_one_set_is_refused(capsys, tmp_path):
+    """One run counted three times has a spread of 0, so any change past
+    the floor would be a slowdown."""
+    olds = write_runs(tmp_path, "old", old([10.0, 10.01, 10.02]))
+    news = write_runs(tmp_path, "new", new([12.0, 12.01, 12.02]))
+    link = tmp_path / "link.csv"
+    link.symlink_to(news[0])
+    base = ["--base", *olds, "--variant", "a"]
+    steps = ["--varies", "render_scale", "--step", "1", *olds, "--step", "3", *olds, "--step", "2"]
+    for args, said in ((["--old", olds[0], *olds, "--new", *news], "--old takes each file once"),
+                       (["--old", *olds, "--new", *news, str(link)], "--new takes each file once"),
+                       (["--by-scene", "--old", *olds, "--new", *news, str(link)], "--new takes each file once"),
+                       ([*base, *news, news[1]], "--variant a takes each file once"),
+                       ([*steps, *news, news[1]], "--step 2 takes each file once")):
+        assert cli.main(["compare", *args]) == 3
+        assert said in capsys.readouterr().err
+    assert cli.main(["compare", "--old", *olds, "--new", *olds]) == 0  # a set against itself is a fair check
+
+
+def test_a_set_given_twice_is_refused(capsys, tmp_path):
+    """argparse would keep the last list alone and drop the first unsaid."""
+    olds = write_runs(tmp_path, "old", old([10.0, 10.01, 10.02]))
+    news = write_runs(tmp_path, "new", new([12.0, 12.01, 12.02]))
+    assert cli.main(["compare", "--old", *news, "--old", *olds, "--new", *news]) == 3
+    assert "--old: is given twice" in capsys.readouterr().err
+
+
+def test_a_steady_negative_min_is_not_far_below_its_median(capsys, tmp_path):
+    code, result = compare(capsys, tmp_path, runs([alike(14.0)] * 3, 0), runs([alike(14.0)] * 3, 1),
+                           "--measure", "gpu/gpu_remainder:min")
+    assert code == 0 and "min_far_below_median" not in {w["code"] for w in result["warnings"]}

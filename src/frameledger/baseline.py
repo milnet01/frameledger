@@ -20,12 +20,23 @@ FEWEST_RUNS = 3  # § 4.10's smallest set; a test holds it equal to compare.py's
 WINDOWS_DRIVE = re.compile(r"[A-Za-z]:")
 
 
+def absolute(path: str) -> str:
+    """`path` from the root, each `..` folded only where that names the
+    same file: Windows folds one by text itself, but POSIX follows a link
+    first (FLED-0090)."""
+    folded, whole = os.path.abspath(path), os.path.join(os.getcwd(), path)
+    if os.name == "nt":
+        return folded
+    try:
+        return folded if identity(folded) == identity(whole) else whole
+    except OSError:  # one of them is not there
+        return whole
+
+
 def read(path: str) -> list[str]:
     """The run files `path` lists, in its order, as absolute paths.
     Raises LedgerError naming the line at fault."""
-    # Windows folds `..` by text itself; POSIX follows a link first, so
-    # there the path is never folded (FLED-0090).
-    path = os.path.abspath(path) if os.name == "nt" else os.path.join(os.getcwd(), path)
+    path = absolute(path)
     try:
         data = Path(path).read_bytes()
     except OSError as error:
@@ -33,7 +44,7 @@ def read(path: str) -> list[str]:
     texts = ledger.text_lines(data, path)
     ledger.keyword_header(texts, path, KEYWORD, SCHEMA)
 
-    listed: dict[object, int] = {}  # a run file's _identity -> the line that names it
+    listed: dict[object, int] = {}  # a run file's identity -> the line that names it
     runs = []
     for number, text in enumerate(texts[1:], start=2):
         written = text.strip()
@@ -47,7 +58,7 @@ def read(path: str) -> list[str]:
             raise ledger.LedgerError(f"this line names {run}, which is not a file", path, number)
         # One file under two names would count twice and narrow the spread
         # (Vestige, UT Ants).
-        same = _identity(run)
+        same = identity(run)
         if same in listed:
             raise ledger.LedgerError(f"this line names {run}, which is line {listed[same]}'s", path, number)
         listed[same] = number
@@ -58,12 +69,25 @@ def read(path: str) -> list[str]:
     return runs
 
 
-def _identity(run: str) -> object:
+def identity(run: str) -> object:
     """What two names of one file share: a symbolic link, a hard link, or
     on Windows another letter case. The file's own number where the
     system gives one, else its path with links followed."""
     status = os.stat(run)
     return (status.st_dev, status.st_ino) if status.st_ino else os.path.normcase(os.path.realpath(run))
+
+
+def refuse_repeats(paths: list[str], refused: str) -> None:
+    """Raise LedgerError, opening with `refused`, when two of `paths` are
+    one file: one run counted twice narrows the spread (§ 4.10). A path
+    with no file is left for whoever reads it to refuse."""
+    seen: dict[object, str] = {}
+    for path in filter(os.path.exists, paths):
+        same = identity(path)
+        if same in seen:
+            again = "given twice" if path == seen[same] else f"{seen[same]} again"
+            raise ledger.LedgerError(f"{refused}: {path} is {again}")
+        seen[same] = path
 
 
 def _resolve(written: str, folder: str) -> str | None:

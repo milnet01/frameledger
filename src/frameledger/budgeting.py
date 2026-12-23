@@ -121,7 +121,7 @@ def _header(texts: list[str], path: str) -> dict:
 
 def _budget(text: str, number: int, path: str) -> Budget:
     try:
-        fields = next(csv.reader([text]))
+        fields = next(csv.reader([text], strict=True))  # strict: an unclosed quote is refused
     except csv.Error as error:  # a field longer than csv's limit, or a NUL on Python 3.10
         raise ledger.LedgerError(f"the line cannot be read as CSV: {quoting.clip(str(error), 60)}", path,
                                  number) from None
@@ -169,7 +169,7 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
     only, stop = _after_warmup(run, warmup_us)
     costs = run_report.Costs(run, only=only)
     frames_judged = len(only) if only is not None else run_report.walled_frames(run)
-    notices = run.notices + trust.warnings(run, frames_judged)
+    notices = run.notices + trust.warnings(run, frames_judged, only)
     if costs.missing_gpu:
         notices.append(ledger.Notice("gpu_missing", run_report.missing_gpu_message(costs.missing_gpu)))
 
@@ -178,8 +178,8 @@ def judge(run: ledger.Run, budget_file: BudgetFile, warmup_us: int) -> dict:
 
     reasons = floor_check.incomplete(run, stop)
     over = sorted((e for e in entries if e["over"]), key=lambda e: -e["over_ms"])
-    said = floor_check.INCOMPLETE_CODES + (floor_check.STOP_CODES if stop else ())  # the reasons say these
-    summary = run_report.warning_sentences([n for n in notices if n.code not in said])
+    said = floor_check.said_by_reasons(stop)
+    summary = run_report.warning_sentences([n for n in notices if not said(n)])
     summary += [f"{_label(e['category'], e['name'], e['statistic'], e['segment_kind'])} is "
                 f"{e['value_ms']:.3f} ms, over its "
                 f"{e['limit_ms']:.3f} ms budget." for e in over]

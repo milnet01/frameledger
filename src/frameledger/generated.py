@@ -113,20 +113,21 @@ def _shown_since(since: int | None, rows: dict) -> int | None:
     """The generated frames' time since the last shown application frame,
     after the generated frame of `rows`: its interval added, nothing for
     one never shown, even holding an interval too, and None, unknown, for
-    one with neither row (§ 4.4)."""
+    one with neither row (§ 4.4) or an interval of zero or less."""
     if since is None or NOT_DISPLAYED in rows:
         return since
-    interval = rows.get(SHOWN)
-    return None if interval is None else since + interval.thousandths
+    interval = ledger.positive_interval(rows)
+    return None if interval is None else since + interval
 
 
 def _add_shown(rows: dict, generated: int | None) -> None:
     """Add the intervals of the generated frames before an application
     frame to its own `rows`' frame/shown_interval, so it runs from the
     application frame before it reaching the screen (§ 4.4). It keeps none
-    when one of theirs was missing (`generated` None)."""
+    when one of theirs was missing (`generated` None). One of zero or less
+    is kept as it is, for floor to stop at (§ 4.7)."""
     own = rows.get(SHOWN)
-    if own is None or generated == 0:
+    if own is None or own.thousandths <= 0 or generated == 0:
         return
     if generated is None:
         del rows[SHOWN]

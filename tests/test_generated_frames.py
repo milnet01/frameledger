@@ -13,6 +13,7 @@ import pytest
 import cli
 import generated
 import ledger
+import run_files
 from floor_runs import HEADER
 from alternate_bench import Bench, analyser, without_added
 from variant_bench import VariantBench, variant
@@ -227,7 +228,8 @@ def test_no_application_frame(capsys, tmp_path):
     assert code == 3
     assert "every one of its 300 frames was generated" in out["summary"][0]
     assert command(capsys, "floor", str(path), "--fps", "60", "--warmup-s", "0", "--all-frames")[0] == 0
-    code, out = command(capsys, "compare", "--by-scene", "--old", *[str(path)] * 3, "--new", *[str(path)] * 3)
+    old, new = (run_files.write_runs(tmp_path, side, [only_generated_text()] * 3) for side in ("old", "new"))
+    code, out = command(capsys, "compare", "--by-scene", "--old", *old, "--new", *new)
     assert {u["reason"] for u in out["result"]["unread"]} == {NO_APPLICATION_FRAME}
 
 
@@ -439,3 +441,30 @@ def test_an_empty_run(capsys, tmp_path):
                             (["report", str(path)], 0)):
         code = cli.main([*args, "--json"])
         assert "Traceback" not in capsys.readouterr().err and code == exit_code, args
+
+
+# The whole-codebase review of 2026-12-23.
+
+def test_a_frame_left_with_no_row(capsys, tmp_path):
+    """Frame 0 has a wall alone, and the generated frame after it has none,
+    so frame 0's is unknown and nothing of it is left."""
+    lines = [HEADER, ledger.COLUMNS, "f1,,0,frame,wall,0,5.000", "f1,,1,frame,cpu_span,0,1.000",
+             "f1,,1,event,generated,0,1.000", "f1,,2,frame,cpu_span,0,1.000",
+             '# frameledger-close {"rows_dropped":1,"frames":3}']
+    path = tmp_path / "bare.csv"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert cli.main(["check", str(path)]) == 0
+    capsys.readouterr()
+    assert command(capsys, "report", str(path))[0] == 0
+
+
+def test_an_imports_slow_frame_names_no_pass(capsys, tmp_path):
+    """§ 4.18: with no passes, a remainder is the whole span. report already
+    names none, and floor and survey must agree."""
+    path = tmp_path / "run.csv"
+    path.write_text(run_text("p1").replace('"tool":{"name":"bench"', '"tool":{"name":"PresentMon"')
+                    .replace(",cpu,sim,", ",cpu,cpu_other,"), encoding="utf-8")
+    _, floor = command(capsys, "floor", str(path), "--fps", "120", "--budget-ms", "10")
+    _, survey = command(capsys, "survey", str(path), "--budget-ms", "10")
+    assert {f["top_pass"] for f in floor["result"]["slow_frames"]} == {None}
+    assert survey["result"]["runs"][0]["slowest_over"]["top_pass"] is None

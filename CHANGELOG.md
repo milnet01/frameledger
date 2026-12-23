@@ -163,6 +163,26 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `floor --measure frame/shown_interval` no longer passes a run whose last
+  application frames have no known interval: generated frames with neither
+  shown row, or an interval of zero or less, made them look still in flight.
+- `compare` and `bisect` take the percent floor and `change_pct` of a centre
+  below 0, as an overlapping GPU remainder can have, from its size. A tiny
+  change there could be called slower.
+- One scene or variant that cannot be compared or read no longer ends the
+  whole command with exit 3 and hides another's slowdown.
+- A run file given twice in one set, or `--old`, `--new`, `--base`,
+  `--baseline`, `--tested`, `--good` or `--bad` given twice, is refused. One
+  run counted three times had no spread, and a second list replaced the
+  first unsaid.
+- On a Python older than 3.10 the analyser says so and exits 3, or 128 for
+  `bisect`. It ended in a traceback and exit 1, which reads as a regression.
+- `survey` says when a flagged run never finished or lost rows, and gives a
+  reason for a run shorter than the warm-up. `floor` and `survey` name no
+  top pass for an imported run, as `report` does.
+- A budget line with a quote never closed is refused, and several
+  tracebacks on extreme numbers are now sentences.
+
 - An inconclusive `compare` no longer says to re-run with more runs a
   set. A measure is noisy when the change is within the runs' range, and
   more runs only widen a range. It now says steadier runs, or `--settle`

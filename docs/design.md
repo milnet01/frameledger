@@ -203,8 +203,8 @@ tool, not by any one part.
   `compare.py` and `run_report.py`, and so may `budgeting.py`,
   `scenes.py`, `alternate.py`, `variants.py` and `stepping.py`, which
   also imports `variants.py`, for its rule on names. `pairing.py` imports
-  `compare.py`, `run_report.py`, `settling.py`, and `scenes.py`, for how it
-  reads a scene's files.
+  `compare.py`, `run_report.py`, `settling.py`, `scenes.py`, for how it
+  reads a scene's files, and `baseline.py`, for what makes two paths one file.
   `hitches.py` imports `explain.py`, `run_report.py` and `ledger.py`.
   `explain.py` imports `floor_check.py`, `run_report.py`, `stats.py` and
   `ledger.py`.
@@ -222,7 +222,7 @@ tool, not by any one part.
   a value imports `quoting.py`, and `tests/test_layout.py` lists which
   do; the rest of this list leaves it out. `baseline.py`, `atomic.py`, `expect.py`, `kit.py` and `quiet.py`
   import only `ledger.py`, and `presentmon.py` only `ledger.py` and `atomic.py`; `strict.py` imports `ledger.py` and `stats.py`, whose
-  `median` is § 4.19's lower middle. Only `cli.py` calls them, but
+  `median` is § 4.19's lower middle. Only `cli.py` calls them, but `pairing.py` calls `baseline.py`,
   `presentmon.py` calls `atomic.py`, and `selftest.py` may call any,
   as it may import any file but `cli.py`.
 - **`generated.py` imports only `ledger.py`.** `compare.py`,
