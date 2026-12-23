@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=162 -->
+<!-- ants-roadmap-id-high-water: FLED=170 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3370,6 +3370,93 @@ Every sign in docs/discovery.md met, measured and reviewed.
   **Layman:** Tests check frameledger's answers on the engines' own run files, so a wrong number cannot slip in.
   Kind: test.
   Source: frameledger-2026-12-17.
+
+- 🚧 [FLED-0163] **Fix the review findings that could change, hide or lose a verdict.**
+  floor on shown intervals passed a run whose last intervals were
+  unknown; the percent floor of a centre below 0 was negative; one scene
+  or variant that could not be compared hid another's slowdown; a run
+  given twice counted twice; a Python too old exited 1. With the smaller
+  findings in the same code. Built on branch review-fixes, 2026-12-24;
+  its own review-code comes before the push.
+  **Layman:** Fixes cases where a bad run could pass, or a good one could be called slower.
+  Kind: review-fix.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 1 — A stuttering run could pass, and a tiny change could be called slower.
+
+- 🚧 [FLED-0164] **frameledger_gpu.h reads the run's own GPU work as another program's in some cases.**
+  Slow scans at the start, one client holding every place, or no file
+  descriptor left; and own_root 0 hid a child process's work. The
+  launchers' exit 127 and 9009, which git bisect run can read as a bad
+  commit, are fixed beside it. Built on branch review-gpu, 2026-12-24.
+  **Layman:** The helper that watches other programs' graphics use no longer mistakes the game's own work for theirs.
+  Kind: review-fix.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 1 — It makes compare refuse to judge a run nothing disturbed.
+
+- 🚧 [FLED-0165] **Fix the review's remaining small findings.**
+  Import of odd PresentMon captures, check --expect, the reader's
+  warnings, tables past 100 columns, alternate's run ends, and the freeze
+  and document scripts.
+  **Layman:** Tidies up small mistakes: odd input files, wording and tables.
+  Kind: review-fix.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 3 — Edge cases, wording and tracebacks; no verdict depends on them.
+
+- 📋 [FLED-0166] **Settle the review findings that need a Windows machine or GitHub.**
+  On Windows: does alternate run a taskkill.exe from the current
+  directory, or a stop refused by taskkill read as clean (alternate.py);
+  does frameledger.cmd run a py.bat from the current directory, and does
+  it fall back when py is there with no Python 3. On GitHub: do three
+  quick pushes to main cancel a waiting run (ci.yml), and what does a tag
+  moved during a release do (release.yml). The release job holding
+  id-token: write also installs uv through repository code. An import to
+  a file system without hard links can overwrite a file made at that
+  moment (atomic.py).
+  **Layman:** A few possible problems can only be checked on Windows or on GitHub itself.
+  Kind: investigate.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 4 — Each needs an unusual setup to bite; none is proven.
+
+- 📋 [FLED-0167] **import presentmon needs far more memory than the capture's size.**
+  Measured 2026-12-23: 209 MiB at 100,000 rows (7.7 MB) and 396 MiB at
+  200,000. An hour at 240 fps would need about 1.5 GB, extrapolated. The
+  parsed rows probably dominate, so streaming the file alone may not be
+  enough.
+  **Layman:** Importing a very long recording uses a lot of memory.
+  Kind: optimize.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 4 — About 1.8 KB a row; an ordinary capture fits easily.
+
+- 📋 [FLED-0168] **bisect and budget say when a run was taken under load.**
+  Today a tested run with load.peak 0.95 is judged bad with no mention of
+  the load; compare refuses to judge one. Recommended: a warning, no
+  change of verdict. Also decide whether bisect warns facts_unknown for a
+  reference run, as § 4.18.1 says of every command, where § 4.11 limits
+  warnings to tested runs. Asked of the three engines, 2026-12-24.
+  **Layman:** Warns when other programs were busy during a test run, so a good version is not blamed.
+  Kind: enhancement.
+  Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
+  Priority: 3 — A loaded run can mark a good commit bad with nothing said.
+
+- 📋 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
+  Mostly one-sided cases: a short run, a clock tick or a short set tried
+  only among the old runs; a slower scene never beside an inconclusive
+  one; --max-load never given with --by-scene or --variant; nothing below
+  zero. Not reviewed yet: the C writer's tests, shown, schemas, explain,
+  report, HTML, release and hook tests.
+  **Layman:** Adds checks so that a future mistake in the judging code cannot slip through unseen.
+  Kind: test.
+  Source: review-tests-2026-12-23 (partial, at fbeb6ff).
+  Priority: 2 — 24 of them guard a verdict; 49 of 50 planted faults went unseen by the likeliest tests.
+
+- 💭 [FLED-0170] **bisect can skip a commit whose runs were taken under load.**
+  An opt-in flag that exits 125 for a loaded tested run. It needs
+  compare's --max-load and --max-gpu-busy too: DOOM Ants' machine is
+  nearly always past the defaults. FLED-0168 gives the warning first.
+  **Layman:** Lets an automatic search for a slow change skip test runs that other programs disturbed.
+  Kind: enhancement.
+  Source: vestige and doom-ants, 2026-12-24.
+  Priority: 4 — Vestige and DOOM Ants would welcome it; neither waits on it.
 
 ## After 1.0 — plugins and more
 
