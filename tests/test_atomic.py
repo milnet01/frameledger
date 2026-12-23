@@ -77,3 +77,37 @@ def test_a_failed_folder_sync_says_the_file_is_written(tmp_path, monkeypatch):
         atomic.write(str(tmp_path / "out.txt"), "text")
     assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "text"
     assert "is written" in str(caught.value) and "crash" in str(caught.value)
+
+
+def test_without_hard_links_a_file_made_meanwhile_is_kept(tmp_path, monkeypatch):
+    """A look at the target is out of date by the time of the rename: here
+    it always says the target is free."""
+    target = tmp_path / "out.txt"
+    theirs = []
+
+    def link(*_):
+        for text in theirs:
+            target.write_text(text, encoding="utf-8")
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    exists = os.path.lexists
+    monkeypatch.setattr(os, "link", link)
+    monkeypatch.setattr(os.path, "lexists", lambda path: path != str(target) and exists(path))
+    atomic.write(str(target), "ours")
+    assert target.read_text(encoding="utf-8") == "ours"
+    target.unlink()
+    theirs.append("theirs")
+    with pytest.raises(atomic.Exists):
+        atomic.write(str(target), "ours")
+    assert target.read_text(encoding="utf-8") == "theirs"
+
+
+def test_a_failed_rename_leaves_no_claim(tmp_path, monkeypatch):
+    def fail(*_):
+        raise OSError(errno.EIO, os.strerror(errno.EIO))
+
+    monkeypatch.setattr(os, "link", fail)
+    monkeypatch.setattr(os, "replace", fail)
+    with pytest.raises(atomic.ledger.LedgerError):
+        atomic.write(str(tmp_path / "out.txt"), "text")
+    assert list(tmp_path.iterdir()) == []

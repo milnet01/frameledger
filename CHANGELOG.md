@@ -363,6 +363,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   columns, heads the variants' figures with the ranked statistic and words
   `too_few` as `compare` does, lists an empty static fact as `[]` or
   `{}`, and no longer loses a static difference where one key holds a dot.
+- On Windows, a stopped `alternate` says when `taskkill` could not end
+  everything the command started, and runs the system's own `taskkill`,
+  never one in the current folder.
+- `import presentmon` no longer overwrites a file made at the output path
+  while it wrote, on a drive without hard links, such as exFAT.
 - `alternate` no longer fails a run whose leftover processes have all
   ended but were never collected, as in some containers; runs with standard
   error closed; and fails at once a command that leaves a folder at its

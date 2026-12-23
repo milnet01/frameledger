@@ -419,12 +419,31 @@ def test_windows_stop_is_never_a_kill(monkeypatch, stop, console):
 
     monkeypatch.setattr(alternate.signal, "CTRL_BREAK_EVENT", "ctrl-break", raising=False)
     killed = []
-    monkeypatch.setattr(alternate.subprocess, "run", lambda args, **_: killed.append(args))
+
+    def run(args, **_):
+        killed.append(args)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(alternate.subprocess, "run", run)
+    monkeypatch.setenv("SystemRoot", "/windows")
     command = FakeWindowsCommand(console)
     alternate._signal_windows_tree(command, stop)
     assert killed == [] and command.sent == (["ctrl-break"] if console else [])
     alternate._signal_windows_tree(command, alternate.KILL)
-    assert killed == [["taskkill", "/PID", "4242", "/T", "/F"]]
+    assert killed == [[os.path.join("/windows", "System32", "taskkill.exe"), "/PID", "4242", "/T", "/F"]]
+
+
+@pytest.mark.parametrize("code, clause", [
+    (1, "; taskkill ended with code 1, so what the command started may still be running"),
+    (128, ""),  # it found nothing: the command had already ended
+    (0, ""),
+])
+def test_a_windows_kill_that_failed_is_said(monkeypatch, code, clause):
+    """Runs anywhere, as the test above."""
+    import alternate
+
+    monkeypatch.setattr(alternate.subprocess, "run", lambda args, **_: subprocess.CompletedProcess(args, code))
+    assert alternate._signal_windows_tree(FakeWindowsCommand(), alternate.KILL) == clause
 
 
 @pytest.mark.parametrize("refusal", [FileNotFoundError(2, "The system cannot find the file specified"),
