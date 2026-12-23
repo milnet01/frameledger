@@ -717,7 +717,7 @@ Warning: the header lists no inputs, so no compare can tell whether the same con
 The run fails the 60 FPS floor: 1 one-second window fell below 60 FPS and 1 frame took longer than 16.667 ms (0 allowed).
 Windows: 1 of 2 one-second windows after the 2 s warm-up held 60 FPS; the slowest, at 3.000 s, had 59 frames averaging 16.883 ms.
 1 window shorter than one second, cut short by an event/cut or the end of the run, was skipped.
-Frames: 1 of 179 after the warm-up took longer than the 16.667 ms budget; the longest was frame 200, 33.300 ms.
+Frames: 1 of 179 after the warm-up took longer than the 16.667 ms budget, filling 1.11% of the judged frames' time; the longest was frame 200, 33.300 ms.
 
 Windows below the frame rate:
      start s    frames     mean ms  segments

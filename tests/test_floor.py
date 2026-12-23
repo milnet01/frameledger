@@ -63,6 +63,35 @@ def test_unfinished_and_dropped(capsys, tmp_path):
     assert all(w["pass"] for w in out["result"]["windows"])
 
 
+def test_time_over_budget(capsys, tmp_path):
+    """INV-182: slow frames are weighed by how long they lasted: 2 of 28
+    judged frames, and 640 of 1056 ms. The verdict is the frame check's."""
+    walls = [*WARMUP, *[16.0] * 26, 320.0, 320.0]
+    code, out = run_walls(capsys, tmp_path, walls, "--no-windows")
+    assert (code, out["result"]["frames_over_budget"]) == (1, 2)
+    assert out["result"]["time_over_budget_pct"] == 60.61
+    assert ("Frames: 2 of 28 after the warm-up took longer than the 16.667 ms budget, filling 60.61% of the judged "
+            "frames' time; the longest was frame 151, 320.000 ms.") in out["summary"]
+    code, out = run_walls(capsys, tmp_path, walls, "--no-windows", "--allow-frames", "2")
+    assert (code, out["result"]["time_over_budget_pct"]) == (0, 60.61)
+
+
+def test_time_over_budget_at_its_edges(capsys, tmp_path):
+    """INV-182: 0 with no slow frame; null with no frame judged or the
+    frame check off; and a share too near 0 or 100 to print is not called either."""
+    def share(walls, *flags):
+        _, out = run_walls(capsys, tmp_path, walls, *flags)
+        return out["result"]["time_over_budget_pct"], " ".join(out["summary"])
+    assert share([*WARMUP, *[16.0] * 80])[0] == 0
+    assert share([16.0] * 3)[0] is None
+    assert share([*WARMUP, 20.0], "--no-frames")[0] is None
+    pct, said = share([*WARMUP, *[16.0] * 40_000, 17.0], "--no-windows")
+    assert pct == 0 and "filling under 0.01% of the judged frames' time" in said
+    pct, said = share([*WARMUP, *[17.0] * 40_000, 1.0], "--no-windows")
+    assert pct == 100 and "filling over 99.99% of the judged frames' time" in said
+    assert "filling 100.00% of" in share([*WARMUP, 20.0], "--no-windows")[1]
+
+
 def test_window_rate(capsys):
     """INV-8: a window passes when the mean wall of the frames ending in
     it is at most 1000/N ms, and a frame ending exactly on a window's end

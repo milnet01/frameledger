@@ -134,6 +134,13 @@
           "type": "integer",
           "description": "How many judged frames are over the budget."
         },
+        "time_over_budget_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The percent of the judged frames' time that the frames over the budget took, to two places, so 0 with a frame over the budget is a share too small for them. It decides no verdict. Null with --no-frames, and where no frame was judged."
+        },
         "allowed": {
           "type": "integer",
           "description": "--allow-frames: how many frames may be over the budget."
@@ -200,6 +207,7 @@
               "measure",
               "rows_dropped",
               "slow_frames",
+              "time_over_budget_pct",
               "windows",
               "windows_skipped"
             ]

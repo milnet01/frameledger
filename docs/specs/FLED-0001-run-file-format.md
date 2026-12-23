@@ -872,6 +872,14 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
   or by the end of the run — is skipped and counted, never judged.
 - **A frame fails the budget** when its `frame/wall` is greater than
   the budget. Frames ending before the warm-up are not judged.
+- **The time over budget** (FLED-0057, the three engines, 2026-12-23) is
+  the percent of the judged frames' time that the frames over the budget
+  took: a few long frames can fill much of the time. It is reported as
+  `time_over_budget_pct` and in the `Frames:` sentence, and decides no
+  verdict. A cut frame counts as any other. It is null with
+  `--no-frames`, and where no frame was judged. With frames
+  missing it speaks for the judged frames alone. The text says "under
+  0.01%" or "over 99.99%" where two places would give 0 or 100 falsely.
 - **Inconclusive.** Dropped rows, no close line, a hole in the frame
   numbers, or a frame other than the last with no `frame/wall` make the
   window check inconclusive: a missing frame moves every later one into
@@ -939,7 +947,8 @@ than 100 columns. No meaning is carried by colour.
 `{"windows": [{"start_s", "frames", "fps", "mean_ms", "pass",
 "segments"}], "windows_skipped",
 "slow_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
-"frames_over_budget", "allowed", "rows_dropped", "finished", "measure"}`. For `report`:
+"frames_over_budget", "time_over_budget_pct", "allowed",
+"rows_dropped", "finished", "measure"}`. For `report`:
 `{"passes": [{"category", "name", "segment_kind", "depth", "median_ms",
 "p99_ms", "share", "frames"}], "frame_times": [{"name", "segment_kind",
 "median_ms", "p99_ms", "frames"}], "pacing": [{"segment_kind",
@@ -6560,6 +6569,11 @@ breaks.
   *Test:* `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`
   and `test_the_good_names_beside_a_bad_one_are_still_checked`.
   *Breaks when:* a file an earlier release read is refused.
+- **INV-182** — `floor` gives the share of the judged time spent in
+  frames over the budget, and no verdict turns on it.
+  *Test:* `tests/test_floor.py::test_time_over_budget`: 2 frames of 28, and 640 of
+  1056 ms. `test_time_over_budget_at_its_edges`.
+  *Breaks when:* frames are counted, not weighed by their time.
 
 ## 6. Failure modes
 
@@ -6648,6 +6662,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0158: INV-171 to INV-175.
 - FLED-0054: INV-176 to INV-179.
 - FLED-0131: INV-180 and INV-181.
+- FLED-0057: INV-182.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6892,6 +6907,7 @@ it on each release they pin.
 | INV-179 | `tests/test_settle.py::test_the_opening_says_what_settle_does`, `tests/test_settle.py::test_scenes_and_variants_are_looked_at_again`, `tests/test_settle.py::test_a_steps_noise_is_settled_or_says_what_would`, `tests/test_settle.py::test_a_set_past_the_most_runs_is_refused`, `tests/test_settle.py::test_a_baseline_past_the_most_runs_is_refused_before_any_run`, `tests/test_settle.py::test_the_help_reads_as_written` |
 | INV-180 | `tests/test_must_match.py::test_a_named_key_that_differs_refuses`, `tests/test_must_match.py::test_runs_that_agree_or_name_nothing_are_compared`, `tests/test_must_match.py::test_the_keys_any_run_names_are_all_checked`, `tests/test_must_match.py::test_a_key_only_the_last_step_or_variant_names_is_checked_in_all`, `tests/test_must_match.py::test_a_named_value_that_cannot_be_compared_says_so`, `tests/test_must_match.py::test_an_override_that_let_nothing_through_is_unused`, `tests/test_must_match.py::test_every_command_that_compares_refuses` |
 | INV-181 | `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`, `tests/test_must_match.py::test_the_good_names_beside_a_bad_one_are_still_checked` |
+| INV-182 | `tests/test_floor.py::test_time_over_budget`, `tests/test_floor.py::test_time_over_budget_at_its_edges` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

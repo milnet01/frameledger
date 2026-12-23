@@ -14,6 +14,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- `floor` says how much of the time the frames over the budget filled,
+  in its `Frames:` sentence and as `time_over_budget_pct` in `--json`.
+  A few long frames can fill much of a run that a count calls mostly
+  fine. No verdict changes (FLED-0057, asked by DOOM Ants).
+
 - `floor` names the segments, such as rooms or views, of the frames in
   each one-second window: in the text for the windows below the frame
   rate, in `--json` for every window, as `segments` (FLED-0136).

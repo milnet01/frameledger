@@ -90,6 +90,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     full, skipped = _windows(timed, cuts, warmup_us, end) if stepped else ([], 0)
     limit = frame_time_us(fps) if stepped else None
     slow = check.slow if frames else []
+    share = _share_of_time(slow, judged) if frames else None
     dropped = run.close["rows_dropped"] if run.close else None
     failed = [w for w in full if not _window_passes(w, limit)]
 
@@ -140,7 +141,8 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     elif slow:
         longest = min(slow, key=lambda t: (-t.wall, t.frame))
         summary.append(f"Frames: {len(slow)} of {len(judged)} after the warm-up took longer than "
-                       f"the {run_report.ms(budget):.3f} ms budget; the longest was frame {longest.frame}, "
+                       f"the {run_report.ms(budget):.3f} ms budget, filling {_percent(share)} of the judged "
+                       f"frames' time; the longest was frame {longest.frame}, "
                        f"{run_report.ms(longest.wall):.3f} ms.")
     elif judged:
         summary.append(f"Frames: none of the {len(judged)} after the warm-up took longer than the "
@@ -156,6 +158,7 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
         "windows_skipped": skipped,
         "slow_frames": [slow_frame(t) for t in slow],
         "frames_over_budget": len(slow),
+        "time_over_budget_pct": None if share is None else round(float(share), 2),
         "allowed": allowed,
         "rows_dropped": dropped,
         "finished": run.close is not None,
@@ -163,6 +166,23 @@ def floor(run: ledger.Run, fps: Decimal, warmup_us: int, budget: int, windows: b
     }
     return {"verdict": verdict, "summary": summary,
             "warnings": run_report.warning_entries(notices), "result": result}
+
+
+def _share_of_time(slow: list[Timed], judged: list[Timed]) -> Fraction | None:
+    """The percent of the judged frames' time that `slow`, some of them,
+    took; None with none judged. It decides no verdict: a count of
+    frames hides how long each one lasted (FLED-0057)."""
+    # Every judged frame took some time: the reader and shown_timeline refuse one that took none.
+    return Fraction(100 * sum(t.wall for t in slow), sum(t.wall for t in judged)) if judged else None
+
+
+def _percent(share: Fraction) -> str:
+    """To two places; a share too near 0 or 100 for them is not said to be either."""
+    if share < Fraction(1, 200):
+        return "under 0.01%"
+    if 100 - Fraction(1, 200) <= share < 100:
+        return "over 99.99%"
+    return f"{float(share):.2f}%"
 
 
 def _unshowable(run: ledger.Run) -> str | None:
@@ -203,7 +223,8 @@ def _unjudged(run: ledger.Run, why: str, allowed: int) -> dict:
     notices = ([*run.notices, *(n for n in trust.warnings(run, 0, set()) if n.code != "too_few_frames"),
                 *trust.shown_wall_mismatch(run)])
     summary = run_report.warning_sentences(notices) + [f"The floor check is inconclusive: {why}."]
-    result = {"windows": [], "windows_skipped": 0, "slow_frames": [], "frames_over_budget": 0, "allowed": allowed,
+    result = {"windows": [], "windows_skipped": 0, "slow_frames": [], "frames_over_budget": 0,
+              "time_over_budget_pct": None, "allowed": allowed,
               "rows_dropped": run.close["rows_dropped"] if run.close else None,
               "finished": run.close is not None, "measure": SHOWN_MEASURE}
     return {"verdict": "inconclusive", "summary": summary,

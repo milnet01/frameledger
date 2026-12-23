@@ -3420,7 +3420,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: competitor-research-2026-11-10.
 
-- 📋 [FLED-0057] **Time-weighted figures: the share of time spent in slow frames.**
+- ✅ [FLED-0057] **Time-weighted figures: the share of time spent in slow frames.**
   The share of the run's time spent in frames over budget, and a
   percentile weighted by time rather than by frame count. A count-based
   p99 understates long frames, since a slow frame fills more of the
@@ -3439,6 +3439,10 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   spent in frames over budget; it decides no verdict. All three want it.
   The time-weighted 99th percentile is left out: only Vestige would read
   it, and UT Ants fears a second p99 beside the first would mislead.
+  2026-12-23: built, to FLED-0001 § 4.7 (INV-182): time_over_budget_pct
+  in floor's result, and the share in its Frames: sentence. "Over
+  budget" is --budget-ms, which is 1000/N by default. review-code gave
+  four low findings, all fixed.
   **Layman:** Measures how much of the playing time felt slow, which counts long stutters fairly.
   Kind: feature.
   Source: competitor-research-2026-11-10.
