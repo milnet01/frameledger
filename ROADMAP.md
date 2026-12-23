@@ -3354,7 +3354,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: perf.
   Source: frameledger-2026-12-17.
 
-- 📋 [FLED-0141] **Pin real engine runs' answers in the tests.**
+- ✅ [FLED-0141] **Pin real engine runs' answers in the tests.**
   Real engine run files (DOOM Ants' d0752 set, Vestige's and UT Ants' bench runs), kept as test fixtures with their verdicts and report figures pinned, so a change that moves a real answer fails a test. Each engine says which files it can share and that they hold nothing private. Property-based tests (Hypothesis) on the judging math too: median, spread, floor and verdict.
   2026-12-23: planned, smaller than first written. Vestige allows
   tests/fixtures/perf_compare/*.csv from its public repository (MIT, keep
@@ -3362,6 +3362,11 @@ Every sign in docs/discovery.md met, measured and reviewed.
   unedited real run) and nothing from its private runs. UT Ants has none;
   DOOM Ants' would need the owner's word. The property tests need no
   engine's files.
+  2026-12-23: built. tests/test_real_runs.py pins compare, report and
+  floor on Vestige's public fixtures, copied unchanged with their
+  licence. tests/test_judging_properties.py checks median, percentile,
+  spread, floor and both verdicts over random runs, without Hypothesis:
+  the fuzz tests' way of drawing cases was enough.
   **Layman:** Tests check frameledger's answers on the engines' own run files, so a wrong number cannot slip in.
   Kind: test.
   Source: frameledger-2026-12-17.

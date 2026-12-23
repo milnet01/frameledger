@@ -32,8 +32,10 @@ import ledger
 import strict
 
 FIXTURES = Path(__file__).parent / "fixtures"
-# The run files each case breaks; the frozen budget files are another format.
-STARTS = sorted(path for path in FIXTURES.rglob("*.csv") if not path.name.startswith("budget-"))
+# The run files each case breaks. The frozen budget files are another format, and
+# Vestige's nine are so alike that they would crowd out the rest.
+STARTS = sorted(path for path in FIXTURES.rglob("*.csv")
+                if not path.name.startswith("budget-") and path.parent.name != "vestige")
 BLOCKS = 8  # a failure stops only its own block, so one run can show several
 PER_BLOCK = int(os.environ.get("FLED_FUZZ_CASES", "4000")) // BLOCKS
 # Fewer, and each block's floor of conforming cases is 0, so a block could
