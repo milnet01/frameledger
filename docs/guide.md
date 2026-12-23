@@ -646,6 +646,38 @@ Two more parts appear when they apply:
   longer too. Set `frames_in_flight` in the header, so `explain` looks
   back as many frames as your engine queues.
 
+After the frames, it says what all the slow ones have in common, not
+only the ones shown:
+
+```
+Over the 52 slow frames after the warm-up, what held more than half of each one's extra time: frame/fence_wait on 52 (GPU work it may have waited for: gpu/denoise_post on 34, gpu/trace on 14, no single row on 4).
+Events on those slow frames: tic on 52, against 1463 of all 1463 judged after the warm-up.
+```
+
+Each slow frame is counted once, under the one thing that took over half
+its extra time. Here every one waited for the GPU, and in 34 of them
+`denoise_post` had just taken longer: look there first. The event counts
+compare the slow frames with all of them. `tic` is on every frame here,
+so it says nothing; an event on most slow frames and few others is a
+clue. More phrases can appear:
+
+- **"gpu passes in step"**, or **"cpu passes in step"**: the passes
+  slowed by a like share. Another program may be using the graphics card,
+  or the CPU's clock may have dropped.
+- **"time outside cpu_span and any wait recorded"**: no row your engine
+  writes covers it.
+- **"no single row"**: no one row held over half of it, or the run cannot
+  show what did.
+- **"none long enough"**: the frame waited, but no GPU work before it
+  grew by over half as much. Something else may have held it, such as the
+  display or another program.
+- **"No one cause holds most of them"**: there is no one thing to fix
+  first.
+
+If your engine writes no wait rows, a `gpu` pass is counted by itself.
+When the run has more than one segment, up to five lines say the same of
+each segment with slow frames.
+
 The spec's
 [§ 4.23](specs/FLED-0001-run-file-format.md#423-explaining-a-slow-frame)
 is its contract.

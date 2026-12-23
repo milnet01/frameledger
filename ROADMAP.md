@@ -3875,7 +3875,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: fix.
   Source: frameledger-2026-12-22.
 
-- 📋 [FLED-0148] **explain says what the slow frames have in common.**
+- ✅ [FLED-0148] **explain says what the slow frames have in common.**
   explain names what grew on each slow frame, one frame at a time.
   Add a closing count over every slow frame judged, not only the ten
   shown: "gpu/shadows grew most on 31 of 40; event/asset_load was on 12".
@@ -3885,6 +3885,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   a line of its own (Vestige); say when nothing dominates, since another
   program on the GPU makes every GPU pass grow (DOOM Ants); count per scene
   as well as overall (UT Ants).
+  2026-12-23: a frame held by a wait is counted by the GPU work before it
+  too, since on DOOM Ants' runs most slow frames wait. FLED-0001 § 4.23,
+  INV-169.
   **Layman:** Instead of reading ten slow frames one by one, you are told which part of the game causes most of the stutters.
   Kind: feature.
   Source: claude-suggestion-2026-12-23.

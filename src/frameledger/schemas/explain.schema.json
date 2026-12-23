@@ -370,6 +370,239 @@
             "description": "One frame explained."
           },
           "description": "The frames explained: without --frame, the top slow frames by excess_ms, largest first, ties by lower frame number; with it, the one frame, or none when it has fewer than 10 neighbours."
+        },
+        "common": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "slow_frames": {
+              "type": "integer",
+              "description": "How many slow frames are counted here: slow_frames of the result less slow_in_warmup, whatever top is."
+            },
+            "judged_frames": {
+              "type": "integer",
+              "description": "How many frames were judged, slow or not, leaving out those known to end inside the warm-up."
+            },
+            "causes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": "What held over half the extra time: row, one depth-0 row, remainder or wait; passes, the passes of a category together, grown in step; outside, time outside frame/cpu_span and any wait the frame records; none, no single one. An open set: a later release may add a kind."
+                  },
+                  "category": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The category, with row and passes; null otherwise."
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The row's name, with row; null otherwise."
+                  },
+                  "frames": {
+                    "type": "integer",
+                    "description": "How many slow frames are counted under it. Each is counted once."
+                  },
+                  "waited_for": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "row, one depth-0 gpu row or gpu_remainder; passes, the gpu passes together, grown in step; none, no single one; absent, no gpu_span that grew by over half as much as the wait. An open set: a later release may add a kind."
+                        },
+                        "category": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "gpu, with row and passes; null otherwise."
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The row's name, with row; null otherwise."
+                        },
+                        "frames": {
+                          "type": "integer",
+                          "description": "How many of the frames counted under the wait."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "category",
+                        "name",
+                        "frames"
+                      ],
+                      "description": "One cause."
+                    },
+                    "description": "Only on a frame/fence_wait or frame/present_wait row: those frames by what held over half the growth of the GPU work they may have waited for, in the earlier frame whose gpu_span grew most, or in the frame itself where the header's pipelined is false. Empty on any other cause."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "category",
+                  "name",
+                  "frames",
+                  "waited_for"
+                ],
+                "description": "One cause."
+              },
+              "description": "How many slow frames each cause holds over half the extra time of: most frames first, none last."
+            },
+            "segments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "segment": {
+                    "type": "string",
+                    "description": "The segment, such as view:1; empty for frames in no segment."
+                  },
+                  "slow_frames": {
+                    "type": "integer",
+                    "description": "How many of the slow frames counted are in it."
+                  },
+                  "judged_frames": {
+                    "type": "integer",
+                    "description": "How many of the judged frames are in it."
+                  },
+                  "causes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "What held over half the extra time: row, one depth-0 row, remainder or wait; passes, the passes of a category together, grown in step; outside, time outside frame/cpu_span and any wait the frame records; none, no single one. An open set: a later release may add a kind."
+                        },
+                        "category": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The category, with row and passes; null otherwise."
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The row's name, with row; null otherwise."
+                        },
+                        "frames": {
+                          "type": "integer",
+                          "description": "How many slow frames are counted under it. Each is counted once."
+                        },
+                        "waited_for": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "description": "row, one depth-0 gpu row or gpu_remainder; passes, the gpu passes together, grown in step; none, no single one; absent, no gpu_span that grew by over half as much as the wait. An open set: a later release may add a kind."
+                              },
+                              "category": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "gpu, with row and passes; null otherwise."
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "The row's name, with row; null otherwise."
+                              },
+                              "frames": {
+                                "type": "integer",
+                                "description": "How many of the frames counted under the wait."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "category",
+                              "name",
+                              "frames"
+                            ],
+                            "description": "One cause."
+                          },
+                          "description": "Only on a frame/fence_wait or frame/present_wait row: those frames by what held over half the growth of the GPU work they may have waited for, in the earlier frame whose gpu_span grew most, or in the frame itself where the header's pipelined is false. Empty on any other cause."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "category",
+                        "name",
+                        "frames",
+                        "waited_for"
+                      ],
+                      "description": "One cause."
+                    },
+                    "description": "As the causes above, over this segment's slow frames."
+                  }
+                },
+                "required": [
+                  "segment",
+                  "slow_frames",
+                  "judged_frames",
+                  "causes"
+                ],
+                "description": "One segment."
+              },
+              "description": "Each segment with a slow frame counted here, most slow frames first."
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The event's name, such as shader_compile or tic."
+                  },
+                  "slow_frames": {
+                    "type": "integer",
+                    "description": "How many of the slow frames counted hold it."
+                  },
+                  "judged_frames": {
+                    "type": "integer",
+                    "description": "How many of the judged frames hold it. An event on most of these says little by being on slow ones."
+                  }
+                },
+                "required": [
+                  "name",
+                  "slow_frames",
+                  "judged_frames"
+                ],
+                "description": "One event."
+              },
+              "description": "Each event on a slow frame counted here, the one on most slow frames first."
+            }
+          },
+          "required": [
+            "slow_frames",
+            "judged_frames",
+            "causes",
+            "segments",
+            "events"
+          ],
+          "description": "What the slow frames past the warm-up have in common, over all of them and not only the top ones. Null with --frame."
         }
       },
       "description": "The slow frames, and the rows that grew on each. {} when the file could not be read or breaks the format."
@@ -401,6 +634,7 @@
           "result": {
             "required": [
               "all_frames",
+              "common",
               "frame",
               "frames",
               "generated_frames",

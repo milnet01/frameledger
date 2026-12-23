@@ -1,7 +1,7 @@
 """The `explain` command: the rows that grew on a run's slow frames.
 
 Invariants from docs/specs/FLED-0001-run-file-format.md § 5: INV-158 to
-INV-162 (§ 4.23). INV-165 to INV-167 too. Each test builds a small run: steady 16 ms
+INV-162 (§ 4.23). INV-165 to INV-167 and INV-169 too. Each test builds a small run: steady 16 ms
 frames in one segment unless it says otherwise, and the frames a test is
 about. Most runs are shorter than the default warm-up, so `explained` and
 `text` turn it off.
@@ -372,7 +372,8 @@ def test_the_text_says_which_frames_follow(tmp_path, capsys, slow, flags, said):
     """INV-165: never that a frame left out follows."""
     path = put(tmp_path, steady(199, **{f"f{n}": frame(40.0 + n / 10) for n in slow}))
     code, out = explained(capsys, path, *flags, "--warmup-s", "2")
-    before = [s for s in out["summary"] if not s.startswith("Frame ")]
+    lines = out["summary"]
+    before = lines[:next((n for n, line in enumerate(lines) if line.startswith("Frame ")), len(lines))]
     assert before[-1] == said
 
 
@@ -540,3 +541,268 @@ def test_outside_is_unknown_in_an_unfinished_run(tmp_path, capsys):
     path.write_text(run_text({**HEADER, "run_id": "r"}, frames, close=False), encoding="utf-8")
     code, out = explained(capsys, str(path))
     assert by_frame(out)[30]["outside_ms"] is None
+
+
+# ------------------------------------------------------------------ INV-169
+
+def causes_of(entries) -> list:
+    return [(c["kind"], c["category"], c["name"], c["frames"]) for c in entries]
+
+
+def the_cause(capsys, tmp_path, wall, extra, around=None):
+    """The one cause of a slow frame 30 with `extra`, among frames with `around`."""
+    frames = [frame(extra=around) for _ in range(62)]
+    frames[30] = frame(wall, {**(around or {}), **extra})
+    code, out = explained(capsys, put(tmp_path, frames))
+    [found] = out["result"]["common"]["causes"]
+    assert found["frames"] == 1
+    return found["kind"], found["category"], found["name"]
+
+
+NO_SINGLE = ("none", None, None)
+OUTSIDE = ("outside", None, None)
+WAIT_KEPT = {("frame", "fence_wait"): 0.0}
+
+
+@pytest.mark.parametrize("extra, around, found", [
+    # Wall 16 to 36: 20 ms extra, so over half is over 10 ms.
+    ({("frame", "cpu_span"): 28.0, ("cpu", "sim"): 25.0}, None, ("row", "cpu", "sim")),
+    ({("frame", "cpu_span"): 28.0}, None, ("row", "cpu", "cpu_remainder")),
+    ({("frame", "cpu_span"): 28.0, ("cpu", "sim"): 15.0, ("cpu", "ai"): 10.0}, None, NO_SINGLE),  # exactly half
+    # No wait recorded: the gpu row may be what the time outside waited for.
+    ({("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, None, ("row", "gpu", "opaque")),
+    # Imported runs put an unrecorded wait in the CPU's busy time.
+    ({("frame", "cpu_span"): 28.0, ("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, None,
+     ("row", "gpu", "opaque")),
+    # A wait recorded that did not grow: the GPU did not hold the frame up (Vestige).
+    ({("frame", "cpu_span"): 20.0, ("cpu", "sim"): 11.0, ("cpu", "ai"): 6.0, ("frame", "gpu_span"): 30.0,
+      ("gpu", "opaque"): 28.0}, WAIT_KEPT, NO_SINGLE),
+    ({("frame", "fence_wait"): None, ("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, WAIT_KEPT, OUTSIDE),
+    ({("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, WAIT_KEPT, OUTSIDE),
+    ({}, None, OUTSIDE),
+    ({("gpu", "decals", 1): 14.0}, None, OUTSIDE),  # no depth-0 row holds it
+    ({("frame", "fence_wait"): 18.0}, WAIT_KEPT, ("row", "frame", "fence_wait")),
+    ({("frame", "fence_wait"): 1.0, ("frame", "present_wait"): 17.0}, WAIT_KEPT, ("row", "frame", "present_wait")),
+    # The wait is wall time; this frame's GPU work overlaps it.
+    ({("frame", "fence_wait"): 18.0, ("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, WAIT_KEPT,
+     ("row", "frame", "fence_wait")),
+    # The CPU work is wall time; the GPU's overlaps it, though it grew more.
+    ({("frame", "cpu_span"): 28.0, ("cpu", "sim"): 25.0, ("frame", "gpu_span"): 34.0, ("gpu", "opaque"): 32.0}, None,
+     ("row", "cpu", "sim")),
+    # A nested row is part of its depth-0 row, never a cause itself.
+    ({("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0, ("gpu", "sky", 1): 17.0}, None, ("row", "gpu", "opaque")),
+])
+def test_the_cause_of_a_slow_frame(tmp_path, capsys, extra, around, found):
+    """INV-169: the one cause that holds over half a slow frame's excess."""
+    assert the_cause(capsys, tmp_path, 36.0, extra, around) == found
+
+
+def test_a_cause_grew_enough_to_be_listed(tmp_path, capsys):
+    """INV-169: a row under 0.100 ms is no cause, however small the excess."""
+    around = {("frame", "wall"): 0.1, ("frame", "cpu_span"): 0.1, ("frame", "gpu_span"): None, ("cpu", "sim"): 0.1,
+              ("gpu", "opaque"): None}
+    for grown, found in ((0.199, NO_SINGLE), (0.2, ("row", "cpu", "sim"))):
+        frames = [frame(0.1, around) for _ in range(62)]
+        spent = {("frame", "wall"): grown, ("frame", "cpu_span"): grown, ("cpu", "sim"): grown}
+        frames[30] = frame(grown, {**around, **spent})
+        code, out = explained(capsys, put(tmp_path, frames))
+        assert [c[:3] for c in causes_of(out["result"]["common"]["causes"])] == [found]
+
+
+@pytest.mark.parametrize("category, big, small, base, found", [
+    ("gpu", 20.0, 8.0, 4.0, "passes"),
+    ("cpu", 20.0, 8.0, 4.0, "passes"),
+    ("gpu", 20.0, 6.0, 4.0, "passes"),  # the least rate is exactly half the greatest
+    ("gpu", 20.0, 5.998, 4.0, "row"),
+    ("gpu", 21.0, 4.0, 4.0, "row"),  # the small pass did not grow
+    ("gpu", 19.0, 2.0, 1.0, "passes"),  # exactly a tenth outside the largest
+    ("gpu", 19.001, 2.0, 1.0, "row"),
+])
+def test_passes_grown_in_step(tmp_path, capsys, category, big, small, base, found):
+    """INV-169: with the passes grown at a like rate, no pass is named: a
+    program sharing the GPU slows them all (DOOM Ants, 2026-12-23). A pass
+    that holds over nine tenths of it is named, whatever the rates."""
+    none = {("cpu", "sim"): None, ("gpu", "opaque"): None}
+    span = ("frame", f"{category}_span")
+    around = {**none, (category, "big"): 10.0, (category, "small"): base, span: 10.0 + base}
+    extra = {(category, "big"): big, (category, "small"): small, span: big + small}
+    assert the_cause(capsys, tmp_path, 32.0, extra, around) == (found, category, None if found == "passes" else "big")
+
+
+def test_the_text_of_passes_in_step(tmp_path, capsys):
+    """INV-169: passes grown in step are said as one cause."""
+    slow = frame(32.0, {("gpu", "opaque"): 20.0, ("gpu", "sky"): 4.0, ("frame", "gpu_span"): 26.0})
+    frames = [frame(extra={("gpu", "sky"): 2.0, ("frame", "gpu_span"): 14.0}) for _ in range(62)]
+    frames[20] = frames[40] = slow
+    assert "extra time: gpu passes in step on 2." in " ".join(text(capsys, put(tmp_path, frames)).split())
+
+
+def test_a_pass_run_now_and_then_is_named_over_passes_in_step(tmp_path, capsys):
+    """INV-169: passes that grew a little in step do not hide the pass that
+    grew by more than all of them, and a pass under 0.100 ms has no rate to set."""
+    around = {("gpu", "sky"): 2.0, ("gpu", "tiny"): 0.099, ("frame", "gpu_span"): 14.099}
+    step = {("gpu", "opaque"): 20.0, ("gpu", "sky"): 4.0, ("frame", "gpu_span"): 26.099}
+    assert the_cause(capsys, tmp_path, 32.0, step, around) == ("passes", "gpu", None)
+    bake = {**step, ("gpu", "bake"): 13.0}
+    assert the_cause(capsys, tmp_path, 32.0, {**bake, ("frame", "gpu_span"): 37.099}, around) == ("row", "gpu", "bake")
+
+
+def test_common_counts_every_slow_frame(tmp_path, capsys):
+    """INV-169: every slow frame past the warm-up is counted, not only the
+    --top ones, over all and per segment; events beside their count on all
+    judged frames; null with --frame."""
+    shadows = {("frame", "gpu_span"): 40.0, ("gpu", "shadows"): 28.0, ("event", "asset_load"): 1.0}
+    sim = {("frame", "cpu_span"): 30.0, ("cpu", "sim"): 27.0}
+    frames = steady(400)
+    for number in range(0, 400, 10):
+        frames[number] = frame(extra={("event", "tic"): 1.0})
+    for number in (5, 205, 225, 245):  # 5 is in the 2 s warm-up
+        frames[number] = frame(40.0, shadows)
+    for number in range(300, 400):
+        frames[number] = frame(segment="spot:1")
+    for number in (330, 350):
+        frames[number] = frame(40.0, {**sim, ("event", "tic"): 1.0}, segment="spot:1")
+    path = put(tmp_path, frames)
+    code, out = explained(capsys, path, "--top", "1", "--warmup-s", "2")
+    shared = out["result"]["common"]
+    judged = shared["judged_frames"]
+    assert (shared["slow_frames"], 400 - 2000 // 16 <= judged <= 400 - 2000 // 16 + 3) == (5, True)
+    assert causes_of(shared["causes"]) == [("row", "gpu", "shadows", 3), ("row", "cpu", "sim", 2)]
+    assert [(s["segment"], s["slow_frames"], causes_of(s["causes"])) for s in shared["segments"]] == \
+        [("view:1", 3, [("row", "gpu", "shadows", 3)]), ("spot:1", 2, [("row", "cpu", "sim", 2)])]
+    assert [s["judged_frames"] for s in shared["segments"]] == [judged - 100, 100]
+    assert shared["events"] == [{"name": "asset_load", "slow_frames": 3, "judged_frames": 3},
+                                {"name": "tic", "slow_frames": 2, "judged_frames": 2 + len(range(130, 300, 10))}]
+    said = " ".join(text(capsys, path, "--top", "1", "--warmup-s", "2").split())
+    assert ("Over the 5 slow frames after the warm-up, what held more than half of each one's extra time: "
+            f"gpu/shadows on 3, cpu/sim on 2. In view:1, 3 slow of {judged - 100} judged: gpu/shadows on 3. "
+            "In spot:1, 2 slow of 100 judged: cpu/sim on 2. "
+            f"Events on those slow frames: asset_load on 3, against 3 of all {judged} judged after the "
+            f"warm-up; tic on 2, against 19 of all {judged} judged after the warm-up.") in said
+    assert explained(capsys, path, "--frame", "205")[1]["result"]["common"] is None
+
+
+@pytest.mark.parametrize("shadowed, dominant", [(1, False), (2, False), (3, True)])
+def test_the_text_says_when_nothing_dominates(tmp_path, capsys, shadowed, dominant):
+    """INV-169: a cause on half the slow frames is not on most of them, and
+    no single row is never the cause that dominates (DOOM Ants)."""
+    split = {("frame", "cpu_span"): 28.0, ("cpu", "sim"): 15.0, ("cpu", "ai"): 10.0}
+    shadows = {("frame", "gpu_span"): 40.0, ("gpu", "shadows"): 28.0}
+    slow = [shadows] * shadowed + [split] * (4 - shadowed)
+    path = put(tmp_path, steady(100, **{f"f{30 + 10 * n}": frame(36.0, extra) for n, extra in enumerate(slow)}))
+    said = " ".join(text(capsys, path).split())
+    assert ("No one cause holds most of them." in said) == (not dominant)
+    assert f"gpu/shadows on {shadowed}, no single row on {4 - shadowed}." in said
+    assert "In view:1, 4 slow" not in said  # one segment has nothing to set apart
+
+
+def test_one_slow_frame_has_nothing_in_common(tmp_path, capsys):
+    """INV-169: the closing sentences start at two slow frames; --json has
+    the counts from none."""
+    path = put(tmp_path, steady(61, f30=frame(40.0)))
+    assert "what held" not in text(capsys, path)
+    code, out = explained(capsys, put(tmp_path, steady(61), "none.csv"))
+    assert out["result"]["common"] == {"slow_frames": 0, "judged_frames": 61, "causes": [], "segments": [],
+                                       "events": []}
+
+
+def test_the_closing_text_is_cut_at_five(tmp_path, capsys):
+    """INV-169: at most five causes, segments and events, then how many
+    more --json holds."""
+    frames, events = [], {("event", f"e{n}"): 1.0 for n in range(7)}
+    for n in range(7):
+        view = [frame(segment=f"view:{n}") for _ in range(30)]
+        view[15] = frame(40.0, {("gpu", f"pass{n}"): 28.0, ("frame", "gpu_span"): 40.0, **events}, segment=f"view:{n}")
+        frames += view
+    said = " ".join(text(capsys, put(tmp_path, [*frames, frame()])).split())
+    assert "extra time: gpu/pass0 on 1, " in said and "gpu/pass4 on 1, 2 more in --json. No one" in said
+    assert "In view:4, 1 slow of 30 judged: gpu/pass4 on 1. 2 more segments with slow frames in --json." in said
+    assert "e4 on 7, against 7 of all 210 judged; 2 more in --json." in said
+
+
+def test_no_single_row_is_said_past_five_causes(tmp_path, capsys):
+    """INV-169: the frames nothing explains are never among the "more"
+    (Vestige, 2026-12-23)."""
+    split = {("frame", "cpu_span"): 28.0, ("cpu", "sim"): 15.0, ("cpu", "ai"): 10.0}
+    slow = [{("gpu", f"pass{n}"): 28.0, ("frame", "gpu_span"): 40.0} for n in range(6)] + [split]
+    path = put(tmp_path, steady(120, **{f"f{30 + 10 * n}": frame(36.0, extra) for n, extra in enumerate(slow)}))
+    assert "gpu/pass4 on 1, 1 more in --json, no single row on 1." in " ".join(text(capsys, path).split())
+
+
+def causes_in(tmp_path, capsys, count, header=None, **changed) -> tuple[list, str]:
+    """The causes and text of a run whose frames all record a fence_wait."""
+    frames = [(segment, {("frame", "fence_wait"): 0.0, **rows}) for segment, rows in steady(count, **changed)]
+    path = put(tmp_path, frames, **(header or {}))
+    return explained(capsys, path)[1]["result"]["common"]["causes"], " ".join(text(capsys, path).split())
+
+
+def test_a_wait_is_counted_by_the_gpu_work_before(tmp_path, capsys):
+    """INV-169: frames held by a wait are counted by the GPU work they may
+    have waited for, that of the earlier frame whose gpu_span grew most,
+    nearest on a tie. Growth of half the wait's or less is none long
+    enough, and no other cause has any."""
+    changed = {f"f{n}": frame(40.0, WAITED) for n in (30, 40, 50, 60, 70, 90)}
+    changed |= {"f29": frame(extra=gpu(42.0, 30.0)), "f28": frame(extra={**gpu(20.0, 0.0), ("gpu", "opaque"): 18.0}),
+                "f39": frame(extra={("frame", "gpu_span"): 14.0, ("gpu", "opaque"): 12.0}),
+                "f38": frame(extra=gpu(42.0, 30.0)),
+                "f49": frame(extra={("frame", "gpu_span"): 42.0, ("gpu", "opaque"): 40.0}),
+                "f48": frame(extra=gpu(42.0, 30.0)),
+                "f59": frame(extra={("frame", "gpu_span"): 42.0, ("gpu", "opaque"): 25.0, ("gpu", "shadows"): 15.0}),
+                "f79": frame(extra=gpu(42.0, 30.0)),
+                "f80": frame(40.0, {("frame", "cpu_span"): 30.0, ("cpu", "sim"): 27.0}),
+                "f89": frame(extra=gpu(22.0, 10.0))}
+    causes, said = causes_in(tmp_path, capsys, 120, **changed)
+    wait, sim = causes
+    assert causes_of(causes) == [("row", "frame", "fence_wait", 6), ("row", "cpu", "sim", 1)]
+    assert causes_of(wait["waited_for"]) == [("row", "gpu", "shadows", 2), ("row", "gpu", "opaque", 1),
+                                             ("absent", None, None, 2), ("none", None, None, 1)]
+    assert sim["waited_for"] == []
+    assert ("frame/fence_wait on 6 (GPU work it may have waited for: gpu/shadows on 2, gpu/opaque on 1, none long "
+            "enough on 2, no single row on 1), cpu/sim on 1.") in said
+
+
+@pytest.mark.parametrize("header, found", [
+    ({"pipelined": True}, ("row", "gpu", "opaque", 1)), ({"pipelined": False}, ("passes", "gpu", None, 1)),
+    ({"pipelined": False, "unknown": ["pipelined"]}, ("row", "gpu", "opaque", 1))])
+def test_a_run_not_pipelined_waits_for_its_own_gpu_work(tmp_path, capsys, header, found):
+    """INV-169: a wait is for the frame's own GPU work where the header says
+    CPU and GPU work do not overlap; a header that lists that as unknown
+    does not say so."""
+    sky = {("gpu", "sky"): 5.0, ("frame", "gpu_span"): 17.0}
+    changed = {f"f{n}": frame(extra=sky) for n in range(61)}
+    changed["f29"] = frame(extra={**sky, ("gpu", "opaque"): 40.0, ("frame", "gpu_span"): 47.0})
+    changed["f30"] = frame(40.0, {**WAITED, ("gpu", "opaque"): 24.0, ("gpu", "sky"): 12.0, ("frame", "gpu_span"): 38.0})
+    [wait], _said = causes_in(tmp_path, capsys, 61, header, **changed)
+    assert causes_of(wait["waited_for"]) == [found]
+
+
+def test_a_gpu_cause_counts_by_itself_and_under_a_wait(tmp_path, capsys):
+    """INV-169: a pass behind every slow frame dominates though half of them
+    are counted under a wait (review, 2026-12-23)."""
+    shadows = gpu(42.0, 30.0)
+    alone = steady(60, f20=frame(40.0, shadows), f40=frame(40.0, shadows))
+    waits = [("spot:1", {("frame", "fence_wait"): 0.0, **rows}) for _segment, rows in steady(
+        60, f19=frame(extra=shadows), f20=frame(40.0, WAITED), f39=frame(extra=shadows), f40=frame(40.0, WAITED))]
+    path = put(tmp_path, alone + waits)
+    shared = explained(capsys, path)[1]["result"]["common"]
+    assert causes_of(shared["causes"]) == [("row", "frame", "fence_wait", 2), ("row", "gpu", "shadows", 2)]
+    assert "No one cause" not in text(capsys, path)
+
+
+def test_slow_frames_all_in_one_of_two_segments(tmp_path, capsys):
+    """INV-169: the segment that holds every slow frame is said, since
+    another has none (review, 2026-12-23)."""
+    frames = [frame() for _ in range(60)] + [frame(segment="spot:1") for _ in range(60)]
+    frames[80] = frames[100] = frame(40.0, segment="spot:1")
+    assert "In spot:1, 2 slow of 60 judged: time outside cpu_span and any wait recorded on 2." \
+        in " ".join(text(capsys, put(tmp_path, [*frames, frame()])).split())
+
+
+def test_the_text_says_which_frames_it_is_of(tmp_path, capsys):
+    """INV-169: with no slow frame in the warm-up the counts still leave its
+    frames out, and say so (review, 2026-12-23)."""
+    path = put(tmp_path, steady(300, f200=frame(40.0, {("event", "bake"): 1.0}), f250=frame(40.0)))
+    said = " ".join(text(capsys, path, "--warmup-s", "2").split())
+    judged = explained(capsys, path, "--warmup-s", "2")[1]["result"]["common"]["judged_frames"]
+    assert "Over the 2 slow frames after the warm-up," in said and judged < 300
+    assert f"bake on 1, against 1 of all {judged} judged after the warm-up." in said

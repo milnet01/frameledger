@@ -65,7 +65,8 @@ Built since 0.9.0, and in the next release:
   timed run, and names the programs keeping it busy. It needs Linux
   and an AMD card.
 - `explain` names what took longer than usual on a run's slow
-  frames, such as shadows or an upload, and the events on them.
+  frames, such as shadows or an upload, and the events on them, then
+  what most of those frames have in common.
 
 The [roadmap](ROADMAP.md) lists what comes next.
 

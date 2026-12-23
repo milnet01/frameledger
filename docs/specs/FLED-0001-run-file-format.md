@@ -3520,6 +3520,51 @@ output. It reads frames as § 4.20 says: by default, the application's.
   frame left out lies between. Then the frame's events, those of the frame
   before, and how many more listed rows `--json` holds. Milliseconds
   have three places.
+- **What the slow frames have in common** (FLED-0148). Without
+  `--frame`, every slow frame past the warm-up is counted once, whatever
+  `--top`, under the cause holding over half its excess, and at least
+  0.100 ms. `cpu` work, the waits and `outside_ms` run one after another,
+  so at most one of them does. GPU work overlaps them, and holds a frame
+  up only through a wait. So:
+  - where the engine records its waits, the cause is the frame's `cpu`
+    work, the wait that grew most, or `outside_ms`; never a `gpu` row
+    (Vestige);
+  - where it does not, it is the frame's `cpu` work, then its `gpu` work,
+    then `outside_ms`. A `cpu_remainder` yields to `gpu` work, since the
+    unrecorded wait may lie in it, as on a PresentMon import;
+  - with none of these it is counted as no single row.
+
+  A frame's waits are recorded when it has a wait row, or when a neighbour
+  has one and the frame's cannot be among dropped rows.
+- **A category's work** is its passes together where they grew in step,
+  since a program sharing the GPU slows them all (DOOM Ants), as a drop
+  in the CPU's clock does. The passes are the depth-0 rows whose median
+  is 0.100 ms or more, the remainder apart. Two or more are in step when:
+  - all grew, the least rate of growth over median at least half the
+    greatest;
+  - a tenth or more of their growth is outside the one that grew most;
+  - together they grew by no less than any one depth-0 row.
+
+  Otherwise it is the depth-0 row that grew most, the remainder included.
+- **A frame under a wait** is also counted by the GPU work it may have
+  waited for: of the earlier frames named for theirs, that of the one
+  whose `frame/gpu_span` grew most, a tie to the nearest. Where the
+  header's `pipelined` is false, and not listed in `unknown`, it is the
+  frame's own. It is counted under that frame's `gpu` work holding over
+  half that growth, or no single row; and as none long enough when the
+  `gpu_span` grew by half the wait's growth or less, or none grew.
+- The counts are given over all those frames and per segment. Each
+  `event` name on one of them is counted once a frame, beside its
+  count over every frame judged past the warm-up, slow or not: an event
+  on most of those says little. From two slow frames, the text closes
+  with them:
+  - up to five causes, the most frames first, then always the counts of
+    no single row and none long enough;
+  - that no one cause holds most of them, when none is on over half
+    (DOOM Ants), `gpu` work counted both by itself and under a wait;
+  - up to five segments, unless one segment holds every frame judged (UT
+    Ants);
+  - up to five events.
 - **Bounds:** `--top` a whole number from 1 to 1000, default 10;
   `--frame` a whole number; `--warmup-s` as `floor`'s, default 2. Both together, or a `--frame` naming a
   frame the run does not hold, one with no `frame/wall`, or a generated
@@ -3529,13 +3574,20 @@ output. It reads frames as § 4.20 says: by default, the application's.
 - **`result`** holds `path`, `top` (null with `--frame`), `frame`
   (null without it), `warmup_s`, `slow_frames`, `slow_in_warmup`,
   `too_few_neighbours`, § 4.20's
-  `generated_frames` and `all_frames`, and `frames`. Each frame holds
+  `generated_frames` and `all_frames`, `frames` and `common`. Each frame holds
   `frame`, `segment`, `wall_ms`, `median_ms`, `neighbours`,
   `excess_ms`, `outside_ms`, `rows` and `ext_rows` (each `category`,
   `name`, `depth`, `parent`, the parent's name or null, `value`,
   `median` and `growth`), `gpu_before` (each `frame`, `frames_before`,
   `gpu_span`, `median`, `growth` and `rows`), and `events` and `events_before` (each `name` and
-  `value`). `warnings` is empty: `report` gives the run's warnings.
+  `value`). `common`, null with `--frame`, holds `slow_frames`,
+  `judged_frames`, `causes`, `segments` (each `segment`, both counts and
+  its `causes`) and `events` (each `name` and both counts). A cause holds
+  `kind` (`row`, `passes`, `outside` or `none`), `category` and `name`,
+  null where the kind has none, `frames`, and `waited_for`, the same four
+  keys per GPU work a wait may have been for, its `kind` `row`, `passes`,
+  `none` or `absent`; empty but on a wait.
+  `warnings` is empty: `report` gives the run's warnings.
 
 ## 5. Invariants
 
@@ -6082,6 +6134,29 @@ breaks.
   *Breaks when:* it is the floor alone, so a `noisy` measure reads as
   finely judged, a `too_few` entry gives one, or a change left uncalled
   prints as large as it.
+- **INV-169** — Without `--frame`, `explain` counts every slow frame past
+  the warm-up once, whatever `--top`, under the one cause § 4.23 gives
+  it, over all and per segment, a wait by the GPU work it may have been
+  for too; and
+  each event on them beside its count on every judged frame.
+  *Test:* `tests/test_explain.py::test_the_cause_of_a_slow_frame`, a case
+  per cause, exactly half among them;
+  `test_a_cause_grew_enough_to_be_listed`,
+  `test_passes_grown_in_step`, `test_the_text_of_passes_in_step`,
+  `test_a_pass_run_now_and_then_is_named_over_passes_in_step`,
+  `test_common_counts_every_slow_frame`,
+  `test_a_wait_is_counted_by_the_gpu_work_before`,
+  `test_a_run_not_pipelined_waits_for_its_own_gpu_work`,
+  `test_a_gpu_cause_counts_by_itself_and_under_a_wait`,
+  `test_slow_frames_all_in_one_of_two_segments`,
+  `test_the_text_says_when_nothing_dominates`,
+  `test_no_single_row_is_said_past_five_causes`,
+  `test_one_slow_frame_has_nothing_in_common` and
+  `test_the_closing_text_is_cut_at_five`.
+  *Breaks when:* only the `--top` frames are counted, a wait that did not
+  grow leaves a `gpu` row blamed, a small GPU growth is named for a long
+  wait, another program's load names one pass,
+  or the frames nothing explains are left unsaid.
 
 ## 6. Failure modes
 
@@ -6165,6 +6240,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0136: INV-163.
 - FLED-0145: INV-164.
 - FLED-0149: INV-168.
+- FLED-0148: INV-169.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6396,6 +6472,7 @@ it on each release they pin.
 | INV-166 | `tests/test_explain.py::test_gpu_work_of_the_frames_before`, `tests/test_explain.py::test_frames_in_flight_says_how_far_back`, `tests/test_explain.py::test_when_earlier_gpu_work_is_named`, `tests/test_explain.py::test_earlier_gpu_work_against_its_own_segment`, `tests/test_explain.py::test_an_earlier_frame_needs_ten_neighbours` |
 | INV-167 | `tests/test_explain.py::test_time_outside_cpu_span_and_the_waits`, `tests/test_explain.py::test_the_text_names_the_waits_recorded`, `tests/test_explain.py::test_outside_is_never_more_than_the_frames_own`, `tests/test_explain.py::test_outside_is_unknown`, `tests/test_explain.py::test_outside_is_unknown_in_an_unfinished_run` |
 | INV-168 | `tests/test_compare.py::test_smallest_change`, `tests/test_compare.py::test_smallest_change_of_an_unjudged_p99`, `tests/test_compare.py::test_wall_sentence_gives_the_smallest_change`, `tests/test_compare.py::test_a_smallest_change_of_zero_is_not_said`, `tests/test_compare.py::test_smallest_change_is_shown_rounded_up`, `tests/test_compare.py::test_unchanged_measures_table` |
+| INV-169 | `tests/test_explain.py::test_the_cause_of_a_slow_frame`, `tests/test_explain.py::test_a_cause_grew_enough_to_be_listed`, `tests/test_explain.py::test_passes_grown_in_step`, `tests/test_explain.py::test_the_text_of_passes_in_step`, `tests/test_explain.py::test_a_pass_run_now_and_then_is_named_over_passes_in_step`, `tests/test_explain.py::test_common_counts_every_slow_frame`, `tests/test_explain.py::test_a_wait_is_counted_by_the_gpu_work_before`, `tests/test_explain.py::test_a_run_not_pipelined_waits_for_its_own_gpu_work`, `tests/test_explain.py::test_a_gpu_cause_counts_by_itself_and_under_a_wait`, `tests/test_explain.py::test_slow_frames_all_in_one_of_two_segments`, `tests/test_explain.py::test_the_text_says_when_nothing_dominates`, `tests/test_explain.py::test_no_single_row_is_said_past_five_causes`, `tests/test_explain.py::test_one_slow_frame_has_nothing_in_common`, `tests/test_explain.py::test_the_closing_text_is_cut_at_five` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

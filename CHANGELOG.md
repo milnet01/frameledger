@@ -32,7 +32,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   `present_wait` grew, it names the GPU work that grew on the frames
   before, as far back as the header's `frames_in_flight` (FLED-0143). It
   says how much of a slow frame at least lies outside `cpu_span` and the
-  waits it records, where no row can show it (FLED-0144).
+  waits it records, where no row can show it (FLED-0144). It closes with
+  what all the slow frames have in common: how many each pass, wait or
+  other cause holds over half the extra time of, a wait by the GPU work
+  it may have been for, per segment too, and the events on them; `common`
+  in `--json` (FLED-0148).
 
 - `compare` and `alternate` say how small a change they would have
   called. Each measure gives it as `smallest_change` in `--json`, the

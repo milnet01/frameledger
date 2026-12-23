@@ -5,7 +5,8 @@ Each frame with a frame/wall is measured against its neighbours: the
 frames around it in its segment. A frame whose wall is over 1.5 times
 their median is slow, and its rows are set against the neighbours'
 medians, so the rows that grew name where the time went. It judges
-nothing: the command exits 0 whatever it finds.
+nothing: the command exits 0 whatever it finds. `common` then counts what
+held each slow frame up, over all of them.
 
 Values stay exact integers in thousandths, as ledger.py keeps them; a
 median is stats.median, the lower middle of an even count.
@@ -14,7 +15,11 @@ median is stats.median, the lower middle of an even count.
 from __future__ import annotations
 
 from bisect import bisect_left
+from collections import Counter
+from collections.abc import Callable
 from decimal import Decimal
+from fractions import Fraction
+from functools import lru_cache
 from typing import NamedTuple
 
 import floor_check
@@ -27,6 +32,7 @@ REACH = 30  # neighbours come from up to this many frames before, and as many af
 FEWEST_NEIGHBOURS = 10  # with fewer, a frame is not explained
 LISTED_MS = 100  # thousandths: an ms row is listed once it grew by 0.100 ms
 TEXT_ROWS = 5  # depth-0 rows the text names per frame; --json lists every one
+TEXT_COMMON = 5  # causes, segments and events the text names over every slow frame; --json lists every one
 WALL = ("frame", "wall")
 CUT = ("event", "cut")
 WAITS = ("fence_wait", "present_wait")
@@ -53,7 +59,8 @@ def explain(run: ledger.Run, top: int | None, frame: int | None, warmup_us: int)
     frame explained whatever its time; otherwise the `top` slow frames
     furthest over their neighbours' median, leaving out those that end
     inside the first `warmup_us` microseconds, as floor does. Raises LedgerError on a run
-    breaking the format, and FrameRefused when `frame` has no wall."""
+    breaking the format, and FrameRefused when `frame` has no wall.
+    Without `frame`, "common" says what every slow one has in common."""
     run_report.refuse_breaches(run)
     if frame is not None:
         _refuse_frame(run, frame)
@@ -72,10 +79,12 @@ def explain(run: ledger.Run, top: int | None, frame: int | None, warmup_us: int)
     else:
         wanted = _judged(run, order, order.index(frame), segments)
         chosen = [wanted] if wanted is not None else []
-    explained = [_explained(run, judged_frame, order, segments) for judged_frame in chosen]
+    # In frame order a frame's neighbours are mostly the last one's, so `common` reads few twice.
+    read = lru_cache(maxsize=4 * REACH)(lambda number: compared(run.frames[number]))
+    explained = [_explained(run, judged_frame, order, segments, read) for judged_frame in chosen]
     result = {"path": run.path, "top": top if frame is None else None, "frame": frame,
               "warmup_s": warmup_us / 1_000_000, "slow_frames": len(slow), "slow_in_warmup": early,
-              "too_few_neighbours": too_few, "frames": [e for e, _ in explained]}
+              "too_few_neighbours": too_few, "frames": [e for e, _ in explained], "common": None}
     summary = _opening(len(slow), len(judged), too_few)
     if frame is None:
         summary += _which_follow(early, warmup_us, len(after), len(chosen))
@@ -84,6 +93,10 @@ def explain(run: ledger.Run, top: int | None, frame: int | None, warmup_us: int)
         summary.append(f"Frame {frame} has {run_report.counted(count, 'neighbour')}, fewer than "
                        f"{FEWEST_NEIGHBOURS}, so it is not explained.")
     summary += [line for _, line in explained]
+    if frame is None:
+        past = [j.frame for j in judged if j.frame not in in_warmup]
+        result["common"] = common(run, after, past, order, segments, read)
+        summary += _common_text(result["common"], " after the warm-up" if len(past) < len(judged) else "")
     return {"summary": summary, "warnings": [], "result": result}
 
 
@@ -174,16 +187,17 @@ class Grown(NamedTuple):
         return f"{self.category}/{self.name} +{run_report.ms(self.growth):.3f}"
 
 
-def growths(run: ledger.Run, frame: int, near: list[int]) -> list[Grown]:
+def growths(run: ledger.Run, frame: int, near: list[int], read: Callable[[int], dict]) -> list[Grown]:
     """Each compared value of `frame` less its median over `near`, a
     neighbour lacking the row counting 0. A cpu or gpu row's median is
     over the neighbours with that category's span; with none, the row is
-    left out. Largest growth first, ties by category and name."""
+    left out. Largest growth first, ties by category and name. `read`
+    gives a frame's `compared` values."""
     rows = run.frames[frame]
     parents = _parents(rows)
-    theirs = [(compared(run.frames[n]), run.frames[n]) for n in near]
+    theirs = [(read(n), run.frames[n]) for n in near]
     grown = []
-    for key, value in compared(rows).items():
+    for key, value in read(frame).items():
         category, name = key
         pool = [values for values, their_rows in theirs
                 if category not in SPAN or ("frame", SPAN[category]) in their_rows]
@@ -290,6 +304,7 @@ class EarlierGpu(NamedTuple):
     value: int  # its frame/gpu_span, in thousandths, as the median is
     median: int
     rows: list[Grown]  # its gpu rows that are listed, largest growth first
+    cause: Cause  # what holds over half of its gpu_span's growth
 
     def entry(self) -> dict:
         return {"frame": self.frame, "frames_before": self.back, "gpu_span": run_report.ms(self.value),
@@ -305,7 +320,8 @@ class EarlierGpu(NamedTuple):
                 f"+{run_report.ms(self.value - self.median):.3f}{f' ({top.label()})' if top else ''}")
 
 
-def gpu_before(run: ledger.Run, frame: int, order: list[int], segments: dict[int, str]) -> list[EarlierGpu]:
+def gpu_before(run: ledger.Run, frame: int, order: list[int], segments: dict[int, str],
+               read: Callable[[int], dict]) -> list[EarlierGpu]:
     """The frames before `frame` whose GPU work it may have waited for, and
     whose gpu_span grew by 0.100 ms against their own neighbours, nearest
     first. A hole ends the walk."""
@@ -317,8 +333,9 @@ def gpu_before(run: ledger.Run, frame: int, order: list[int], segments: dict[int
         near = neighbours(run, order, bisect_left(order, number), segments)
         span = _span_growth(run, number, near, SPAN["gpu"]) if len(near) >= FEWEST_NEIGHBOURS else None
         if span is not None and span[0] - span[1] >= LISTED_MS:
-            rows = [g for g in growths(run, number, near) if g.category == "gpu" and listed(g)]
-            found.append(EarlierGpu(number, back, *span, rows))
+            grown = growths(run, number, near, read)
+            rows = [g for g in grown if g.category == "gpu" and listed(g)]
+            found.append(EarlierGpu(number, back, *span, rows, _gpu_cause(grown, span[0] - span[1])))
     return found
 
 
@@ -332,9 +349,10 @@ def _frames_back(run: ledger.Run) -> int:
     return min(stated, MOST_FRAMES_BACK)
 
 
-def _explained(run: ledger.Run, judged: Judged, order: list[int], segments: dict[int, str]) -> tuple[dict, str]:
+def _explained(run: ledger.Run, judged: Judged, order: list[int], segments: dict[int, str],
+               read: Callable[[int], dict]) -> tuple[dict, str]:
     """One frame's JSON entry and its line of text."""
-    grown = growths(run, judged.frame, judged.neighbours)
+    grown = growths(run, judged.frame, judged.neighbours, read)
     rows = [g for g in grown if listed(g) and not g.category.startswith("ext.")]
     ext_rows = [g for g in grown if listed(g) and g.category.startswith("ext.")]
     events = _events(run.frames[judged.frame])
@@ -342,7 +360,7 @@ def _explained(run: ledger.Run, judged: Judged, order: list[int], segments: dict
     segment = segments[judged.frame]
     lost = outside(run, judged, grown)
     waited = any(is_wait(g) for g in rows)
-    earlier = gpu_before(run, judged.frame, order, segments) if waited else []
+    earlier = gpu_before(run, judged.frame, order, segments, read) if waited else []
     entry = {"frame": judged.frame, "segment": segment, "wall_ms": run_report.ms(judged.wall),
              "median_ms": run_report.ms(judged.median), "neighbours": len(judged.neighbours),
              "excess_ms": run_report.ms(judged.wall - judged.median),
@@ -378,6 +396,194 @@ def _explained(run: ledger.Run, judged: Judged, order: list[int], segments: dict
     if more:
         line += f"; {more} more {'row' if more == 1 else 'rows'} in --json"
     return entry, line + "."
+
+
+class Cause(NamedTuple):
+    """What holds over half of a slow frame's excess, or of the growth of
+    the GPU work it may have waited for (§ 4.23)."""
+    kind: str  # a key of CAUSE_LABELS
+    category: str | None = None  # with row and passes
+    name: str | None = None  # with row
+
+    def label(self) -> str:
+        return CAUSE_LABELS[self.kind].format(category=self.category, name=self.name)
+
+
+CAUSE_LABELS = {"row": "{category}/{name}", "passes": "{category} passes in step",
+                "outside": "time outside cpu_span and any wait recorded", "none": "no single row",
+                "absent": "none long enough"}
+UNEXPLAINED = ("none", "absent")  # the kinds that name nothing: said last, and always
+
+
+def cause(run: ledger.Run, judged: Judged, grown: list[Grown]) -> Cause:
+    """The one cause a slow frame is counted under. CPU work, the waits
+    and the time outside them run one after another, so at most one holds
+    over half. GPU work overlaps them and holds a frame up only through a
+    wait: where the engine records its waits it is never the cause
+    itself, only what a wait was for (`waited_for`)."""
+    most = _most_of(judged.wall - judged.median)
+    cpu = _category_cause("cpu", grown, most)
+    wait = next((Cause("row", g.category, g.name) for g in grown if is_wait(g) and most(g.growth)), None)
+    lost = outside(run, judged, grown)
+    away = Cause("outside") if lost is not None and most(lost) else None
+    if _records_waits(run, judged):
+        return cpu or wait or away or Cause("none")
+    gpu = _category_cause("gpu", grown, most)
+    if gpu and cpu == Cause("row", "cpu", REMAINDER["cpu"]):
+        return gpu  # an unrecorded wait for the GPU may lie in the remainder, as on a PresentMon import
+    return cpu or gpu or away or Cause("none")
+
+
+def _records_waits(run: ledger.Run, judged: Judged) -> bool:
+    """Whether the frame's waits are known: it has a wait row, or a
+    neighbour has one and the frame's was not dropped, so it did not wait."""
+    def has(number: int) -> bool:
+        return any(("frame", wait) in run.frames[number] for wait in WAITS)
+    return has(judged.frame) or (any(map(has, judged.neighbours)) and not _wait_may_be_dropped(run, judged))
+
+
+def _most_of(excess: int) -> Callable[[int], bool]:
+    """Whether a growth is listed and over half of `excess`."""
+    return lambda growth: growth >= LISTED_MS and 2 * growth > excess
+
+
+def _category_cause(category: str, grown: list[Grown], most: Callable[[int], bool]) -> Cause | None:
+    """The category's passes together where they grew in step, as they do
+    when another program shares the GPU (DOOM Ants) or the CPU's clock
+    drops; otherwise its depth-0 row that grew most."""
+    top = [g for g in grown if g.category == category and g.depth == 0]
+    if not top:
+        return None
+    passes = [g for g in top if g.name != REMAINDER[category] and g.median >= LISTED_MS]
+    together = sum(g.growth for g in passes)
+    if len(passes) > 1 and together >= top[0].growth and most(together):
+        rates = [Fraction(g.growth, g.median) for g in passes]
+        # With under a tenth outside the largest pass, that pass is the cause, whatever the rates.
+        if min(rates) > 0 and 2 * min(rates) >= max(rates) and 10 * (together - passes[0].growth) >= together:
+            return Cause("passes", category)
+    return Cause("row", category, top[0].name) if most(top[0].growth) else None
+
+
+def _gpu_cause(grown: list[Grown], growth: int) -> Cause:
+    """What holds over half of a frame's gpu_span `growth`."""
+    return _category_cause("gpu", grown, _most_of(growth)) or Cause("none")
+
+
+def waited_for(run: ledger.Run, judged: Judged, grown: list[Grown], order: list[int], segments: dict[int, str],
+               read: Callable[[int], dict]) -> Cause:
+    """The GPU work a frame held by a wait may have waited for: its own
+    where the header says the engine is not pipelined, else that of the
+    earlier frame whose gpu_span grew most, the nearest on a tie. Work
+    that grew by half the wait's growth or less does not account for it."""
+    if run.header.get("pipelined") is False and "pipelined" not in run.unknown:
+        span = _span_growth(run, judged.frame, judged.neighbours, SPAN["gpu"])
+        works = [] if span is None else [(span[0] - span[1], _gpu_cause(grown, span[0] - span[1]))]
+    else:
+        works = [(e.value - e.median, e.cause) for e in gpu_before(run, judged.frame, order, segments, read)]
+    growth, found = max(works, key=lambda work: work[0], default=(0, None))
+    waited = next(g.growth for g in grown if is_wait(g))
+    return found if _most_of(waited)(growth) else Cause("absent")
+
+
+def common(run: ledger.Run, slow: list[Judged], judged: list[int], order: list[int], segments: dict[int, str],
+           read: Callable[[int], dict]) -> dict:
+    """What the frames `slow` have in common, whatever --top shows: how
+    many each cause holds, over all and per segment, and how many hold
+    each event, beside how many of the frames `judged` do. A frame held
+    by a wait is counted by the GPU work it may have waited for too,
+    since the wait alone does not say what that was."""
+    causes: dict[str, Counter] = {}  # per segment, frames by (cause, what a wait was for or None)
+    for j in sorted(slow, key=lambda j: j.frame):
+        grown = growths(run, j.frame, j.neighbours, read)
+        found = cause(run, j, grown)
+        work = waited_for(run, j, grown, order, segments, read) if found.category == "frame" else None
+        causes.setdefault(segments[j.frame], Counter())[(found, work)] += 1
+    of_all = Counter(segments[number] for number in judged)
+    by_segment = [{"segment": segment, "slow_frames": sum(counts.values()), "judged_frames": of_all[segment],
+                   "causes": _cause_entries(counts)} for segment, counts in causes.items()]
+    by_segment.sort(key=lambda s: (-s["slow_frames"], s["segment"]))
+    on_slow = _event_counts(run, [j.frame for j in slow])
+    on_judged = _event_counts(run, judged)
+    events = [{"name": name, "slow_frames": count, "judged_frames": on_judged[name]}
+              for name, count in sorted(on_slow.items(), key=lambda item: (-item[1], item[0]))]
+    return {"slow_frames": len(slow), "judged_frames": len(judged),
+            "causes": _cause_entries(sum(causes.values(), Counter())), "segments": by_segment, "events": events}
+
+
+def _cause_entries(counts: Counter) -> list[dict]:
+    """Each cause with its frames, and those frames by what a wait was for."""
+    causes, works = Counter(), {}
+    for (found, work), count in counts.items():
+        causes[found] += count
+        works.setdefault(found, Counter())
+        if work is not None:
+            works[found][work] += count
+    return [{**found._asdict(), "frames": count,
+             "waited_for": [{**work._asdict(), "frames": n} for work, n in _ordered(works[found])]}
+            for found, count in _ordered(causes)]
+
+
+def _ordered(counts: Counter) -> list[tuple[Cause, int]]:
+    """Most frames first, ties by label; the kinds that name nothing last."""
+    return sorted(counts.items(), key=lambda item: (item[0].kind in UNEXPLAINED, -item[1], item[0].label()))
+
+
+def _event_counts(run: ledger.Run, numbers: list[int]) -> Counter:
+    return Counter(name for number in numbers for category, name in run.frames[number] if category == "event")
+
+
+def _common_text(shared: dict, where: str) -> list[str]:
+    """The closing sentences, from two slow frames: one has nothing in common."""
+    slow = shared["slow_frames"]
+    if slow < 2:
+        return []
+    sentences = [f"Over the {slow} slow frames{where}, what held more than half of each one's extra time: "
+                 f"{_causes_text(shared['causes'])}."]
+    if not _dominated(shared):
+        sentences.append("No one cause holds most of them.")
+    # A segment with fewer judged frames than the run means there is another to set it apart from.
+    if shared["segments"][0]["judged_frames"] < shared["judged_frames"]:
+        sentences += [f"In {s['segment'] or 'no segment'}, {s['slow_frames']} slow of {s['judged_frames']} judged: "
+                      f"{_causes_text(s['causes'])}." for s in shared["segments"][:TEXT_COMMON]]
+        more = len(shared["segments"]) - TEXT_COMMON
+        if more > 0:
+            sentences.append(f"{run_report.counted(more, 'more segment')} with slow frames in --json.")
+    if shared["events"]:
+        named = [f"{e['name']} on {e['slow_frames']}, against {e['judged_frames']} of all {shared['judged_frames']} "
+                 f"judged{where}" for e in shared["events"][:TEXT_COMMON]]
+        sentences.append(f"Events on those slow frames: {'; '.join(named + _more(shared['events']))}.")
+    return sentences
+
+
+def _dominated(shared: dict) -> bool:
+    """Whether one cause is on over half the slow frames, a GPU cause
+    counted both by itself and as what a wait was for."""
+    frames = Counter()
+    for entry in shared["causes"]:
+        for c in [entry, *entry["waited_for"]]:
+            if c["kind"] not in UNEXPLAINED:
+                frames[(c["kind"], c["category"], c["name"])] += c["frames"]
+    return 2 * max(frames.values(), default=0) > shared["slow_frames"]
+
+
+def _causes_text(causes: list[dict]) -> str:
+    """Up to five causes and how many more; the frames nothing explains
+    are always said, never among the "more" (Vestige)."""
+    named = [_cause_text(c) for c in causes if c["kind"] not in UNEXPLAINED]
+    unexplained = [_cause_text(c) for c in causes if c["kind"] in UNEXPLAINED]
+    return ", ".join(named[:TEXT_COMMON] + _more(named) + unexplained)
+
+
+def _cause_text(entry: dict) -> str:
+    text = f"{Cause(entry['kind'], entry['category'], entry['name']).label()} on {entry['frames']}"
+    if entry.get("waited_for"):
+        text += f" (GPU work it may have waited for: {_causes_text(entry['waited_for'])})"
+    return text
+
+
+def _more(entries: list) -> list[str]:
+    more = len(entries) - TEXT_COMMON
+    return [f"{more} more in --json"] if more > 0 else []
 
 
 def _events(rows: dict) -> list[ledger.Row]:
