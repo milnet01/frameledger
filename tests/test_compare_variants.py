@@ -145,6 +145,15 @@ def test_longest_name_is_allowed(capsys, tmp_path):
     assert code == 0 and variant(out, name)["verdict"] == "pass"
 
 
+def test_a_variant_with_a_named_measure_in_some_runs_is_judged(capsys, tmp_path):
+    """§ 4.16 sets a variant aside only when none of its runs has a named
+    measure: two runs of three make it inconclusive."""
+    files = Files(tmp_path)
+    variants = {"a": side(files, SAME), "b": side(files, [5.0, 5.01, None])}
+    code, out = against_base(capsys, side(files, SAME), variants, "--measure", "gpu/x")
+    assert (code, variant(out, "b")["verdict"]) == (2, "inconclusive")
+
+
 def test_refused_variant(capsys, tmp_path):
     """INV-91: a variant that cannot be compared with the base is
     unjudged, and never hides the others; a command that judged nothing
@@ -313,6 +322,9 @@ def test_inconclusive_variant(capsys, tmp_path):
     assert (code, out["verdict"]) == (2, "inconclusive")
     assert (variant(out, "a")["verdict"], variant(out, "b")["verdict"]) == ("pass", "inconclusive")
     assert any(s.startswith("b is inconclusive: ") for s in out["summary"])
+    # A slower variant fails the command beside an inconclusive one.
+    code, out = against_base(capsys, side(files, SAME), {"a": side(files, SLOWER), "b": unfinished})
+    assert (code, out["verdict"]) == (1, "fail")
 
 
 def test_compare_bad_variant_file(capsys, tmp_path):
@@ -395,6 +407,14 @@ def test_run_under_load_is_named(capsys, tmp_path):
     assert [s for s in out["summary"] if "under load:" in s] == [
         "base-3 was taken under load: load.peak 0.9, above 0.25.",
         "a-3 was taken under load: load.peak 0.9, above 0.25."]
+
+
+@pytest.mark.parametrize("flags_given, code", [((), 0), (("--max-load", "0.1"), 2)])
+def test_a_load_limit_given_reaches_each_variant(capsys, tmp_path, flags_given, code):
+    files = Files(tmp_path)
+    loaded = side(files, SAME[2:], load={"start": 0.0, "end": 0.0, "peak": 0.2})
+    got, out = against_base(capsys, side(files, SAME), {"a": [*side(files, SAME[:2]), *loaded]}, *flags_given)
+    assert (got, variant(out, "a")["verdict"]) == (code, "inconclusive" if code else "pass")
 
 
 def test_left_out_variant_keeps_its_warnings(capsys, tmp_path):

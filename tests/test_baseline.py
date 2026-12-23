@@ -334,3 +334,15 @@ def test_dot_dot_after_a_link_is_the_systems(tmp_path):
     for path in (tmp_path / "top" / "baseline.txt", link / ".." / "own.txt"):  # no top/own.txt
         assert [os.path.samefile(run, tmp_path / "real" / f"kept-{i}.csv")
                 for i, run in enumerate(baseline_reader.read(str(path)), 1)] == [True] * 3
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making a symbolic link needs a privilege there")
+def test_a_linked_baseline_files_runs_start_at_the_links_folder(tmp_path):
+    """§ 4.17: both folders hold runs of the same names."""
+    for folder in ("here", "store"):
+        write_runs(tmp_path / folder, "kept", old(SAME))
+    listed = [f"kept-{i}.csv" for i in (1, 2, 3)]
+    write_baseline(tmp_path / "store" / "v1.txt", listed)
+    (tmp_path / "here" / "current.txt").symlink_to(tmp_path / "store" / "v1.txt")
+    read = baseline_reader.read(str(tmp_path / "here" / "current.txt"))
+    assert all(os.path.samefile(run, tmp_path / "here" / name) for run, name in zip(read, listed, strict=True))

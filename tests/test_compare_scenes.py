@@ -9,6 +9,8 @@ import json
 import weakref
 from pathlib import Path
 
+import pytest
+
 import cli
 import scenes
 from compare_runs import alike
@@ -257,6 +259,29 @@ def test_rank_and_segment(capsys, tmp_path):
     code, out = by_scene(capsys, [files.run("t", tied(2.0, 2.0)) for _ in range(3)],
                          [files.run("t", tied(3.0, 2.9)) for _ in range(3)])
     assert (code, scene(out, "t")["segment"]) == (1, "view:1")
+
+
+def test_a_slower_scene_fails_beside_an_inconclusive_one(capsys, tmp_path):
+    """§ 4.14 step 3: fail comes before inconclusive."""
+    files = Files(tmp_path)
+    unclosed = files.runs("e", [10.0] * 3)
+    text = Path(unclosed[0]).read_text(encoding="utf-8")
+    Path(unclosed[0]).write_text(text.rsplit("# frameledger-close", 1)[0], encoding="utf-8")
+    code, out = by_scene(capsys, [*files.runs("a", [10.0] * 3), *unclosed],
+                         [*files.runs("a", [11.0] * 3), *files.runs("e", [10.0] * 3)])
+    assert [scene(out, name)["verdict"] for name in ("a", "e")] == ["fail", "inconclusive"]
+    assert (code, out["verdict"]) == (1, "fail")
+
+
+@pytest.mark.parametrize("field, peak, flags", [("load", 0.2, ("--max-load", "0.1")),
+                                                ("gpu_busy_pct", 15, ("--max-gpu-busy", "10"))])
+def test_a_load_limit_given_reaches_each_scene(capsys, tmp_path, field, peak, flags):
+    files = Files(tmp_path)
+    loaded = files.runs("a", [10.0], **{field: {"start": 0, "end": 0, "peak": peak}})
+    old, new = files.runs("a", [10.0] * 3), [*files.runs("a", [10.0] * 2), *loaded]
+    assert by_scene(capsys, old, new)[0] == 0
+    code, out = by_scene(capsys, old, new, *flags)
+    assert (code, scene(out, "a")["verdict"]) == (2, "inconclusive")
 
 
 def test_judged_count(capsys, tmp_path):

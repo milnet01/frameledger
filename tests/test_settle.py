@@ -360,6 +360,8 @@ def test_a_set_past_the_most_runs_is_refused(tmp_path):
     comparing.compare([run] * 100, [run] * 3, {}, floors)
     with pytest.raises(ledger.LedgerError, match="--settle takes at most 100 runs a set"):
         comparing.compare([run] * 101, [run] * 3, {}, floors)
+    with pytest.raises(ledger.LedgerError, match="--settle takes at most 100 runs a set"):
+        comparing.compare([run] * 3, [run] * 101, {}, floors)
 
 
 def test_a_baseline_past_the_most_runs_is_refused_before_any_run(capsys, tmp_path):

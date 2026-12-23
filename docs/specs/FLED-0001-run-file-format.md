@@ -2718,7 +2718,8 @@ runs/meadow-3.csv
   In a relative path `/` and `\` both separate folders, on every
   platform, so one file serves Linux and Windows. A `..` is followed
   as the system follows it, so after a link to a folder it names the
-  target's parent (FLED-0090).
+  target's parent (FLED-0090). When the baseline file is itself a link,
+  relative paths start at the link's folder, not the target's.
 - **A path that opens with a slash or a drive letter must be absolute
   on the system reading it**, or the file is refused: `\runs\a.csv`
   or `C:\runs\a.csv` on Linux, `/runs/a.csv` or `C:a.csv` on Windows
@@ -7057,10 +7058,10 @@ it on each release they pin.
 | INV-67 | `tests/test_compare_mem.py::test_mem_sentences`, `test_mem_unmatched_and_unjudged` |
 | INV-68 | `tests/test_pacing.py::test_pacing_figure`, `test_pacing_pairs` |
 | INV-69 | `tests/test_survey.py::test_flag_is_floors` |
-| INV-70 | `tests/test_survey.py::test_rank` |
+| INV-70 | `tests/test_survey.py::test_rank`, `tests/test_survey.py::test_the_rank_is_the_99th_percentiles`, `tests/test_survey.py::test_a_kind_of_100_judged_frames_ranks` |
 | INV-71 | `tests/test_survey.py::test_unjudged_files` |
 | INV-72 | `tests/test_survey.py::test_flag_names_its_frame` |
-| INV-73 | `tests/test_compare_scenes.py::test_scene_is_one_compare` |
+| INV-73 | `tests/test_compare_scenes.py::test_scene_is_one_compare`, `tests/test_compare_scenes.py::test_a_load_limit_given_reaches_each_scene` |
 | INV-74 | `tests/test_compare_scenes.py::test_unjudged_scenes` |
 | INV-75 | `tests/test_compare_scenes.py::test_nothing_judged` |
 | INV-76 | `tests/test_compare_scenes.py::test_rank_and_segment` |
@@ -7072,20 +7073,20 @@ it on each release they pin.
 | INV-82 | `tests/test_compare_load.py::test_peak_is_a_number` |
 | INV-83 | `tests/test_compare_load.py::test_under_load_inconclusive`, `tests/test_compare_load.py::test_load_limit_bounds` |
 | INV-84 | `tests/test_compare_load.py::test_side_differs_warnings` |
-| INV-85 | `tests/test_compare_measure.py::test_measure_keeps_named`, `tests/test_compare_measure.py::test_measure_refused`, `tests/test_compare_measure.py::test_absent_refusal_keeps_runs`, `tests/test_compare_measure.py::test_absent_text`, `tests/test_compare_measure.py::test_by_scene_leaves_out_scenes_without_named`, `tests/test_compare_measure.py::test_by_scene_absent_json_and_unread`, `tests/test_compare_measure.py::test_short_kind_sentence_needs_frame_wall` |
+| INV-85 | `tests/test_compare_measure.py::test_measure_keeps_named`, `tests/test_compare_measure.py::test_measure_refused`, `tests/test_compare_measure.py::test_absent_refusal_keeps_runs`, `tests/test_compare_measure.py::test_absent_text`, `tests/test_compare_measure.py::test_by_scene_leaves_out_scenes_without_named`, `tests/test_compare_measure.py::test_by_scene_absent_json_and_unread`, `tests/test_compare_measure.py::test_short_kind_sentence_needs_frame_wall`, `tests/test_compare_measure.py::test_by_scene_a_named_measure_gone_from_one_side_is_inconclusive` |
 | INV-86 | `tests/test_compare_measure.py::test_per_run_table` |
 | INV-87 | `tests/test_markdown.py::test_markdown_matches_text`, `tests/test_markdown.py::test_tables_line_up`, `tests/test_markdown.py::test_no_width_limit`, `tests/test_markdown.py::test_row_limits_stay` |
 | INV-88 | `tests/test_markdown.py::test_engine_text_is_escaped`, `tests/test_markdown.py::test_line_starts_are_escaped`, `tests/test_markdown.py::test_line_starts_are_escaped_with_no_file`, `tests/test_markdown.py::test_markdown_and_json_refused` |
-| INV-89 | `tests/test_compare_variants.py::test_variant_is_one_compare` |
+| INV-89 | `tests/test_compare_variants.py::test_variant_is_one_compare`, `tests/test_compare_variants.py::test_a_load_limit_given_reaches_each_variant` |
 | INV-90 | `tests/test_compare_variants.py::test_setup_errors` |
-| INV-91 | `tests/test_compare_variants.py::test_refused_variant`, `tests/test_compare_variants.py::test_named_measure_only_a_refused_variant_has`, `tests/test_compare_variants.py::test_compare_bad_variant_file`, `tests/test_compare_variants.py::test_inconclusive_variant`, `tests/test_compare_variants.py::test_every_variant_lacks_the_named_measure` |
+| INV-91 | `tests/test_compare_variants.py::test_refused_variant`, `tests/test_compare_variants.py::test_named_measure_only_a_refused_variant_has`, `tests/test_compare_variants.py::test_compare_bad_variant_file`, `tests/test_compare_variants.py::test_inconclusive_variant`, `tests/test_compare_variants.py::test_every_variant_lacks_the_named_measure`, `tests/test_compare_variants.py::test_a_variant_with_a_named_measure_in_some_runs_is_judged` |
 | INV-92 | `tests/test_compare_variants.py::test_rank`, `tests/test_compare_variants.py::test_rank_measure_is_the_top_level_pass`, `tests/test_compare_variants.py::test_rank_measure_kind_is_chosen_at_that_depth`, `tests/test_compare_variants.py::test_rank_ties_go_by_name`, `tests/test_compare_variants.py::test_rank_measure_in_some_base_runs` |
 | INV-93 | `tests/test_compare_variants.py::test_judged_count`, `tests/test_compare_variants.py::test_set_warnings_name_the_sides`, `tests/test_compare_variants.py::test_override_unused_is_said_once`, `tests/test_compare_variants.py::test_run_under_load_is_named`, `tests/test_compare_variants.py::test_left_out_variant_keeps_its_warnings` |
 | INV-94 | `tests/test_compare_variants.py::test_alternate_variants`, `tests/test_compare_variants.py::test_alternate_variants_warm_up_in_order`, `tests/test_compare_variants.py::test_alternate_variants_setup_errors`, `tests/test_compare_variants.py::test_alternate_variants_bad_file` |
 | INV-95 | `tests/test_alternate.py::test_windows_stop_ends_the_tree`, on Windows only; `tests/test_alternate.py::test_windows_stop_is_never_a_kill`, `tests/test_alternate.py::test_windows_kill_is_no_stop_signal` |
 | INV-96 | `tests/test_release.py::test_header_names_the_release` |
 | INV-97 | `tests/test_check.py::test_header_may_be_padded` |
-| INV-98 | `tests/test_baseline.py::test_baseline_is_the_old_runs`, `tests/test_baseline.py::test_by_scene_and_variants` |
+| INV-98 | `tests/test_baseline.py::test_baseline_is_the_old_runs`, `tests/test_baseline.py::test_by_scene_and_variants`, `tests/test_baseline.py::test_a_linked_baseline_files_runs_start_at_the_links_folder` |
 | INV-99 | `tests/test_baseline.py::test_bad_baseline_files`, `tests/test_baseline.py::test_flag_setup_errors`, `tests/test_baseline.py::test_smallest_set_is_compares` |
 | INV-100 | `tests/test_baseline.py::test_baseline_warnings` |
 | INV-101 | `tests/test_baseline.py::test_alternate_baseline`, `tests/test_baseline.py::test_alternate_baseline_variants`, `tests/test_baseline.py::test_alternate_bad_baseline_runs_nothing` |

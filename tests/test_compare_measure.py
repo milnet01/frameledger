@@ -163,6 +163,16 @@ def test_by_scene_leaves_out_scenes_without_named(capsys, tmp_path, new_water, w
     assert result["result"]["judged"]["scenes"] == 1
 
 
+def test_by_scene_a_named_measure_gone_from_one_side_is_inconclusive(capsys, tmp_path):
+    """§ 4.14: a scene whose named measures are all unmatched, but present
+    in some of its runs, is inconclusive, beside a scene that passes."""
+    old_a, new_a = scene_runs("atrium", 4.0, 4.0)
+    old_h, new_h = scene_runs("hall", 4.0, None)
+    code, result = compare(capsys, tmp_path, old_a + old_h, new_a + new_h, "--by-scene", "--measure", "gpu/w")
+    verdicts = {s["scene"]: s["verdict"] for s in result["result"]["scenes"]}
+    assert (code, verdicts) == (2, {"atrium": "pass", "hall": "inconclusive"})
+
+
 def test_absent_refusal_keeps_runs(capsys, tmp_path):
     """INV-85: a name no run has still gives the runs and the names in JSON."""
     code, result = compare(capsys, tmp_path, *fixture(), "--measure", "gpu/z")

@@ -100,6 +100,26 @@ def test_rank(capsys, tmp_path):
     assert (entry["worst_kind"], entry["worst_segment"], entry["p99_ms"]) == ("view", "view:2", 30.0)
 
 
+def test_the_rank_is_the_99th_percentiles(capsys, tmp_path):
+    """Six frames in two hundred are slow: the 99th percentile reaches them,
+    the median and the 95th do not."""
+    tail = write(tmp_path, "tail.csv", steady(194, 10.0) + steady(6, 40.0))
+    even = write(tmp_path, "even.csv", steady(200, 20.0))
+    _, out = survey(capsys, [even, tail], "--budget-ms", "100")
+    runs = out["result"]["runs"]
+    assert [(Path(r["path"]).name, r["rank"], r["p99_ms"]) for r in runs] == [("tail.csv", 1, 40.0),
+                                                                             ("even.csv", 2, 20.0)]
+    assert runs[0]["kinds"][0]["median_ms"] == 10.0
+
+
+def test_a_kind_of_100_judged_frames_ranks(capsys, tmp_path):
+    enough = write(tmp_path, "enough.csv", steady(100, 10.0))
+    short = write(tmp_path, "short.csv", steady(99, 10.0))
+    _, out = survey(capsys, [short, enough], "--budget-ms", "100")
+    assert [(Path(r["path"]).name, r["rank"]) for r in out["result"]["runs"]] == [("enough.csv", 1),
+                                                                                  ("short.csv", None)]
+
+
 def test_unjudged_files(capsys, tmp_path):
     """INV-71: a broken file is listed as unjudged and the others are
     judged; exit 2, or 1 with a flagged run, or 0 when all are clean."""
@@ -123,7 +143,9 @@ def test_unjudged_files(capsys, tmp_path):
 def test_flag_names_its_frame(capsys, tmp_path):
     """INV-72: a flag set by a kind too short to rank names that frame,
     and the text says floor's per-second check was not run."""
-    frames = steady(200, 10.0) + steady(20, 10.0, "load:1") + steady(1, 80.0, "load:1") + steady(19, 10.0, "load:1")
+    # A smaller frame over budget comes first: the flag names the slowest.
+    frames = steady(100, 10.0) + steady(1, 20.0) + steady(99, 10.0)
+    frames += steady(20, 10.0, "load:1") + steady(1, 80.0, "load:1") + steady(19, 10.0, "load:1")
     path = write(tmp_path, "maps-with-a-long-name-" + "x" * 80 + "-e1m2.csv", frames)
     code, out = survey(capsys, [path], "--fps", "60")
     entry = out["result"]["runs"][0]
