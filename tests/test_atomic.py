@@ -16,13 +16,33 @@ def test_the_text_is_on_disk_before_it_takes_its_name(tmp_path, monkeypatch, ove
     target = tmp_path / "out.txt"
     synced = []
 
+    sizes = []
+
     def fsync(handle):
         synced.append(target.exists())
+        sizes.append(os.fstat(handle).st_size)
 
     monkeypatch.setattr(os, "fsync", fsync)
     atomic.write(str(target), "text", overwrite=overwrite)
+    assert sizes[0] == len("text")  # flushed, so the sync had the whole text to put on disk
     assert target.read_text(encoding="utf-8") == "text"
     assert synced == ([False, True] if os.name == "posix" else [False])
+
+
+def test_without_hard_links_a_file_there_is_still_kept(tmp_path, monkeypatch):
+    """§ 4.18: a file system with no hard links gets a rename, after one
+    more look for a file that appeared meanwhile."""
+    def no_links(source, link_name):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    monkeypatch.setattr(os, "link", no_links)
+    target = tmp_path / "out.txt"
+    atomic.write(str(target), "first")
+    assert target.read_text(encoding="utf-8") == "first"
+    with pytest.raises(atomic.Exists):
+        atomic.write(str(target), "second")
+    assert target.read_text(encoding="utf-8") == "first"
+    assert [path.name for path in tmp_path.iterdir()] == ["out.txt"]
 
 
 def failing_folder_sync(monkeypatch, code):

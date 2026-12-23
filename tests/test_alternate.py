@@ -103,6 +103,25 @@ def test_setup_errors_run_nothing(tmp_path, case):
         assert existing.read_bytes() == b"keep me\r\n"
 
 
+def test_a_failed_warmup_stops_the_rest(tmp_path):
+    """§ 4.15: a warm-up fails as any run does."""
+    bench = Bench(tmp_path)
+    done = analyser(bench.args("--json", "--warmup", "1"), env={"FAKE_ENGINE": "new-warmup-1=exit4"})
+    assert done.returncode == 3, done.stderr
+    stopped = json.loads(done.stdout)["result"]["stopped"]
+    assert (stopped["run"], stopped["finished"]) == ("new-warmup-1", ["old-warmup-1"])
+    assert bench.order() == ["old", "new"]
+
+
+@pytest.mark.parametrize("status", [0, 4])
+def test_a_folder_at_the_runs_path_is_left_alone(tmp_path, status):
+    """§ 4.15: it is not a run file the failed run wrote, so no delete is tried."""
+    planned = alternate.plan(str(tmp_path), ["old"], 1, 0)
+    stopped = alternate.run_all({"old": f"mkdir {{run}} && exit {status}"}, planned)
+    assert stopped is not None and "could not be deleted" not in stopped["reason"], stopped
+    assert (tmp_path / "old-1.csv").is_dir()
+
+
 @pytest.mark.parametrize("mode", ["exit4", "nofile"])
 def test_failed_run_stops(tmp_path, mode):
     """INV-80: a failing run stops the rest; only finished runs' files remain."""
@@ -349,8 +368,8 @@ def test_windows_stop_ends_the_tree(tmp_path, mode):
                                env={**os.environ, "FAKE_ENGINE": f"new-2={mode}"})
     engine = engine_pid(bench)
     time.sleep(0.5)  # let the engine reach its sleep
+    sent = time.monotonic()  # before the signal, so a pause after it cannot shorten the time taken
     process.send_signal(signal.CTRL_BREAK_EVENT)
-    sent = time.monotonic()
     stdout, _ = process.communicate(timeout=60)
     took = time.monotonic() - sent
     assert process.returncode == 3
@@ -509,6 +528,7 @@ def test_a_stop_as_the_last_run_exits_fails_it(tmp_path, monkeypatch, sigterm_ca
     planned = alternate.plan(str(tmp_path), ["old"], 1, 0)
     stopped = alternate.run_all({"old": "echo x > {run}"}, planned)
     assert stopped is not None and stopped["run"] == "old-1" and "SIGTERM" in stopped["reason"]
+    assert stopped["exit_code"] is None
     assert list(tmp_path.iterdir()) == []  # its file is deleted, as a stopped run's is
 
 
@@ -531,6 +551,7 @@ def test_a_stop_as_the_command_exits_is_named_first(tmp_path, monkeypatch, comma
     monkeypatch.setattr(alternate, "_wait", wait_then_stop)
     stopped = alternate.run_all({"old": command}, alternate.plan(str(tmp_path), ["old"], 1, 0))
     assert stopped is not None and stopped["reason"].startswith("alternate was stopped by SIGTERM"), stopped
+    assert stopped["exit_code"] is None
     assert (also in stopped["reason"]) if also else ("exited" not in stopped["reason"])
 
 

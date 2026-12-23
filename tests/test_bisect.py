@@ -99,7 +99,10 @@ def test_reference_midpoint(capsys, tmp_path):
                                               "floor": 0.3}
     # The good centre is 10.000; a midpoint of means (11.083) or of the six
     # runs pooled (11.300) would call 11.001 good.
-    assert references(capsys, tmp_path, [9.9, 10.0, 10.6], bad, tested=[11.001])[0] == 1
+    code, result = references(capsys, tmp_path, [9.9, 10.0, 10.6], bad, tested=[11.001])
+    assert code == 1
+    assert result["result"]["references"] == {"good_centre": 10.0, "bad_centre": 12.0, "spread": 0.7,
+                                              "floor": 0.3}  # all in ms
 
 
 def test_huge_min_pct_stops(capsys, tmp_path):
@@ -215,6 +218,8 @@ def stop_args(tmp_path, *flags):
      "--kind view:1 is a segment; --segment view:1 judges one segment"),
     (["--measure", "gpu/opaque", "--segment", "view:", "--bad-above", "10"],
      "--segment view: must be KIND:ID, such as view:2"),
+    (["--measure", "gpu/opaque", "--segment", ":2", "--bad-above", "10"], "--segment :2 must be KIND:ID"),
+    (["--measure", "gpu/opaque", "--segment", "view", "--bad-above", "10"], "--segment view must be KIND:ID"),
     ([*OPAQUE, "--bad-above", "10", "extra.csv"], "unrecognized arguments: extra.csv"),
 ])
 def test_stop_codes(capsys, tmp_path, flags, words):
@@ -284,6 +289,8 @@ def test_reference_refusal(capsys, tmp_path):
     good, bad = [10.0] * 3, [12.0] * 3
     code, result = references(capsys, tmp_path, good[:2], bad, "--dry-run", "11")
     assert code == 128 and "The good references are 2 runs" in result["summary"][0]
+    code, result = references(capsys, tmp_path, good, bad[:2], "--dry-run", "11")
+    assert code == 128 and "The bad references are 2 runs" in result["summary"][0]
     code, result = references(capsys, tmp_path, good, [run_text([("view:1", rows(12.0))] * 120, dropped=1)] * 3,
                               "--dry-run", "11")
     assert code == 128  # in floor's and budget's words (floor_check.incomplete)
@@ -646,6 +653,7 @@ def test_file_lists(capsys, tmp_path):
     result = json.loads(capsys.readouterr().out)
     assert code == 1
     assert [r["name"] for r in result["result"]["runs"]][-2:] == ["bad-4", "tested-1"]
+    assert [r["value"] for r in result["result"]["runs"]] == [10, 10, 10, 12, 12, 12, 11.5, 11.5]
     assert cli.main(["bisect", str(tested), *OPAQUE, "--bad-above", "10"]) == 128
     assert f"unrecognized arguments: {tested}" in capsys.readouterr().err
     code, result = bisect(capsys, tmp_path, [""], *OPAQUE, "--bad-above", "10")

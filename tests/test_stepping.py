@@ -340,6 +340,16 @@ def test_a_header_that_disagrees_is_refused(capsys, tmp_path, varies, last, word
     assert words in out["summary"][0]
 
 
+def test_a_field_only_the_later_steps_hold_is_refused(capsys, tmp_path):
+    """The first step lacking it is as much a disagreement as the last."""
+    files = Files(tmp_path)
+    steps = {"1": step(files, near(5.0))}
+    steps.update({str(n): step(files, near(5.0), frames_in_flight=n) for n in (2, 3)})
+    code, out = stepped(capsys, "frames_in_flight", steps, *GPU)
+    assert (code, out["result"]) == (3, {}), out
+    assert "frames_in_flight_2-1's header holds frames_in_flight, unlike the runs' before it" in out["summary"][0]
+
+
 def test_a_long_header_value_can_be_named(capsys, tmp_path):
     """INV-173: two thirds as a double writes it, against the nine places
     --step takes."""
