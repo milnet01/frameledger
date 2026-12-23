@@ -58,16 +58,22 @@ def write(path: str, text: str, overwrite: bool = False) -> None:
 def _link(temporary: str, path: str) -> None:
     """Put `temporary` at `path`, never over a file there: a link fails
     if `path` appeared meanwhile, where a rename would overwrite it. A
-    file system with no hard links falls back to a rename after one more
-    look."""
+    file system with no hard links claims the name with an empty file,
+    which fails the same way, and renames over that."""
     try:
         os.link(temporary, path)
     except FileExistsError:
         raise Exists(path) from None
     except OSError:
-        if os.path.lexists(path):
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
             raise Exists(path) from None
-        os.replace(temporary, path)
+        try:
+            os.replace(temporary, path)
+        except OSError:
+            os.unlink(path)  # the claim
+            raise
 
 
 # What a file system says when it cannot sync a folder at all, or when the

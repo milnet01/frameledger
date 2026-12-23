@@ -1289,7 +1289,7 @@ FLED-0008 builds this (S4, S5's refusal half, S16). Reviewed by the
 three engines 2026-10-26; their changes are folded in.
 
 ```
-compare --old FILE… --new FILE… [--by-scene] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99]]… [--warmup-s S] [--all-frames]
+compare --old FILE… --new FILE… [--by-scene] [--override FIELD=REASON]… [--min-ms M] [--min-mb M] [--min-pct P] [--settle] [--max-load L] [--max-gpu-busy P] [--measure CATEGORY/NAME[:median|:p99|:min]]… [--warmup-s S] [--all-frames]
 ```
 
 `--by-scene` judges each scene apart, § 4.14. `--base` and
@@ -2409,10 +2409,14 @@ last run's included. A signal already ignored stays ignored: under
   Ctrl-C and Ctrl-Break stop it, as SIGINT does. It passes a stop on
   as a Ctrl-Break to the command's group; the kill below is
   `taskkill /T /F`, which ends `cmd.exe` and every process it started
-  (Vestige). When `taskkill` cannot be run, as when it is not on the
-  path or the system is out of processes, only `cmd.exe` is ended, and
+  (Vestige). When `taskkill` cannot be run, as when it is not
+  there or the system is out of processes, only `cmd.exe` is ended, and
   the reason ends "; taskkill could not be run (CAUSE), so only cmd.exe
-  was ended, and what it started may still be running". Both reach a process only while `cmd.exe` still runs, so
+  was ended, and what it started may still be running". When it runs
+  but ends with an error, as for a process running as administrator,
+  the reason ends "; taskkill ended with code CODE, so what the command
+  started may still be running"; code 128, nothing found to end, is no
+  error. `taskkill` is the one in the system's folder. Both reach a process only while `cmd.exe` still runs, so
   on Windows a process left behind by a command that has exited is
   neither checked for nor ended. A windowed engine never receives a
   Ctrl-Break, and none can be sent when `alternate` has no console (a
@@ -5234,6 +5238,7 @@ breaks.
   *Test:* `tests/test_alternate.py::test_windows_stop_ends_the_tree`,
   run on Windows only; `tests/test_alternate.py::test_windows_stop_is_never_a_kill`,
   `tests/test_alternate.py::test_windows_kill_without_taskkill_ends_cmd`,
+  `tests/test_alternate.py::test_a_windows_kill_that_failed_is_said`,
   `tests/test_alternate.py::test_windows_kill_is_no_stop_signal`.
   *Breaks when:* the stop is not passed on, so the engine that ends
   on Ctrl-Break lasts until the kill; or the kill ends `cmd.exe`
@@ -7082,7 +7087,7 @@ it on each release they pin.
 | INV-92 | `tests/test_compare_variants.py::test_rank`, `tests/test_compare_variants.py::test_rank_measure_is_the_top_level_pass`, `tests/test_compare_variants.py::test_rank_measure_kind_is_chosen_at_that_depth`, `tests/test_compare_variants.py::test_rank_ties_go_by_name`, `tests/test_compare_variants.py::test_rank_measure_in_some_base_runs` |
 | INV-93 | `tests/test_compare_variants.py::test_judged_count`, `tests/test_compare_variants.py::test_set_warnings_name_the_sides`, `tests/test_compare_variants.py::test_override_unused_is_said_once`, `tests/test_compare_variants.py::test_run_under_load_is_named`, `tests/test_compare_variants.py::test_left_out_variant_keeps_its_warnings` |
 | INV-94 | `tests/test_compare_variants.py::test_alternate_variants`, `tests/test_compare_variants.py::test_alternate_variants_warm_up_in_order`, `tests/test_compare_variants.py::test_alternate_variants_setup_errors`, `tests/test_compare_variants.py::test_alternate_variants_bad_file` |
-| INV-95 | `tests/test_alternate.py::test_windows_stop_ends_the_tree`, on Windows only; `tests/test_alternate.py::test_windows_stop_is_never_a_kill`, `tests/test_alternate.py::test_windows_kill_is_no_stop_signal` |
+| INV-95 | `tests/test_alternate.py::test_windows_stop_ends_the_tree`, on Windows only; `tests/test_alternate.py::test_windows_stop_is_never_a_kill`, `tests/test_alternate.py::test_windows_kill_is_no_stop_signal`, `tests/test_alternate.py::test_a_windows_kill_that_failed_is_said` |
 | INV-96 | `tests/test_release.py::test_header_names_the_release` |
 | INV-97 | `tests/test_check.py::test_header_may_be_padded` |
 | INV-98 | `tests/test_baseline.py::test_baseline_is_the_old_runs`, `tests/test_baseline.py::test_by_scene_and_variants` |
@@ -7183,6 +7188,7 @@ it on each release they pin.
 | 4.10, the percent floor of a centre below 0 | `tests/test_compare.py::test_a_negative_centre_has_the_same_floor` |
 | 4.11, a Python too old | `tests/test_cli.py::test_an_older_python_is_told_so` |
 | 4.11 and 4.12, `under_load` | `tests/test_bisect.py::test_a_tested_run_under_load_is_named`, `tests/test_budget.py::test_a_run_under_load_warns` |
+| 4.18, a file made during an import, with no hard links | `tests/test_atomic.py::test_without_hard_links_a_file_made_meanwhile_is_kept`, `tests/test_atomic.py::test_a_failed_rename_leaves_no_claim` |
 | 4.14, a scene that cannot be compared hides no other | `tests/test_compare_scenes.py::test_one_scene_that_cannot_be_compared_hides_no_other`, `tests/test_compare_scenes.py::test_an_unjudged_scene_keeps_the_names_it_has` |
 | 4.7, a stop among the last shown frames | `tests/test_shown.py::test_a_stop_among_the_last_shown_frames_is_seen`, `tests/test_shown.py::test_a_first_generated_frame_with_neither_row` |
 | 4.20, a generated interval of zero or less | `tests/test_shown.py::test_a_generated_interval_of_zero_stops_the_floor` |

@@ -242,6 +242,16 @@ def _signal_group(process: subprocess.Popen, signum: int | None) -> str:
     return ""
 
 
+TASKKILL_FOUND_NONE = 128  # its exit code when the process has already ended
+
+
+def _taskkill() -> str:
+    """The system's own, by its whole path: a bare name would find one in
+    the current folder first."""
+    root = os.environ.get("SystemRoot")
+    return os.path.join(root, "System32", "taskkill.exe") if root else "taskkill"
+
+
 def _signal_windows_tree(process: subprocess.Popen, signum: int | None) -> str:
     """Windows has no signals to send a group (Vestige's review). A stop
     becomes CTRL_BREAK_EVENT, which reaches every process in the command's
@@ -257,13 +267,15 @@ def _signal_windows_tree(process: subprocess.Popen, signum: int | None) -> str:
         return ""
     if signum is KILL:
         try:
-            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            code = subprocess.run([_taskkill(), "/PID", str(process.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, check=False).returncode
         except OSError as error:
             with contextlib.suppress(OSError):  # cmd.exe may have ended meanwhile
                 process.kill()
             return (f"; taskkill could not be run ({_cause(error)}), so only cmd.exe was ended, "
                     "and what it started may still be running")
+        if code not in (0, TASKKILL_FOUND_NONE):  # such as a process running as administrator
+            return f"; taskkill ended with code {code}, so what the command started may still be running"
         return ""
     try:
         process.send_signal(signal.CTRL_BREAK_EVENT)
