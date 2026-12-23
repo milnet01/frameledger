@@ -670,7 +670,8 @@ def extra_value(run: Run, name: str) -> object:
     double, read as infinity, and any nesting json.loads can follow."""
     value = run.header.get("extra", {}).get(name.removeprefix("extra."))
     try:
-        unusable = _holds(value, lambda item: isinstance(item, (int, float)) and not _is_number(item))
+        unusable = _holds(value, lambda item: isinstance(item, (int, float)) and not isinstance(item, bool)
+                          and not _is_number(item))
     except RecursionError:
         unusable = True
     if unusable:

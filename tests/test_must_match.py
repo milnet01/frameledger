@@ -154,3 +154,10 @@ def test_the_good_names_beside_a_bad_one_are_still_checked(capsys, tmp_path):
     code, result = compare(capsys, tmp_path, *sets(
         dict(must_match=[{"key": 1}, "scene ", "extra.timing"], extra={"timing": 1}), dict(extra={"timing": 2})))
     assert code == 3 and list(refused(result)) == ["extra.timing"]
+
+
+@pytest.mark.parametrize("value", [True, False, {"on": True, "dials": [1, False]}])
+def test_a_named_key_holding_true_or_false_matches_itself(capsys, tmp_path, value):
+    header = dict(must_match=TIMING, extra={"timing": value})
+    code, result = compare(capsys, tmp_path, *sets(header, header))
+    assert (code, result["verdict"]) == (0, "pass"), result["summary"]
