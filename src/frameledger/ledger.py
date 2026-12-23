@@ -13,10 +13,12 @@ file's first line (a baseline or budget file).
 from __future__ import annotations
 
 import csv
+import io
 import json
 import math
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from fractions import Fraction
@@ -129,7 +131,10 @@ MISSING = "is missing"
 NO_WALL = "has no frame/wall row"
 
 
-@dataclass(frozen=True, slots=True)  # slots: a run holds one per row, and compare holds several runs
+# A run holds one per row, and compare holds several runs, so slots, and not
+# frozen, which more than triples the time to build one. Never assign to a
+# field: generated.py shares a frame's rows between two runs, so use replace.
+@dataclass(slots=True)
 class Row:
     segment: str
     frame: int
@@ -205,28 +210,27 @@ def read_bytes(data: bytes, path: str) -> Run:
     if data.startswith(GZIP_MAGIC):  # refused whole, its lines unread (FLED-0074)
         reader.breach(1, "header", GZIPPED)
         return reader.run
-    lines = raw_lines(data)
-    for number, raw in enumerate(lines, start=1):
+    number = 0
+    for number, raw in enumerate(raw_lines(data), start=1):
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
             reader.breach(number, "encoding", NOT_UTF8)
             continue
         reader.line(number, text)
-    reader.finish(len(lines))
+    reader.finish(number)
     return reader.run
 
 
-def raw_lines(data: bytes) -> list[bytes]:
+def raw_lines(data: bytes) -> Iterator[bytes]:
     """A text file's lines, undecoded: a byte-order mark at the start
     skipped (some Windows editors add one), and each line's LF or CRLF
     taken off. A final line ending ends the last line; it does not start
     an empty one. read_bytes takes these, not text_lines, because a run
-    file's line that is not UTF-8 is a breach to list, not an error."""
-    lines = data.removeprefix(BOM).split(b"\n")
-    if lines[-1] == b"":
-        lines.pop()
-    return [line.removesuffix(b"\r") for line in lines]
+    file's line that is not UTF-8 is a breach to list, not an error.
+    One at a time: a list of a big run's lines outweighs the file."""
+    for line in io.BytesIO(data.removeprefix(BOM)):
+        yield line.removesuffix(b"\n").removesuffix(b"\r")
 
 
 def text_lines(data: bytes, path: str, replace: bool = False) -> list[str]:
@@ -265,9 +269,36 @@ def keyword_header(texts: list[str], path: str, keyword: str, schema: int) -> di
     return header
 
 
+class _Kind(NamedTuple):
+    """What every row of one category, name and depth shares."""
+
+    key: tuple[str, str]  # (category, name), one copy for all its rows
+    depth: int
+    lowest: int  # the values, in thousandths, that break no rule and give no warning
+    highest: int
+
+
+def _kind(category: str, name: str, depth: str) -> _Kind:
+    """The _Kind of a row whose category, name and depth break no rule. Its
+    lowest and highest are _read_row's rules on a value: change both together."""
+    lowest, highest = 1 - VALUE_LIMIT, VALUE_LIMIT - 1
+    if (category, name) == ("frame", "wall"):
+        lowest = 1
+    elif (category, name) == ("event", "generated"):
+        lowest = highest = 1000
+    elif category in SIGNED_CATEGORIES:
+        lowest = 0
+    return _Kind((category, name), int(depth), lowest, highest)
+
+
 class _Reader:
     """One pass over the lines: header, optional static line, column line,
-    rows in any order, then the close line."""
+    rows in any order, then the close line.
+
+    A run repeats a few kinds of row in a few segments, so a row whose
+    kind and segment an earlier row proved goes to _usual_row, which checks
+    only what is left. It turns away a row with anything to say about it;
+    _read_row, which holds every rule and message, reads that one."""
 
     def __init__(self, run: Run):
         self.run = run
@@ -277,6 +308,15 @@ class _Reader:
         # row_notice's (code, rule): where its first notice is in run.notices,
         # which holds while notices are only appended, as they are while reading.
         self.first_index: dict[tuple[str, str | None], int] = {}
+        # What _usual_row takes as proved, filled by _read_row. While kinds is
+        # empty it takes no row: before the first row, and after the close line.
+        self.kinds: dict[str, _Kind] = {}  # by the row's own text, "category,name,depth"
+        self.segments: dict[str, str] = {}  # each segment, to its one shared copy
+        # The last frame _usual_row read: its text, its number and its rows.
+        # None, not "": a row's frame may be empty, which is a breach.
+        self.frame_text: str | None = None
+        self.frame = 0
+        self.frame_rows: dict[tuple[str, str], Row] = {}
 
     def breach(self, line: int, rule: str, message: str) -> None:
         self.run.breaches.append(Breach(line, rule, message))
@@ -296,6 +336,8 @@ class _Reader:
             self.run.notices[index] = replace(self.run.notices[index], count=self.run.notices[index].count + 1)
 
     def line(self, number: int, text: str) -> None:
+        if self.kinds and self._usual_row(number, text):
+            return
         if self.close_line:
             self.breach(number, "close", "a line follows the close line, which must come last")
             return
@@ -408,6 +450,7 @@ class _Reader:
 
     def close(self, number: int, text: str) -> None:
         self.close_line = number
+        self.kinds = {}
         close = self.json_object(number, "close", text)
         if close is None:
             return
@@ -419,6 +462,33 @@ class _Reader:
         if close["rows_dropped"]:
             self.notice("rows_dropped", f"the writer dropped {close['rows_dropped']} rows because its "
                         "buffer was full", number)
+
+    def _usual_row(self, number: int, text: str) -> bool:
+        """Read a row that breaks no rule and gives no warning, and whose
+        kind and segment are proved. False, the run unchanged, for any
+        other line. No quote gets past: the row that proved the kind held
+        none, its run_id included, and the frame and value are digits."""
+        parts = text.split(",", 3)
+        if len(parts) != 4:
+            return False
+        run_id, segment, frame, rest = parts
+        kind_text, _, value = rest.rpartition(",")
+        kind, segment = self.kinds.get(kind_text), self.segments.get(segment)
+        if kind is None or segment is None or run_id != self.run_id or not VALUE_RE.fullmatch(value):
+            return False
+        key, depth, lowest, highest = kind
+        thousandths = int(value.replace(".", ""))
+        if not lowest <= thousandths <= highest:
+            return False
+        if frame != self.frame_text:
+            if not COUNT_RE.fullmatch(frame):
+                return False
+            self.frame_text, self.frame = frame, int(frame)
+            self.frame_rows = self.run.frames.setdefault(self.frame, {})
+        if key in self.frame_rows:
+            return False
+        self.frame_rows[key] = Row(segment, self.frame, key[0], key[1], depth, thousandths, number)
+        return True
 
     def row(self, number: int, text: str) -> None:
         """Read one row line. A bad quote is forgiven only on a row that
@@ -447,16 +517,25 @@ class _Reader:
             self.breach(number, *problem)
             return
         # Interned, every row of a kind shares one copy of each string.
-        category, name = sys.intern(category), sys.intern(name)
-        row = Row(sys.intern(segment), int(frame), category, name, int(depth), thousandths, number)
+        category, name, segment = sys.intern(category), sys.intern(name), sys.intern(segment)
+        kind = _kind(category, name, depth)
+        row = Row(segment, int(frame), category, name, kind.depth, thousandths, number)
         rows = self.run.frames.setdefault(row.frame, {})
-        key = (category, name)
+        key = kind.key
+        if '"' not in text:
+            if category != "frame" or name in FRAME_NAMES:  # any other warns on every row
+                self.kinds[f"{category},{name},{depth}"] = kind
+            if not CONTROL_RE.search(segment):  # one with a control character warns on every row
+                self.segments[segment] = segment
         if key in rows:
             self.breach(number, "duplicate", f"frame {row.frame} already has a {category}/{name} row, "
                         f"on line {rows[key].line}")
             return
         rows[key] = row
         breaches = len(self.run.breaches)
+        # From here, a rule on the value is also _kind's lowest or highest, and
+        # one that speaks on every row of a kind or segment keeps it from being
+        # proved above: _usual_row reads a proved row past these.
         if category == "frame" and name not in FRAME_NAMES:
             self.row_notice("unknown_frame_name", f"'frame/{name}' is not a frame measure this format "
                             "defines", number)

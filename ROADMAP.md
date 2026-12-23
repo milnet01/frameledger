@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=147 -->
+<!-- ants-roadmap-id-high-water: FLED=159 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3339,9 +3339,17 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: fix.
   Source: doom-ants-files-2026-12-15.
 
-- 📋 [FLED-0140] **Read big runs faster and in less memory.**
+- ✅ [FLED-0140] **Read big runs faster and in less memory.**
   Measured 2026-12-17 (load average 2.7, so rough): 50,000-frame runs, 8.8 MB each. report 1.7 s, 136 MB; compare of three against three 9.4 s, 524 MB peak. cProfile: about 80% of compare's time is reading rows (ledger._read_row, _field_problem's per-field regex). Memory is one object per row, about ten times the file size. Kept exact: every check a row passes today, and every verdict. Refute: rerun perf numbers on an idle machine.
   2026-12-22: planned; measured, and nothing it waits on.
+  2026-12-23: shipped. A row whose kind and segment an earlier row proved
+  is checked on its frame and value alone; any row with something to say
+  about it still goes through every rule. Lines are read one at a time.
+  Old and new readers gave the same rows, breaches and warnings on every
+  broken or altered file tried, and the same command output byte for byte.
+  Counted in instructions, since the machine was busy: check does under
+  half the work it did and compare about half; compare's peak memory is
+  about a quarter lower. What compare still holds is FLED-0116.
   **Layman:** Long runs load in a fraction of the time and memory, with the same answers.
   Kind: perf.
   Source: frameledger-2026-12-17.
@@ -3375,6 +3383,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
 - 💭 [FLED-0051] **Trends across many commits.**
   Show how a measure moved across a range of commits, from runs the
   engine keeps. The analyser stays stateless.
+  2026-12-23, competitor research: Apache Otava finds lasting shifts in a
+  noisy history (https://github.com/apache/otava). The same idea here would
+  name the commit where a measure moved and stayed, not only draw the line.
   **Layman:** See how a game's speed changed over many versions.
   Kind: feature.
   Source: engine-answers-2026-11-10.
@@ -3413,6 +3424,9 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   2026-11-10, engines: later from all three.
   2026-11-17: moved from 0.5.0, which shipped without it, to After 1.0;
   no engine needs it now (owner).
+  2026-12-23, competitor research: GameBench shows one plain figure of this
+  kind, the share of the session within 20 percent of the median FPS
+  (https://docs.gamebench.net/docs/web-dashboard/session-detail/summary/).
   **Layman:** Measures how much of the playing time felt slow, which counts long stutters fairly.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3523,6 +3537,12 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   report and compare figure, never in floor's verdict unless named; UT
   Ants' answer stands, k set per call. Order: after FLED-0056 and
   FLED-0132's design. Release not chosen.
+  2026-12-23, competitor research: a published multiplier now exists.
+  GameBench counts a jank when a frame is over twice the mean of the three
+  before it and over about 83 ms; a big jank, over about 125 ms
+  (https://docs.gamebench.net/docs/studio-pro-desktop/fps-janks/). Its
+  fixed limits suit 24 FPS video, not a 60 fps game; explain already uses
+  1.5 times the local median (FLED-0134).
   **Layman:** Counts sudden stutters: frames much slower than the frames around them.
   Kind: feature.
   Source: competitor-research-2026-11-10.
@@ -3854,3 +3874,124 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   **Layman:** Reports with odd characters in a name still fit the screen.
   Kind: fix.
   Source: frameledger-2026-12-22.
+
+- 💭 [FLED-0148] **explain says what the slow frames have in common.**
+  explain names what grew on each slow frame, one frame at a time.
+  Add a closing count over every slow frame judged, not only the ten
+  shown: "gpu/shadows grew most on 31 of 40; event/asset_load was on 12".
+  One pass behind most hitches is then seen without reading each line.
+  Builds on FLED-0134.
+  **Layman:** Instead of reading ten slow frames one by one, you are told which part of the game causes most of the stutters.
+  Kind: feature.
+  Source: claude-suggestion-2026-12-23.
+
+- 💭 [FLED-0149] **compare says the smallest change it could have seen.**
+  A pass means "no change larger than the runs' own scatter", but the
+  result does not give that size. Print it per measure, worked out by
+  § 4.10's own rule: "a slowdown under 0.4 ms would not show in these
+  runs". It never decides a verdict. FLED-0054 is the other half: how many
+  more runs a noisy compare needs.
+  **Layman:** When a comparison says nothing got slower, it also says how small a slowdown it could have missed.
+  Kind: feature.
+  Source: claude-suggestion-2026-12-23.
+
+- 💭 [FLED-0150] **Warn when a memory measure climbs through the whole run.**
+  A leak shows as a mem row that keeps rising, which a median hides.
+  report or check --strict could compare the row's level across the run's
+  stretches and warn when each is above the last by more than --min-mb.
+  Loading and streaming also raise memory, so the rule and its limits need
+  the engines' real runs before it is planned.
+  **Layman:** Spots a possible memory leak: memory use that keeps growing while the game runs.
+  Kind: feature.
+  Source: claude-suggestion-2026-12-23.
+
+- 💭 [FLED-0151] **Warn when a run gets slower from its start to its end.**
+  A machine that heats up slows through a run, and one median hides it.
+  Compare the first and last stretches of the same segment, where the
+  workload repeats, and warn above the usual floors. The header's throttled
+  and temperature fields say it only where an engine writes them. Not
+  judged where no segment is seen twice: a changing scene is not a drift.
+  **Layman:** Notices when the computer slowed down during a test, for example from heat, so the result is not blamed on the game.
+  Kind: feature.
+  Source: claude-suggestion-2026-12-23.
+
+- 💭 [FLED-0152] **Read a gzip-compressed run file directly.**
+  FLED-0074 shipped the plain refusal only and left reading a .gz for
+  after 1.0, with no open item to hold it. Vestige's runs were 29 MB, or
+  2.2 MB gzipped, so a baseline's runs are too big to commit. The standard
+  library reads gzip. A limit on the unpacked size is needed, since a small
+  file can unpack to a huge one.
+  **Layman:** Keep reference runs compressed beside the code and use them without unpacking them first.
+  Kind: feature.
+  Source: FLED-0074, tracked again 2026-12-23.
+
+- 💭 [FLED-0153] **compare and report can judge only part of a run.**
+  floor, budget and explain leave out a warm-up; compare and report take
+  every frame. Let them leave out a warm-up or judge a range of time, the
+  same range on every run, named in the result. Tracy's users asked for the same in
+  its trace compare (https://github.com/wolfpld/tracy/issues/554).
+  The default stays every frame, so no verdict changes unasked.
+  **Layman:** Leave the loading screen or the first seconds out of a comparison without editing the files.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0154] **Export one line per frame as CSV, for a spreadsheet.**
+  A run file holds one line per measure; a spreadsheet wants one line per
+  frame with a column per measure. Unity's Profile Analyzer exports such
+  CSV files
+  (https://docs.unity3d.com/Packages/com.unity.performance.profile-analyzer@1.4/manual/export-data.html).
+  Leave out generated frames as every command does. Escape any cell a
+  spreadsheet would run as a formula.
+  **Layman:** Open a run in Excel or LibreOffice with one row per frame, to make your own charts.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0155] **Export a run for the Perfetto trace viewer.**
+  Perfetto opens Chrome JSON traces in a browser
+  (https://perfetto.dev/docs/getting-started/other-formats). Write each
+  measure as a counter over the run's timeline, with segments and events
+  marked. Not as nested pass bars: a run file holds how long a pass took,
+  never when it started, so bars would show an invented order.
+  **Layman:** Look at a run on a zoomable timeline in a free viewer, with every measure drawn over time.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0156] **Record power use, and report frames per watt.**
+  NVIDIA FrameView logs performance per watt
+  (https://www.nvidia.com/en-us/geforce/news/nvidia-frameview-power-and-performance-benchmarking-app-download/).
+  An optional header field, or a per-frame row, for the graphics card's
+  power, and one figure in report. It is a format change, so the engines
+  decide whether they would write it.
+  **Layman:** Shows how much electricity the game needs for its speed, which matters on laptops and handhelds.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0157] **Record the delay from input to screen.**
+  PresentMon measures it on Windows
+  (https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md).
+  A frame can be fast and still feel late, most of all with generated
+  frames. Name one optional frame measure for it in the format, imported
+  from PresentMon where present, judged only when asked by --measure.
+  FLED-0059 dropped the import's display columns, so ask the engines first.
+  **Layman:** Measures how long a key press or click takes to show on screen, not only how smooth the picture is.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0158] **Show how cost grows as one setting changes.**
+  Runs taken at several values of one setting, such as light count or
+  render scale, in one table and one line graph: each value's median, and
+  the cost per step. hyperfine varies one parameter this way
+  (https://github.com/sharkdp/hyperfine). compare --variant judges each
+  value against a base but does not order them by number.
+  **Layman:** See how much slower the game gets with each extra light, or with each step up in resolution.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.
+
+- 💭 [FLED-0159] **compare --by-scene gives one overall figure across the scenes.**
+  The geometric mean of each scene's new-over-old ratio, as benchstat
+  prints (https://pkg.go.dev/golang.org/x/perf/cmd/benchstat). Shown only,
+  never deciding: a mean can hide one badly slower scene, so each scene's
+  own verdict stands. Unjudged scenes are named as left out.
+  **Layman:** One number for how much faster or slower a build is over all tested levels together.
+  Kind: feature.
+  Source: competitor-research-2026-12-23.

@@ -245,6 +245,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- Big runs are read with about half the work, and in about a quarter
+  less memory. Every command that reads a run file gains; every check,
+  message and verdict is the same as before (FLED-0140).
+
 - **Breaking:** `statistic` in `compare`'s, `alternate`'s and
   `bisect`'s JSON result may be `min`, a new value in a closed set
   (FLED-0137). Only a run asked for with `:min` or `--statistic min`
