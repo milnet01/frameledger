@@ -18,7 +18,7 @@ import ledger
 import render
 import run_files
 import settling
-from compare_runs import alike, compare, new, old, runs
+from compare_runs import HEADER, alike, compare, new, old, runs
 
 WALL = ("--measure", "frame/wall:median")  # one noisy measure, so the confidence is not shared
 STRAY_16 = [16.0] * 9 + [18.0]  # ten runs, one of them slow: a range of 2 ms
@@ -194,6 +194,42 @@ def test_a_measure_still_noisy_says_what_would_settle_it(capsys, tmp_path, sets,
     assert code == 2 and reason.endswith(f"; {said}.")
 
 
+def test_a_run_that_stands_apart_comes_before_the_runs_needed(capsys, tmp_path):
+    """INV-178: "fresh sets of about N runs" reads as a plan, so a stray
+    run is said first (DOOM Ants, FLED-0162)."""
+    def reason(old_walls, new_walls, *flags):
+        _, result = compare(capsys, tmp_path, old(walls(old_walls)), new(walls(new_walls)), *WALL, *flags)
+        return next(s for s in result["summary"] if s.startswith("The compare is inconclusive")).split("; ", 1)[1]
+
+    steady, stray = [16.0, 16.1, 16.2, 16.3, 16.4], [16.3, 17.0, 17.1, 17.2, 20.0]
+    said = reason(steady, stray, "--settle")
+    assert said.startswith("new-5 stands apart from the other new runs, so find out why; fresh sets of about ")
+    assert "stands apart" not in reason(steady, stray)  # without --settle the warning alone says it
+    both = reason([12.0, *steady[1:]], stray, "--settle")
+    assert both.startswith("old-1 stands apart from the other old runs and new-5 stands apart from the other new runs, "
+                           "so find out why; ")
+    assert reason([15.0, 15.5, 16.0, 16.5, 17.0], [16.0, 16.5, 17.0, 17.5, 18.0], "--settle").startswith("fresh sets")
+
+
+def test_a_run_that_stands_apart_is_said_of_its_own_kind(capsys, tmp_path):
+    """INV-178: the reason names one segment kind, so a run that stands
+    apart only in another kind is left to its warning."""
+    def texts(spots, views, start):
+        return [run_files.run_text({**HEADER, "run_id": f"r{start}{i}",
+                                    "started_utc": f"2026-10-26T12:{start + 2 * i:02d}:00Z"},
+                                   [("view:1", alike(10.0, wall=view))] * 120
+                                   + [("spot:1", alike(10.0, wall=spot))] * 120)
+                for i, (spot, view) in enumerate(zip(spots, views, strict=True))]
+    wide, stray = [15.0, 15.5, 16.0, 16.5, 17.0], [16.0, 16.1, 16.2, 16.3, 20.0]
+    _, result = compare(capsys, tmp_path, texts(wide, wide, 0), texts(wide, stray, 1), *WALL, "--settle")
+    noisy = {m["segment_kind"] for m in result["result"]["measures"] if m["verdict"] == "noisy"}
+    assert noisy == {"spot", "view"}
+    [warned] = [w["message"] for w in result["warnings"] if w["code"] == "outlier_run"]
+    assert "in view segments" in warned
+    said = next(s for s in result["summary"] if s.startswith("The compare is inconclusive"))
+    assert "in spot segments" in said and "stands apart" not in said
+
+
 def test_the_runs_needed():
     """INV-178: the range must shrink to the gap, as the square root of the
     runs, with a margin of 7/4; the gap is to 0 for a change that counts,
@@ -296,6 +332,24 @@ def test_a_steps_noise_is_settled_or_says_what_would(capsys, tmp_path):
     assert result["steps"][2]["reason"] == (
         "gpu/opaque median in view (it would take more than 100 runs a set to settle, so steady the runs instead) "
         "is too noisy to judge")
+
+
+def test_a_failing_steps_noise_names_the_run_that_stands_apart(capsys, tmp_path):
+    """INV-178: a step whose compare fails on another measure words its
+    own reason, and says the stray run there too, of frame/wall alone."""
+    def rows(opaque, *walls):  # cpu/sim is as noisy in every step, with no run that stands apart
+        return [{**alike(opaque, wall=wall), ("cpu", "sim"): sim}
+                for wall, sim in zip(walls, (4.0, 4.5, 5.0, 5.5, 6.0), strict=True)]
+    steady, stray = (16.0, 16.1, 16.2, 16.3, 16.4), (16.3, 17.0, 17.1, 17.2, 20.0)
+    steps = []
+    for value, values in ((1, rows(10.0, *steady)), (2, rows(14.0, *stray)), (3, rows(18.0, *stray))):
+        steps += ["--step", str(value), *run_files.write_runs(tmp_path, f"at{value}", runs(values, value))]
+    named = [arg for name in ("frame/wall:median", "gpu/opaque", "cpu/sim") for arg in ("--measure", name)]
+    assert cli.main(["compare", "--varies", "lights", *steps, *named, "--settle", "--json"]) == 2
+    reason = json.loads(capsys.readouterr().out)["result"]["steps"][1]["reason"]
+    wall, sim = (reason[reason.index(name):].split(")")[0] for name in ("frame/wall median", "cpu/sim median"))
+    assert "-5 stands apart from the other " in wall and "so find out why; " in wall
+    assert "stands apart" not in sim
 
 
 def test_a_set_past_the_most_runs_is_refused(tmp_path):

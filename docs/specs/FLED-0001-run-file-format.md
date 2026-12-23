@@ -3804,7 +3804,10 @@ The verdict stands wherever § 4.10's would, in the exit code too. A mem
 measure's words are § 4.10's. The change, spread, floor and
 `smallest_change` stay the first look's, so the text gives no smallest
 change for a measure looked at again. `outlier_run` stays too, but its
-advice is to steady the runs: re-running one alone breaks a set.
+advice is to steady the runs: re-running one alone breaks a set. Where
+it names a run in the segment kind the reason is about, the reason says
+that run stands apart, and to find out why, before what would settle the
+measure, since a number of runs reads as a plan (DOOM Ants, FLED-0162).
 
 **The fewest runs** a set that give a range are 5 for one noisy measure,
 6 for two, 7 for five and 8 for twenty. Fewer decide nothing, and the
@@ -5283,7 +5286,7 @@ breaks.
   against new 26.0, 26.1 and 30.0 is `slower`, exit 1, and names none.
   A `noisy` `gpu/opaque` beside a steady `frame/wall` names none, with
   exit 0. Two runs alone, of 16.0 and 20.0, name neither; no command
-  judges a set of two, so the test asks `_outlier_notice` itself.
+  judges a set of two, so the test asks `_outlier` itself.
   New medians of 16.0, 16.0 and 16.48, a range of exactly the floor,
   name new-3. Runs holding the same frames in `spot` and `view`
   segments name new-3 in `spot`, then in `view`. With base medians of
@@ -6531,9 +6534,13 @@ breaks.
 - **INV-178** — A measure still `noisy` says how many runs would settle
   it, that there are too few for a range, or that no practical number
   would; one settled is worded by its range. Neither is given the first
-  look's smallest change.
+  look's smallest change. A run `outlier_run` names in the reason's own
+  segment kind is said before what would settle it.
   *Test:* `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`,
   `test_a_measure_still_noisy_says_what_would_settle_it`,
+  `test_a_run_that_stands_apart_comes_before_the_runs_needed`,
+  `test_a_run_that_stands_apart_is_said_of_its_own_kind`,
+  `test_a_failing_steps_noise_names_the_run_that_stands_apart`,
   `test_the_runs_needed`,
   `test_the_runs_needed_count_from_the_larger_set`,
   `test_too_few_runs_for_several_measures_says_name_fewer`,
@@ -6903,7 +6910,7 @@ it on each release they pin.
 | INV-175 | `tests/test_stepping.py::test_setup_errors`, `tests/test_stepping.py::test_alternate_runs_the_steps_forwards_then_backwards`, `tests/test_stepping.py::test_alternate_names_the_step_whose_command_has_no_place_for_a_file` |
 | INV-176 | `tests/test_settle.py::test_more_runs_are_never_advised_without_settle` |
 | INV-177 | `tests/test_settle.py::test_the_second_look_judges_a_noisy_measure`, `tests/test_settle.py::test_a_change_under_the_floor_is_never_called`, `tests/test_settle.py::test_only_a_noisy_measure_is_looked_at_again`, `tests/test_settle.py::test_memory_is_larger_or_smaller`, `tests/test_settle.py::test_the_confidence_is_shared_over_the_noisy_measures`, `tests/test_settle.py::test_the_edges_of_the_table`, `tests/test_settle.py::test_runs_in_two_groups_are_never_settled`, `tests/test_settle.py::test_the_counts_are_exact`, `tests/test_settle.py::test_the_ends_dropped_are_the_published_ones` |
-| INV-178 | `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`, `tests/test_settle.py::test_a_measure_still_noisy_says_what_would_settle_it`, `tests/test_settle.py::test_the_runs_needed`, `tests/test_settle.py::test_the_runs_needed_count_from_the_larger_set`, `tests/test_settle.py::test_too_few_runs_for_several_measures_says_name_fewer`, `tests/test_settle.py::test_what_the_first_look_says_is_not_said_of_the_second`, `tests/test_settle.py::test_the_table_says_what_a_noisy_measure_needs`, `tests/test_settle.py::test_the_text_tables_the_second_look` |
+| INV-178 | `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`, `tests/test_settle.py::test_a_measure_still_noisy_says_what_would_settle_it`, `tests/test_settle.py::test_a_run_that_stands_apart_comes_before_the_runs_needed`, `tests/test_settle.py::test_a_run_that_stands_apart_is_said_of_its_own_kind`, `tests/test_settle.py::test_a_failing_steps_noise_names_the_run_that_stands_apart`, `tests/test_settle.py::test_the_runs_needed`, `tests/test_settle.py::test_the_runs_needed_count_from_the_larger_set`, `tests/test_settle.py::test_too_few_runs_for_several_measures_says_name_fewer`, `tests/test_settle.py::test_what_the_first_look_says_is_not_said_of_the_second`, `tests/test_settle.py::test_the_table_says_what_a_noisy_measure_needs`, `tests/test_settle.py::test_the_text_tables_the_second_look` |
 | INV-179 | `tests/test_settle.py::test_the_opening_says_what_settle_does`, `tests/test_settle.py::test_scenes_and_variants_are_looked_at_again`, `tests/test_settle.py::test_a_steps_noise_is_settled_or_says_what_would`, `tests/test_settle.py::test_a_set_past_the_most_runs_is_refused`, `tests/test_settle.py::test_a_baseline_past_the_most_runs_is_refused_before_any_run`, `tests/test_settle.py::test_the_help_reads_as_written` |
 | INV-180 | `tests/test_must_match.py::test_a_named_key_that_differs_refuses`, `tests/test_must_match.py::test_runs_that_agree_or_name_nothing_are_compared`, `tests/test_must_match.py::test_the_keys_any_run_names_are_all_checked`, `tests/test_must_match.py::test_a_key_only_the_last_step_or_variant_names_is_checked_in_all`, `tests/test_must_match.py::test_a_named_value_that_cannot_be_compared_says_so`, `tests/test_must_match.py::test_an_override_that_let_nothing_through_is_unused`, `tests/test_must_match.py::test_every_command_that_compares_refuses` |
 | INV-181 | `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`, `tests/test_must_match.py::test_the_good_names_beside_a_bad_one_are_still_checked` |

@@ -4152,12 +4152,15 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: doom-ants-2026-12-23.
 
-- 📋 [FLED-0162] **compare --settle puts a run that stands apart before its advice to take more runs.**
+- ✅ [FLED-0162] **compare --settle puts a run that stands apart before its advice to take more runs.**
   "fresh sets of about 93 runs each may settle it" reads as a plan. Where
   outlier_run warns that one run stands apart, that warning is the more
   useful line and could come first (compare.py, noisy_advice and
   _outlier_notice). DOOM Ants saw it on 10 runs against 10 of one build,
   where one setting was really faster.
+  Built 2026-12-23: under --settle the reason names a run that stands
+  apart, in the measure it is about, before what would settle it. No
+  verdict changes.
   **Layman:** When one odd run is what makes the result unclear, that is said first, instead of asking for dozens more runs.
   Kind: ux.
   Source: doom-ants-2026-12-23.

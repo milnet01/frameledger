@@ -217,7 +217,8 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
             sides: tuple[str, str] = ("old", "new"), baseline: bool = False, all_frames: bool = False,
             keys: tuple[str, ...] = ()) -> dict:
     """{"verdict", "reason", "summary", "warnings", "overrides", "unused",
-    "absent", "generated", "result"} for two sets of runs that meet the format. `reason`
+    "absent", "generated", "apart", "result"} for two sets of runs that meet the
+    format; a refusal has no `apart`, which is noisy_advice's. `reason`
     says, in a clause, why the compare is refused or inconclusive, and is
     None otherwise. `unused` lists the overridden fields that differ in no
     run. `named_measures` is --measure's CATEGORY/NAME list: when given,
@@ -266,8 +267,8 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     loaded = load_sentences(runs, limits)
     asked, suffixed = asked_statistics(named_measures), p99_by_suffix(named_measures)
     step3_statistic = wall_statistic(asked)
-    measures, unmatched, absent, run_warnings = _judge_all(runs, floors, called, named_measures, asked, suffixed,
-                                                           step3_statistic, suffix_named(named_measures))
+    measures, unmatched, absent, run_warnings, apart = _judge_all(
+        runs, floors, called, named_measures, asked, suffixed, step3_statistic, suffix_named(named_measures))
     notices += run_notices(runs) + noisy_notices(noise) + _set_notices(runs, called, baseline) + run_warnings
     shown = [n for n in notices if n.code not in floor_check.INCOMPLETE_CODES]  # _incomplete_sentences says them
     summary += incomplete + loaded + run_report.warning_sentences(shown)
@@ -275,8 +276,9 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     short, every_kind_short = short_kinds(runs)
     # Step 3 skips a short kind only beside a kind with enough frames (FLED-0137).
     skipped = [] if every_kind_short else short
-    verdict, sentences, reason = _verdict(_incomplete_reason(runs), loaded, measures, skipped, bool(named_measures),
-                                          unmatched, _starved(suffixed, measures), step3_statistic)
+    verdict, sentences, reason = _verdict(_incomplete_reason(runs), loaded, measures, skipped, apart,
+                                          bool(named_measures), unmatched, _starved(suffixed, measures),
+                                          step3_statistic)
     summary += sentences + _too_few_sentences(measures)
     if short and (not named_measures or ("frame", "wall", step3_statistic) in asked):
         # Straight after the verdict, which it explains (Vestige): which
@@ -306,7 +308,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     }
     return {"verdict": verdict, "reason": reason, "summary": summary,
             "warnings": run_report.warning_entries(notices), "overrides": override_list, "unused": unused,
-            "absent": absent, "generated": said, "result": result}
+            "absent": absent, "generated": said, "apart": apart, "result": result}
 
 
 def generated_sentences(runs: list[Named], all_frames: bool) -> list[str]:
@@ -775,9 +777,10 @@ def run_values(run: ledger.Run, by_segment: bool = False,
 def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_measures: tuple[str, ...] = (),
                asked: set[tuple[str, str, str]] = frozenset(), suffixed: set[tuple[str, str]] = frozenset(),
                step3_statistic: str = "median", named_with_suffix: set[tuple[str, str, str]] = frozenset()
-               ) -> tuple[list[dict], list[dict], list[str], list[ledger.Notice]]:
+               ) -> tuple[list[dict], list[dict], list[str], list[ledger.Notice], dict[Measure, list[str]]]:
     """Every measure all runs share, judged; those only some runs have;
-    the names in `named_measures` no run has; and the warnings: an
+    the names in `named_measures` no run has; the warnings; and
+    noisy_advice's `apart`. The warnings: an
     `outlier_run` for each run that stands apart where the frame/wall
     statistic step 3 judges, `step3_statistic`, is noisy, and a
     `min_far_below_median` for each run's min under half its median.
@@ -790,6 +793,7 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
     absent = _absent(per_run, named_measures)
     tick = largest_tick(runs)
     measures, unmatched, run_warnings = [], [], []
+    apart: dict[Measure, list[str]] = {}
     noisy = []  # (entry, old, new, floor) of each measure the first look leaves noisy
     # In kind order, which a set does not keep, so the run warnings come in it.
     for measure in sorted(set().union(*per_run), key=lambda m: run_report.kind_order(m.kind)):
@@ -825,15 +829,15 @@ def _judge_all(runs: list[Named], floors: Floors, called: dict[str, str], named_
             noisy.append((judged, old, new, floor))
         if (is_judged_wall(measure.category, measure.name, measure.statistic, step3_statistic)
                 and judged["verdict"] == "noisy"):
-            run_warnings += [_outlier_notice(judged, called[label],
-                                             [(name, taken.value) for name, taken in sets[label]], floor,
-                                             floors.settle)
-                             for label in ("old", "new")]
+            for label in ("old", "new"):
+                outlier = _outlier([(name, taken.value) for name, taken in sets[label]], floor)
+                if outlier:
+                    run_warnings.append(_outlier_notice(judged, called[label], outlier, floors.settle))
+                    apart.setdefault(measure, []).append(_stands_apart(outlier, called[label]))
     if floors.settle:
         for judged, old, new, floor in noisy:
             _look_again(judged, old, new, floor, len(noisy))
-    return (sorted(measures, key=_rank), sorted(unmatched, key=_rank), absent,
-            [notice for notice in run_warnings if notice is not None])
+    return sorted(measures, key=_rank), sorted(unmatched, key=_rank), absent, run_warnings, apart
 
 
 def refuse_too_many_to_settle(runs: int) -> None:
@@ -853,13 +857,23 @@ def _look_again(judged: dict, old: list[int], new: list[int], floor: Fraction, l
         "looks": looks, "fewest_runs": look.fewest_runs, "runs_needed": look.runs_needed}
 
 
-def noisy_advice(measure: dict) -> str:
+def noisy_advice(measure: dict, apart: dict[Measure, list[str]]) -> str:
     """What would settle a noisy entry, as a clause. More runs widen the
     range the first look asks a change to pass, so they never help it
-    (FLED-0054); they do sharpen the second look."""
+    (FLED-0054); they do sharpen the second look. `apart` holds, by
+    measure, a clause for each run an `outlier_run` names. Under --settle
+    they come first, since a number of runs reads as a plan (FLED-0162)."""
     look = measure.get("second_look")
     if look is None:
         return "more runs will not settle it, but steadier runs or --settle may"
+    stray = apart.get(Measure(measure["segment_kind"], measure["category"], measure["name"], measure["depth"],
+                              measure["statistic"]))
+    said_first = f"{' and '.join(stray)}, so find out why; " if stray else ""
+    return said_first + _second_look_advice(measure, look)
+
+
+def _second_look_advice(measure: dict, look: dict) -> str:
+    """What would settle an entry the second look left noisy."""
     if look["low"] is None:
         return (f"the second look needs at least {look['fewest_runs']} runs in each set to judge "
                 f"{run_report.counted(look['looks'], 'noisy measure')}"
@@ -884,15 +898,19 @@ def _min_notice(measure: Measure, run: str, least: int, median: int) -> ledger.N
                          f"own median of {median / 1000:.3f} {unit}, so a repeat may have skipped its work")
 
 
-def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]],
-                    floor: Fraction, settle: bool = False) -> ledger.Notice | None:
-    """§ 4.10's `outlier_run` for one set of a noisy frame/wall statistic,
-    the one step 3 judges, or
-    None: the set's highest or lowest run, when the set's range is at
-    least the floor and under half as wide without that run. `wall` is the
-    judged measure; `named_values` holds each run's name and value, in
-    thousandths. Under `settle` it does not say to re-run that one:
-    § 4.26 holds for sets taken whole.
+class _Outlier(NamedTuple):
+    """The run of a set that stands apart, and the range of the others, in thousandths."""
+    name: str
+    value: int
+    lowest: int
+    highest: int
+
+
+def _outlier(named_values: list[tuple[str, int]], floor: Fraction) -> _Outlier | None:
+    """The run § 4.10's `outlier_run` names in one set, or None: the set's
+    highest or lowest run, when the set's range is at least the floor and
+    under half as wide without that run. `named_values` holds each run's
+    name and value, in thousandths.
 
     In a set of three or more, no more than one run can be it. The range
     without the top run and the range without the bottom run together
@@ -909,12 +927,24 @@ def _outlier_notice(wall: dict, called: str, named_values: list[tuple[str, int]]
     for (name, value), others in ((ordered[0], ordered[1:]), (ordered[-1], ordered[:-1])):
         lowest, highest = others[0][1], others[-1][1]
         if 2 * (highest - lowest) < width:
-            return ledger.Notice(
-                "outlier_run",
-                f"{name} stands apart from the other {called} runs: its {_label(wall)} is {value / 1000:.3f} ms "
-                f"and theirs lie from {lowest / 1000:.3f} to {highest / 1000:.3f} ms; "
-                + ("steady the runs before a fresh set" if settle else "re-run it"))
+            return _Outlier(name, value, lowest, highest)
     return None
+
+
+def _stands_apart(outlier: _Outlier, called: str) -> str:
+    """Who stands apart, as the warning and the reason both say it."""
+    return f"{outlier.name} stands apart from the other {called} runs"
+
+
+def _outlier_notice(wall: dict, called: str, outlier: _Outlier, settle: bool) -> ledger.Notice:
+    """§ 4.10's `outlier_run`; `wall` is the judged measure, the frame/wall
+    statistic step 3 judges. Under `settle` it does not say to re-run that
+    one: § 4.26 holds for sets taken whole."""
+    return ledger.Notice(
+        "outlier_run",
+        f"{_stands_apart(outlier, called)}: its {_label(wall)} is {outlier.value / 1000:.3f} ms "
+        f"and theirs lie from {outlier.lowest / 1000:.3f} to {outlier.highest / 1000:.3f} ms; "
+        + ("steady the runs before a fresh set" if settle else "re-run it"))
 
 
 def absent_names(runs: list[ledger.Run], named_measures: tuple[str, ...]) -> list[str]:
@@ -1037,7 +1067,7 @@ def short_kinds(runs: list[Named]) -> tuple[list[str | None], bool]:
 
 
 def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], skipped: list,
-             named: bool = False, unmatched: list[dict] | None = None,
+             apart: dict[Measure, list[str]], named: bool = False, unmatched: list[dict] | None = None,
              starved: list[str] | None = None, step3_statistic: str = "median"
              ) -> tuple[str, list[str], str | None]:
     """§ 4.10's verdict, first match wins, the sentences saying it, and why
@@ -1047,7 +1077,8 @@ def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], sk
     `incomplete` is _incomplete_reason's.
     `starved` names each :p99 measure with no entry judged (FLED-0076),
     and whether some entry of it was too_few. `step3_statistic` is the
-    frame/wall statistic step 3 judges; `skipped` the kinds it skips."""
+    frame/wall statistic step 3 judges; `skipped` the kinds it skips.
+    `apart` is noisy_advice's."""
     moved = {word: [m for m in measures if m["verdict"] == word]
              for word in ("slower", "larger", "faster", "smaller")}
     noisy_walls = [m for m in measures
@@ -1070,7 +1101,7 @@ def _verdict(incomplete: str | None, loaded: list[str], measures: list[dict], sk
     if noisy_walls:
         noisy = noisy_walls[0]
         reason = (f"{_label(noisy)} moved {noisy['change']:+.3f} ms, within the runs' spread of "
-                  f"{noisy['spread']:.3f} ms; {noisy_advice(noisy)}")
+                  f"{noisy['spread']:.3f} ms; {noisy_advice(noisy, apart)}")
         return "inconclusive", [f"The compare is inconclusive: {reason}."], reason
     if not measures:  # step 3's second half (UT Ants): never pass by judging nothing
         # Each name once, though unmatched lists it per kind, depth and statistic.

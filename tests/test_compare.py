@@ -518,9 +518,8 @@ def test_outlier_run(capsys, tmp_path):
 
     # Two runs cannot say which of them stands apart (Vestige). No command
     # judges a set of two, so the function is asked directly.
-    wall = {"category": "frame", "name": "wall", "statistic": "median", "segment_kind": "view"}
-    assert comparing._outlier_notice(wall, "new", [("new-1", 16000), ("new-2", 20000)], 480) is None
-    assert comparing._outlier_notice(wall, "new", [("new-1", 16000), ("new-2", 16100), ("new-3", 20000)], 480)
+    assert comparing._outlier([("new-1", 16000), ("new-2", 20000)], 480) is None
+    assert comparing._outlier([("new-1", 16000), ("new-2", 16100), ("new-3", 20000)], 480).name == "new-3"
 
     # Each segment kind is judged apart, and named in kind order (DOOM Ants).
     code, result = compare(capsys, tmp_path, old([alike(10.0, wall=w) for w in (16.0, 16.0, 16.2)], spots=120),

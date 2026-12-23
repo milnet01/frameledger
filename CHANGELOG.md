@@ -71,7 +71,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   measure too noisy to judge. It ranks the two sets' runs against each
   other, gives the range the change is in at 99% confidence, and calls it
   `slower`, `faster` or `unchanged` where that range allows. For one
-  still noisy it says about how many runs a set may settle it. It needs
+  still noisy it says about how many runs a set may settle it, after
+  naming a run whose frame time there stands apart (FLED-0162). It needs
   five runs a set or more, picked beforehand. No verdict changes without
   the flag (FLED-0054, asked by DOOM Ants, UT Ants and Vestige).
 

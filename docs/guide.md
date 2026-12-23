@@ -1234,7 +1234,8 @@ range the change is in. Three things to know:
 - **Pick the number of runs first.** Adding runs until a verdict comes
   makes a false one likelier. When a measure is still noisy, the text
   says about how many runs a build may settle it: take that many
-  afresh, in a new folder. A change close to the smallest one that
+  afresh, in a new folder. Where it first names a run that stands apart,
+  find out why before taking more. A change close to the smallest one that
   counts may stay noisy even then.
 - **It needs at least five runs a build**, and a few more when several
   measures are noisy at once, since they share the 99% confidence. So
