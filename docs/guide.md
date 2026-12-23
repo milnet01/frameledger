@@ -165,6 +165,19 @@ need care:
 `render_scale`, `tier`, `ray_tracing`, `build_type`, `inputs`,
 `display`, `api`, `device`, `vsync` or `scene`. It exits 3 instead.
 `--override FIELD=REASON` lets one such field differ, once per field.
+
+Your engine can add keys of its own. Put the fact in `extra` and name
+it in `must_match`:
+
+```json
+"extra": {"timing": 2}, "must_match": ["extra.timing"]
+```
+
+`compare` then refuses runs whose `extra.timing` differs, or is missing
+from some of them, as when a newer build times a pass another way.
+`--override extra.timing=REASON` lets it differ. Name only what makes
+times impossible to compare, not a setting you mean to test.
+
 `--by-scene` judges each scene apart, with at least three runs a side
 for each.
 

@@ -3650,7 +3650,7 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   Kind: feature.
   Source: engine-answers-2026-12-10.
 
-- 📋 [FLED-0131] **An engine names which extra keys make two ledgers comparable.**
+- ✅ [FLED-0131] **An engine names which extra keys make two ledgers comparable.**
   frameledger reads a header's extra only as an object, so compare sets two ledgers side by side whatever their extra says. ExperiRays' first case: EXRAY-0010 § 4.5's extra.timing is raised whenever a change moves wall, cpu_span or gpu_span for the same work, and its rows must not be compared across two timings. Asked by ExperiRays (2026-12-14), for Vestige, UT Ants and DOOM Ants to decide whether frameledger should check this and how an engine names such keys.
   2026-12-23: planned. All three engines say yes, for quality settings
   and the render view. render_scale already blocks a compare (§ 4.2).
@@ -3663,6 +3663,14 @@ After frameledger does what Vestige, UT Ants and DOOM Ants need (the owner, 2026
   absent, or the compare refuses, printing the values; --override
   extra.timing=REASON allows it. No schema change. ExperiRays will write
   it once the reader accepts it.
+  2026-12-23: built, to FLED-0001 § 4.2 (INV-180 and INV-181). A
+  header's must_match names extra keys; a key any compared run names is
+  held in every run, across all the steps or variants of a command.
+  Schema stays 1, and include/frameledger.h needs no change, since the
+  caller writes the header's JSON. A cold reader's four findings were
+  fixed: 1 matched "1"; a number past a double, or deep nesting, ended
+  in a traceback; steps and variants missed a key only a later file
+  named; --override's help did not say extra.KEY.
   **Layman:** An engine can tell frameledger when two runs were timed differently, so it never compares them by mistake.
   Kind: feature.
   Source: experirays-2026-12-14.

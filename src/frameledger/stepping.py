@@ -77,6 +77,7 @@ def against_previous(varies: str, steps: dict[Decimal, list[str]], overrides: di
     synced: list[str] = []
     allowed = overrides
     previous: list[ledger.Run] = []
+    keys = compare.named_keys([path for paths in steps.values() for path in paths])
     for value, paths in steps.items():
         name = step_name(varies, value)
         runs = [warmup.read(path, all_frames, warmup_us) for path in paths]
@@ -91,7 +92,7 @@ def against_previous(varies: str, steps: dict[Decimal, list[str]], overrides: di
         built, reason, passed_over = None, None, []
         if done:
             built = compare.compare(previous, runs, allowed, floors, limits, named_measures,
-                                    sides=(done[-1].name, name), all_frames=all_frames)
+                                    sides=(done[-1].name, name), all_frames=all_frames, keys=keys)
             said.update(dict.fromkeys(built["generated"]))
             reason, passed_over = _reason(built, compare.named_set("old", done[-1].name, previous) + named,
                                           bool(named_measures))

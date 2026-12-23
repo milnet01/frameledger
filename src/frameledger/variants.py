@@ -87,8 +87,9 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
                     + compare.noisy_notices([(r, compare.noise_of(r.run)) for r in base_named])
                     + compare.mixed_build_notices(base_named, BASE))
 
+    keys = compare.named_keys([path for paths in (base, *variants.values()) for path in paths])
     judged_all = [_judge(name, base_runs, paths, overrides, floors, limits, named_measures, unread_is_unjudged,
-                         baseline, all_frames, warmup_us)
+                         baseline, all_frames, warmup_us, keys)
                   for name, paths in variants.items()]
     by_name = sorted(judged_all, key=lambda j: j.entry["name"])
     entries = [j.entry for j in judged_all]
@@ -144,7 +145,8 @@ def against_base(base: list[str], variants: dict[str, list[str]], overrides: dic
 
 def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: dict[str, str],
            floors: compare.Floors, limits: compare.LoadLimits, named_measures: tuple[str, ...],
-           unread_is_unjudged: bool, baseline: bool, all_frames: bool, warmup_us: int) -> _Judged:
+           unread_is_unjudged: bool, baseline: bool, all_frames: bool, warmup_us: int,
+           keys: tuple[str, ...]) -> _Judged:
     """One variant against the base. The variant's runs are let go when
     this returns."""
     entry = {"name": name, "verdict": "unjudged", "reason": None, "rank": None, "measure": None,
@@ -152,7 +154,7 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
     try:
         runs = [warmup.read(path, all_frames, warmup_us) for path in paths]
         built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
-                                baseline=baseline, all_frames=all_frames)
+                                baseline=baseline, all_frames=all_frames, keys=keys)
     except ledger.LedgerError as error:  # cannot be read, or breaks the format
         if not unread_is_unjudged:
             raise

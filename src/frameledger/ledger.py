@@ -216,6 +216,16 @@ def read(path: str | Path) -> Run:
         raise LedgerError(error.strerror or "cannot be read", str(path)) from error
 
 
+def read_header(path: str | Path) -> Run:
+    """Read a run file's header line alone, so the Run always has a breach
+    for what follows it. Raises LedgerError as read() does."""
+    try:
+        with open(path, "rb") as stream:
+            return read_bytes(stream.readline(), str(path))
+    except OSError as error:
+        raise LedgerError(error.strerror or "cannot be read", str(path)) from error
+
+
 def read_bytes(data: bytes, path: str) -> Run:
     """Read a run file's contents; `path` names it in breaches and errors."""
     reader = _Reader(Run(path))
@@ -424,6 +434,10 @@ class _Reader:
             self.notice("busiest_other_shape", "the header's gpu_busiest_other is not "
                         '{"name": a non-empty string, "gpu_ms": a number above 0}, so it is read as absent',
                         number)
+        if "must_match" in header and not _is_must_match(header["must_match"]):
+            self.notice("must_match_shape", 'the header\'s must_match is not a list of names like "extra.timing", '
+                        "each extra. and up to 64 ASCII letters, digits, points, hyphens or underscores; what is not "
+                        "such a name is not checked", number)
         if "shown_clock" in header and not _is_string(header["shown_clock"]):
             self.row_notice("shown_rows", "the header's shown_clock is not a string, so it is read as absent",
                             number)
@@ -624,6 +638,35 @@ def shown_clock(header: dict | None) -> str | None:
     which § 4.4 reads as absent."""
     value = (header or {}).get("shown_clock")
     return value if isinstance(value, str) else None
+
+
+def is_extra_name(name: object) -> bool:
+    """Whether `name` names a key of the header's extra, as must_match
+    and --override write it: extra.timing."""
+    return isinstance(name, str) and EXTRA_NAME.fullmatch(name) is not None
+
+
+def must_match(header: dict | None) -> list[str]:
+    """The extra keys the header's must_match names, as extra.timing; an
+    item of another shape is left out, and check warns of it."""
+    value = (header or {}).get("must_match")
+    return [name for name in value if is_extra_name(name)] if isinstance(value, list) else []
+
+
+def extra_value(run: Run, name: str) -> object:
+    """The value of the extra key `name`, written extra.timing, names; None
+    when it is absent or null. LedgerError for one no two runs can be
+    compared on: the header's reader lets extra hold a number past a
+    double, read as infinity, and any nesting json.loads can follow."""
+    value = run.header.get("extra", {}).get(name.removeprefix("extra."))
+    try:
+        unusable = _holds(value, lambda item: isinstance(item, float) and math.isinf(item))
+    except RecursionError:
+        unusable = True
+    if unusable:
+        raise LedgerError(f"the header's {name} holds a number too large to read, or nests too deep, so runs cannot "
+                          "be compared on it", run.path, 1)
+    return value
 
 
 def gpu_busiest_other(header: dict | None) -> dict | None:
@@ -900,6 +943,15 @@ def _is_peaked_span(value) -> bool:
     return _is_span(value) and ("peak" not in value or _is_number(value["peak"]))
 
 
+# A key of the header's extra, whole and not nested. The characters are
+# those that need no quoting in a sentence or on a command line.
+EXTRA_NAME = re.compile(r"extra\.[A-Za-z0-9_.-]{1,64}")
+
+
+def _is_must_match(value) -> bool:
+    return isinstance(value, list) and all(is_extra_name(name) for name in value)
+
+
 # § 4.18.1: the required fields a header may list in `unknown`. An optional
 # field is never listed, since leaving it out already says it is unknown.
 UNKNOWABLE = ("commit", "dirty", "build_type", "device", "renderer", "driver", "api", "resolution",
@@ -975,6 +1027,8 @@ HEADER_FIELDS = {
     "throttled": (False, _is_bool, "true or false"),
     # Any value: one of another shape warns busiest_other_shape and reads as absent (§ 4.2).
     "gpu_busiest_other": (False, lambda value: True, 'any value; only {"name", "gpu_ms"} names a program'),
+    # Any value: one of another shape warns must_match_shape (§ 4.2).
+    "must_match": (False, lambda value: True, "any value; only a list of names like extra.timing is checked"),
     # Any value: one that is not a string warns shown_rows and reads as absent (§ 4.4).
     "shown_clock": (False, lambda value: True, "any value; only a string names a source"),
     "present_mode": (False, _is_string, "a string"),

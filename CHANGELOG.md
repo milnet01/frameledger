@@ -54,6 +54,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   a cost is not a failure. `--variant` can no longer be shortened to
   `--v`, `--va`, `--var` or `--vari` (FLED-0158, asked by DOOM Ants).
 
+- An engine can name its own header keys that two runs must agree on.
+  `"must_match": ["extra.timing"]` in the header makes every command
+  that compares runs refuse those whose `extra.timing` differs, or is
+  missing from some, whichever run names it. `--override
+  extra.timing=REASON` compares anyway. The run file's schema stays 1,
+  and a release before this one warns `unknown_field` and compares
+  without the check (FLED-0131, asked by ExperiRays).
+
 - `compare` and `alternate` take `--settle`, a second look at each
   measure too noisy to judge. It ranks the two sets' runs against each
   other, gives the range the change is in at 99% confidence, and calls it

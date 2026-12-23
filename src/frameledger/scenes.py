@@ -166,9 +166,8 @@ def _header_scene(path: str) -> str | None:
     format, or a scene unknown or empty. Only the header's own breaches
     count: a file of one line always breaks "columns" too."""
     try:
-        with open(path, "rb") as stream:
-            run = ledger.read_bytes(stream.readline(), path)
-    except (OSError, ledger.LedgerError):
+        run = ledger.read_header(path)
+    except ledger.LedgerError:
         return None
     if run.header is None or any(breach.rule == "header" for breach in run.breaches) or "scene" in run.unknown:
         return None

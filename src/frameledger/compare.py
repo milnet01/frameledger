@@ -214,7 +214,8 @@ def extra_to_compute(measures) -> frozenset[tuple[str, str, str]]:
 
 def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, str], floors: Floors,
             limits: LoadLimits = DEFAULT_LIMITS, named_measures: tuple[str, ...] = (),
-            sides: tuple[str, str] = ("old", "new"), baseline: bool = False, all_frames: bool = False) -> dict:
+            sides: tuple[str, str] = ("old", "new"), baseline: bool = False, all_frames: bool = False,
+            keys: tuple[str, ...] = ()) -> dict:
     """{"verdict", "reason", "summary", "warnings", "overrides", "unused",
     "absent", "generated", "result"} for two sets of runs that meet the format. `reason`
     says, in a clause, why the compare is refused or inconclusive, and is
@@ -231,6 +232,8 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
     `baseline` says the old set came from a baseline file, which has
     warnings of its own (§ 4.17). `all_frames` says the runs were read with
     their generated frames (§ 4.20); `generated` holds the sentences saying so.
+    `keys` are extra keys to hold these runs to besides their own
+    must_match, from named_keys: a step or a variant is one compare of several.
 
     The opening sentences follow § 4.10's order: the overrides; the named
     measures; the generated frames; a refusal, which ends the compare; each incomplete run; one
@@ -248,7 +251,7 @@ def compare(old: list[ledger.Run], new: list[ledger.Run], overrides: dict[str, s
         summary.append(f"Judging only {joined(named_measures)}.")
     said = generated_sentences(runs, all_frames)
     summary += said
-    refused, unused = refusals(runs, overrides, named_measures)
+    refused, unused = refusals(runs, overrides, named_measures, keys)
     notices = unused_override_notices(unused)
     noise = [(r, noise_of(r.run)) for r in runs]
     run_list = [{**run_entry(r, limits), "noise": kinds} for r, kinds in noise]
@@ -373,14 +376,16 @@ def overrides_sentences(overrides: list[dict]) -> list[str]:
 
 
 def refusals(runs: list[Named], overrides: dict[str, str],
-             named_measures: tuple[str, ...] = ()) -> tuple[list[dict], list[str]]:
+             named_measures: tuple[str, ...] = (), keys: tuple[str, ...] = ()) -> tuple[list[dict], list[str]]:
     """The compare-blocking fields that refuse the compare, each with every
     run's value; and the overridden fields that did not differ.
     shown_clock blocks only where `named_measures` names
-    frame/shown_interval; one that is not a string reads as absent."""
+    frame/shown_interval; one that is not a string reads as absent. An
+    extra key blocks where `keys` or any run's must_match names it (FLED-0131)."""
     refused, unused = [], []
     shown_named = any(split_named(n)[:2] == ("frame", "shown_interval") for n in named_measures)
-    fields = (*BLOCKING, SHOWN_BLOCKING) if shown_named else BLOCKING
+    extra_keys = dict.fromkeys([*keys, *(name for r in runs for name in ledger.must_match(r.run.header))])
+    fields = (*BLOCKING, *([SHOWN_BLOCKING] if shown_named else []), *extra_keys)
     for field in fields:
         keys = {match_key(field, _header_value(r.run, field)) for r in runs}
         # Two empty input lists are unknown, not equal (§ 4.2), and so is a
@@ -392,14 +397,28 @@ def refusals(runs: list[Named], overrides: dict[str, str],
                 unused.append(field)
         elif blocked:
             refused.append({"field": field, "values": {r.name: _refused_value(r.run, field) for r in runs}})
-    if SHOWN_BLOCKING in overrides and not shown_named:
-        unused.append(SHOWN_BLOCKING)
+    unused += [field for field in overrides if field not in fields]
     return refused, unused
+
+
+def named_keys(paths: list[str]) -> tuple[str, ...]:
+    """The extra keys any of these files' must_match names, read from the
+    header lines alone: for a command that judges its files a pair of sets
+    at a time. A file that cannot be read names none; judging it says why."""
+    found: dict[str, None] = {}
+    for path in paths:
+        try:
+            found.update(dict.fromkeys(ledger.must_match(ledger.read_header(path).header)))
+        except ledger.LedgerError:
+            continue
+    return tuple(found)
 
 
 def _header_value(run: ledger.Run, field: str):
     """A run's header `field`, or ABSENT; a shown_clock that is not a
-    string reads as absent (§ 4.4)."""
+    string reads as absent (§ 4.4), and so does an extra key that is null."""
+    if ledger.is_extra_name(field):
+        return ledger.extra_value(run, field)
     if field == SHOWN_BLOCKING:
         clock = ledger.shown_clock(run.header)
         return ABSENT if clock is None else clock
@@ -408,8 +427,8 @@ def _header_value(run: ledger.Run, field: str):
 
 def _refused_value(run: ledger.Run, field: str):
     """A run's `field` as a refusal shows it: known()'s reading, or for
-    shown_clock the source it names, null when it names none."""
-    if field != SHOWN_BLOCKING:
+    shown_clock and an extra key _header_value's, null when absent."""
+    if field in BLOCKING:
         return known(run, field)
     value = _header_value(run, field)
     return None if value is ABSENT else value
@@ -434,14 +453,17 @@ def match_key(field: str, value) -> str | None:
 
 def _by_value(value):
     """`value` with every number as the exact text of its value, so JSON's
-    1 and 1.0 give one key. Booleans stay booleans."""
+    1 and 1.0 give one key. Booleans stay booleans. The letter before a
+    string or a number keeps "1" apart from 1, which extra can hold."""
+    if isinstance(value, str):
+        return f"s{value}"
     if isinstance(value, bool) or not isinstance(value, (int, float, list, dict)):
         return value
     if isinstance(value, list):
         return [_by_value(v) for v in value]
     if isinstance(value, dict):
         return {k: _by_value(v) for k, v in value.items()}
-    return str(Fraction(str(value)))
+    return f"n{Fraction(str(value))}"
 
 
 def refusal_sentence(refused: list[dict]) -> str:
@@ -480,8 +502,9 @@ def refusal_reason(refused: list[dict]) -> str:
 
 def unused_override_notices(unused: list[str]) -> list[ledger.Notice]:
     """An override_unused warning for each overridden field that did not differ."""
-    return [ledger.Notice("override_unused", f"--override {field} was given, but every run has the "
-                          "same value") for field in unused]
+    return [ledger.Notice("override_unused", f"--override {field} was given, but every run has the same value"
+                          + (" or no run's must_match names it" if ledger.is_extra_name(field) else ""))
+            for field in unused]
 
 
 def _incomplete_sentences(runs: list[Named]) -> list[str]:

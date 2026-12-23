@@ -328,7 +328,7 @@ def _add_varies(command) -> None:
 def _add_compare_flags(command) -> None:
     """§ 4.10's judging flags, which `alternate` passes on to its compare."""
     command.add_argument("--override", action="append", type=_override, default=[],
-                         metavar="FIELD=REASON", help="let one compare-blocking header field differ")
+                         metavar="FIELD=REASON", help="let one compare-blocking header field, or extra.KEY, differ")
     floors = compare.DEFAULT_FLOORS
     command.add_argument("--min-ms", type=_bounded, default=floors.min_ms, metavar="M",
                          help=f"the smallest change that counts, in ms (default {floors.min_ms})")
@@ -418,7 +418,7 @@ def _add_bisect(commands) -> None:
     bisect.add_argument("--bad", nargs="+", metavar="FILE", help=f"at least {bisecting.FEWEST_REFERENCES} "
                         "runs of a known-bad commit")
     bisect.add_argument("--override", action="append", type=_override, default=[],
-                        metavar="FIELD=REASON", help="let one compare-blocking header field differ")
+                        metavar="FIELD=REASON", help="let one compare-blocking header field, or extra.KEY, differ")
     # No default: None says the flag was not given, so a floor given with
     # --bad-above can be refused. _bisect fills in compare.DEFAULT_FLOORS.
     floors = compare.DEFAULT_FLOORS
@@ -533,11 +533,12 @@ def _share(top: int):
 
 
 def _override(text: str) -> tuple[str, str]:
-    """FIELD=REASON: a compare-blocking field, and a reason that is not empty."""
+    """FIELD=REASON: a compare-blocking field, or a key of extra, and a
+    reason that is not empty."""
     field, _, reason = text.partition("=")
-    if field not in compare.OVERRIDABLE:
+    if field not in compare.OVERRIDABLE and not ledger.is_extra_name(field):
         raise argparse.ArgumentTypeError(f"'{field}' is not a compare-blocking field; those are "
-                                         f"{', '.join(compare.OVERRIDABLE)}")
+                                         f"{', '.join(compare.OVERRIDABLE)}, or extra.KEY for a key a must_match names")
     if not reason.strip():
         raise argparse.ArgumentTypeError(f"--override {field} needs a reason: {field}=REASON")
     return field, reason

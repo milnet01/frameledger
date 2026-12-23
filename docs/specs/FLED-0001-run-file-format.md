@@ -318,7 +318,8 @@ strings: each sanitizer the build was compiled with, such as
 `fifo_relaxed`, `mailbox`, `immediate`, or the writer's own word),
 `refresh_hz` (number above 0: the display's fixed refresh rate; absent
 under a variable one), `unknown` (array: the fields holding a
-stand-in, § 4.18.1), `extra` (object, the engine's own).
+stand-in, § 4.18.1), `must_match` (array: the `extra` keys two runs
+must agree on, below), `extra` (object, the engine's own).
 
 `resolution` is two whole numbers, each 1 or more. `render_scale`
 may be any finite number, 0 and negatives included: readers only
@@ -420,6 +421,29 @@ governor or a hot machine mimics a regression (FLED-0055):
 Two runs differing in any of them are not comparable without an
 override (§ 4.10). Two empty `inputs` lists are unknown, not
 equal.
+
+**`must_match`** adds an engine's own keys to those fields (FLED-0131;
+the three engines and ExperiRays, 2026-12-23). Each item names a key of
+`extra`, as `"extra.timing"`: `extra.` and the key, 1 to 64 ASCII
+letters, digits, points, hyphens or underscores. The key is one of
+`extra`'s own; a point in it reaches no deeper.
+
+- **Every key any compared run names is checked in every run**, so an
+  older file that names nothing cannot skip the check (ExperiRays, DOOM
+  Ants). Under `--variant` and `--varies` that is every file of the
+  command; under `--by-scene`, every file of the scene.
+- **Values match as § 4.10's do**, numbers by value; `1` and `"1"`
+  differ. An absent key matches only an absent one, and `null` counts as
+  absent. A value holding a number past a double, or nested too deep to
+  walk, cannot be compared, which is exit 3.
+- **Name what makes times incomparable**, such as how a span is timed or
+  which content was baked (UT Ants). Not what an A/B run sets apart, such
+  as a seed or a quality dial (ExperiRays).
+- **A value of another shape is not a breach**, since the field was
+  defined after schema 1's release: `check` warns `must_match_shape`,
+  and the well-formed names in it are still checked.
+
+A budget file's `match` takes no such key.
 
 ### 4.3 The static line
 
@@ -1254,7 +1278,8 @@ given for 25% (DOOM Ants). A limit at its top turns the check off
   as under `report`.
 
 **Refusals.** Every run is held against every other, within a set and
-across the two, on § 4.2's compare-blocking fields. `inputs` match when
+across the two, on § 4.2's compare-blocking fields and the keys their
+`must_match` names. `inputs` match when
 they hold the same `name` and `hash` pairs, in any order; two empty
 lists are unknown, not equal, so they refuse. An absent optional field
 (`tier`, `ray_tracing`) matches only another absent one. Numbers match
@@ -1264,12 +1289,13 @@ the runs' values and the `--override` that would allow it. It follows
 the overrides sentence, when there is one.
 
 - **`--override FIELD=REASON`** allows one field to differ. `FIELD`
-  must be a compare-blocking field and `REASON` must not be empty, or
-  exit 3; so does a field given twice. Each override goes into `overrides`. The first sentence is
+  must be a compare-blocking field, or `extra.KEY` in § 4.2's shape,
+  and `REASON` must not be empty, or exit 3; so does a field given twice. Each override goes into `overrides`. The first sentence is
   one sentence naming every override with its reason (S5), whatever
   else the compare says.
-- **An override for a field that does not differ** gives the warning
-  `override_unused`, and is still named.
+- **An override for a field that does not differ**, or for a key no
+  run's `must_match` names, gives the warning `override_unused`, and is
+  still named.
 
 **Taken under load** (S22). A run is taken under load when its
 `load.peak` is above `--max-load`, or its `gpu_busy_pct.peak` is above
@@ -6515,6 +6541,25 @@ breaks.
   `test_a_baseline_past_the_most_runs_is_refused_before_any_run` and
   `test_the_help_reads_as_written`.
   *Breaks when:* a mode takes the flag and ignores it.
+- **INV-180** — Every command that compares runs refuses when a key any
+  run's `must_match` names differs between two of them, giving the
+  values; `--override extra.KEY=REASON` lets it through, and warns where
+  it let nothing through.
+  *Test:* `tests/test_must_match.py::test_a_named_key_that_differs_refuses`:
+  named by both sides, by the new alone and by the old alone.
+  `test_runs_that_agree_or_name_nothing_are_compared`,
+  `test_the_keys_any_run_names_are_all_checked`,
+  `test_a_key_only_the_last_step_or_variant_names_is_checked_in_all`,
+  `test_a_named_value_that_cannot_be_compared_says_so`,
+  `test_an_override_that_let_nothing_through_is_unused` and
+  `test_every_command_that_compares_refuses`.
+  *Breaks when:* a file from before the field slips past it, or `1` is
+  held to differ from `1.0`.
+- **INV-181** — A `must_match` of another shape warns
+  `must_match_shape`, never a breach, and its good names still count.
+  *Test:* `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`
+  and `test_the_good_names_beside_a_bad_one_are_still_checked`.
+  *Breaks when:* a file an earlier release read is refused.
 
 ## 6. Failure modes
 
@@ -6602,6 +6647,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0153: INV-170.
 - FLED-0158: INV-171 to INV-175.
 - FLED-0054: INV-176 to INV-179.
+- FLED-0131: INV-180 and INV-181.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -6844,6 +6890,8 @@ it on each release they pin.
 | INV-177 | `tests/test_settle.py::test_the_second_look_judges_a_noisy_measure`, `tests/test_settle.py::test_a_change_under_the_floor_is_never_called`, `tests/test_settle.py::test_only_a_noisy_measure_is_looked_at_again`, `tests/test_settle.py::test_memory_is_larger_or_smaller`, `tests/test_settle.py::test_the_confidence_is_shared_over_the_noisy_measures`, `tests/test_settle.py::test_the_edges_of_the_table`, `tests/test_settle.py::test_runs_in_two_groups_are_never_settled`, `tests/test_settle.py::test_the_counts_are_exact`, `tests/test_settle.py::test_the_ends_dropped_are_the_published_ones` |
 | INV-178 | `tests/test_settle.py::test_a_slowdown_the_second_look_finds_is_worded_by_it`, `tests/test_settle.py::test_a_measure_still_noisy_says_what_would_settle_it`, `tests/test_settle.py::test_the_runs_needed`, `tests/test_settle.py::test_the_runs_needed_count_from_the_larger_set`, `tests/test_settle.py::test_too_few_runs_for_several_measures_says_name_fewer`, `tests/test_settle.py::test_what_the_first_look_says_is_not_said_of_the_second`, `tests/test_settle.py::test_the_table_says_what_a_noisy_measure_needs`, `tests/test_settle.py::test_the_text_tables_the_second_look` |
 | INV-179 | `tests/test_settle.py::test_the_opening_says_what_settle_does`, `tests/test_settle.py::test_scenes_and_variants_are_looked_at_again`, `tests/test_settle.py::test_a_steps_noise_is_settled_or_says_what_would`, `tests/test_settle.py::test_a_set_past_the_most_runs_is_refused`, `tests/test_settle.py::test_a_baseline_past_the_most_runs_is_refused_before_any_run`, `tests/test_settle.py::test_the_help_reads_as_written` |
+| INV-180 | `tests/test_must_match.py::test_a_named_key_that_differs_refuses`, `tests/test_must_match.py::test_runs_that_agree_or_name_nothing_are_compared`, `tests/test_must_match.py::test_the_keys_any_run_names_are_all_checked`, `tests/test_must_match.py::test_a_key_only_the_last_step_or_variant_names_is_checked_in_all`, `tests/test_must_match.py::test_a_named_value_that_cannot_be_compared_says_so`, `tests/test_must_match.py::test_an_override_that_let_nothing_through_is_unused`, `tests/test_must_match.py::test_every_command_that_compares_refuses` |
+| INV-181 | `tests/test_must_match.py::test_a_must_match_of_another_shape_warns`, `tests/test_must_match.py::test_the_good_names_beside_a_bad_one_are_still_checked` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |
