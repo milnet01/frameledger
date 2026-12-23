@@ -218,7 +218,9 @@ def test_no_shown_data(capsys, tmp_path):
     path = write(tmp_path, run_text(header(), figures_lines(shown=False)))
     assert cli.main(["report", path]) == 0
     expected = (FIXTURES / "no-shown-data-report.txt").read_text(encoding="utf-8")
-    assert capsys.readouterr().out == expected
+    text = capsys.readouterr().out
+    # The hitches came later (FLED-0058): their paragraph aside.
+    assert "\n\n".join(part for part in text.split("\n\n") if not part.startswith("Hitches,")) == expected
     # shown_clock none names no source, so the text says nothing of shown data either.
     sourceless = write(tmp_path, run_text(header(shown_clock="none"), figures_lines(shown=False)), "none.csv")
     assert cli.main(["report", sourceless]) == 0

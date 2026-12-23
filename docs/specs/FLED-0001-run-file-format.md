@@ -827,7 +827,7 @@ on standard error: exit 1 would read as a regression (FLED-0089).
 | Command | Does | Exit |
 |---|---|---|
 | `check FILE…` | says whether each file meets this spec | 0 all conform; 1 any breach; 3 unreadable |
-| `report FILE [--html PAGE [--fps N]] [--warmup-s S] [--all-frames]` | cost ranking per pass and segment kind, bound-by share, worst frames; a page with a graph (§ 4.21) | 0; 3 file error, or PAGE refused or not written |
+| `report FILE [--html PAGE [--fps N]] [--hitch-over K] [--hitch-min-ms M] [--warmup-s S] [--all-frames]` | cost ranking per pass and segment kind, bound-by share, worst frames; a page with a graph (§ 4.21) | 0; 3 file error, or PAGE refused or not written |
 | `floor FILE --fps N [--warmup-s S] [--budget-ms B] [--no-windows] [--no-frames] [--allow-frames K] [--all-frames] [--measure frame/wall\|frame/shown_interval]` | S8's two checks | 0 pass; 1 fail; 2 inconclusive; 3 error |
 | `--selftest` | the analyser's own checks on built-in samples | 0 pass; 1 fail |
 | `--version` | prints the version | 0 |
@@ -958,6 +958,9 @@ than 100 columns. No meaning is carried by colour.
 "slowest_1pct_mean_ms", "slowest_1pct_frames", "slowest_0_1pct_mean_fps",
 "slowest_0_1pct_mean_ms", "slowest_0_1pct_frames"}], "shown_lows": [ the
 keys of "lows" ],
+"hitches": {"over", "min_ms", "kinds": [{"segment_kind", "frames",
+"too_few_neighbours", "hitches", "per_1000", "time_pct", "worst":
+{"frame", "wall_ms", "median_ms", "extra_ms", "times_median"}}]},
 "bound_by": {"cpu", "gpu", "applies"},
 "worst_frames": [{"frame", "segment", "wall_ms", "top_pass"}],
 "missing_gpu_frames", "static", "shown_clock"}`. For `check`: `{"files": [{"path",
@@ -1042,6 +1045,23 @@ The `report` result, agreed with the three engines for FLED-0003:
   frames it rests on, 1 for a percentile. FPS and ms are given to
   three places, in the text and in JSON. No other command gives or
   judges a low.
+- **`hitches`** counts the frames much slower than those around them, a
+  stutter no median or low names (FLED-0058, agreed with the three engines
+  2026-12-23). A frame's neighbours are `explain`'s (§ 4.23): 10 at least,
+  of its own segment, never one with `event/cut`. A hitch is over
+  `--hitch-over` K times their median `frame/wall`, 1.5 unless given, and
+  at least `--hitch-min-ms` M more than it, 0 unless given: at 2 ms a
+  frame, 1.5 times is 1 ms, which nobody sees (DOOM Ants). So by default
+  they are the frames `explain` calls slow in the same frames; it reads
+  the warm-up's too, which `--warmup-s` takes from `report`. Per segment
+  kind, never added together (UT Ants): `frames` judged, those with
+  `too_few_neighbours`, `hitches`, how many `per_1000` judged, and
+  `time_pct`, their percent of the judged frames' time, both to two
+  places and null with none judged. `worst` is the hitch most ms over its
+  median, the first of equals, null without one, so that `explain
+  --frame` can take it (Vestige). The text gives one table, a
+  row a kind, before the worst frames, and a line for each kind's worst. It has no verdict, and `compare` does not judge it: one
+  run's count is small, and jumps from run to run.
 - **Shown frames** (FLED-0132, § 4.4). An interval of zero or less is
   in no shown figure here or under `compare`: § 4.4 warns it. `frame_times`
   gives `frame/shown_interval` its median and 99th percentile, as any
@@ -3196,7 +3216,7 @@ FLED-0039 builds this. `report` can also write one web page showing
 the run as a graph. Designed with the three engines 2026-11-17.
 
 ```
-report FILE [--html PAGE [--fps N]] [--warmup-s S] [--all-frames]
+report FILE [--html PAGE [--fps N]] [--hitch-over K] [--hitch-min-ms M] [--warmup-s S] [--all-frames]
 ```
 
 **The page is written beside the usual output.** On success, standard
@@ -6760,6 +6780,20 @@ breaks.
   `test_a_min_far_below_the_median_warns`,
   and `test_warnings_name_their_scene_and_builds_are_checked_over_all`.
   *Breaks when:* the builds take turns, always in one order, and nothing is said.
+- **INV-189** — `report` counts as hitches the frames over K times their
+  neighbours' median and at least M ms more, per segment kind, says apart
+  those with too few neighbours, names the worst, and by default agrees with
+  `explain`.
+  *Test:* `tests/test_hitches.py::test_a_hitch_is_counted_with_the_worst_named`,
+  `test_the_worst_has_the_most_extra_time`,
+  `test_the_limits_are_set_for_one_call`,
+  `test_kinds_are_never_added_together`,
+  `test_a_frame_with_too_few_around_it_is_said_apart`,
+  `test_a_cut_frame_is_no_neighbour`,
+  `test_a_warmup_is_out_of_the_count`,
+  `test_report_and_explain_name_the_same_frames`
+  and `test_a_limit_that_means_nothing_is_refused`.
+  *Breaks when:* a frame nothing could be said of counts as smooth.
 
 ## 6. Failure modes
 
@@ -6850,6 +6884,7 @@ without the rule, then passing — per `testing.md`. Who builds each:
 - FLED-0131: INV-180 and INV-181.
 - FLED-0057: INV-182.
 - FLED-0161: INV-183 to INV-188.
+- FLED-0058: INV-189.
 
 MSVC is not tested here. Vestige and UT Ants compile the header with
 it on each release they pin.
@@ -7101,6 +7136,7 @@ it on each release they pin.
 | INV-186 | `tests/test_pairing.py::test_a_pair_left_out_makes_it_inconclusive`, `tests/test_pairing.py::test_a_file_of_no_scene_makes_it_inconclusive`, `tests/test_pairing.py::test_a_file_that_changes_scene_is_left_out`, `tests/test_pairing.py::test_a_key_one_pair_names_is_held_to_in_all`, `tests/test_pairing.py::test_a_key_that_cannot_be_compared_leaves_its_pair_out`, `tests/test_pairing.py::test_an_override_lets_a_pair_in`, `tests/test_pairing.py::test_no_pair_compared_is_an_error` |
 | INV-187 | `tests/test_pairing.py::test_a_name_no_run_has_is_an_error`, `tests/test_pairing.py::test_measures_share_the_99_percent`, `tests/test_pairing.py::test_a_kind_few_scenes_have_is_passed_over`, `tests/test_pairing.py::test_a_pass_only_one_run_has_is_counted`, `tests/test_pairing.py::test_a_kind_one_build_renamed_is_not_passed`, `tests/test_pairing.py::test_a_kind_mostly_in_one_run_is_not_passed` |
 | INV-188 | `tests/test_pairing.py::test_the_order_of_the_runs_warns`, `tests/test_pairing.py::test_warnings_name_their_scene_and_builds_are_checked_over_all`, `tests/test_pairing.py::test_a_min_far_below_the_median_warns` |
+| INV-189 | `tests/test_hitches.py::test_a_hitch_is_counted_with_the_worst_named`, `tests/test_hitches.py::test_the_worst_has_the_most_extra_time`, `tests/test_hitches.py::test_the_limits_are_set_for_one_call`, `tests/test_hitches.py::test_kinds_are_never_added_together`, `tests/test_hitches.py::test_a_frame_with_too_few_around_it_is_said_apart`, `tests/test_hitches.py::test_a_cut_frame_is_no_neighbour`, `tests/test_hitches.py::test_a_warmup_is_out_of_the_count`, `tests/test_hitches.py::test_report_and_explain_name_the_same_frames`, `tests/test_hitches.py::test_a_limit_that_means_nothing_is_refused` |
 | 4.21, how the page looks in a browser: zoom, the switch, greyscale | **`Partial:`** opened by hand in Firefox and Chromium before release; nothing here |
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.13, S19 speed | `tests/test_speed.py::test_a_million_row_survey_is_under_a_minute` |

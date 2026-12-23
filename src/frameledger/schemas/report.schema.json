@@ -360,6 +360,113 @@
           },
           "description": "The lows over frame/shown_interval, with the same keys as lows, per segment kind holding one above zero (FLED-0132); an interval of zero or less is left out."
         },
+        "hitches": {
+          "type": "object",
+          "properties": {
+            "over": {
+              "type": "number",
+              "description": "--hitch-over: a hitch takes more than this many times the median of the frames around it."
+            },
+            "min_ms": {
+              "type": "number",
+              "description": "--hitch-min-ms: and at least this many ms more than it."
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "segment_kind": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The segment's kind, the part of a segment name before its colon; an engine chooses its kinds, such as view or spot. Null for frames with no segment."
+                  },
+                  "frames": {
+                    "type": "integer",
+                    "description": "The frames judged: those with a frame/wall and enough frames around them."
+                  },
+                  "too_few_neighbours": {
+                    "type": "integer",
+                    "description": "The frames with a frame/wall and too few frames around them to judge."
+                  },
+                  "hitches": {
+                    "type": "integer",
+                    "description": "The frames judged that are hitches."
+                  },
+                  "per_1000": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Hitches in every 1000 frames judged, to two places; null with no frame judged."
+                  },
+                  "time_pct": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "The share of the judged frames' time spent in hitches, in percent to two places; null with no frame judged."
+                  },
+                  "worst": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "frame": {
+                        "type": "integer",
+                        "description": "Its frame number; explain --frame takes it."
+                      },
+                      "wall_ms": {
+                        "type": "number",
+                        "description": "Its frame/wall, in ms."
+                      },
+                      "median_ms": {
+                        "type": "number",
+                        "description": "The median frame/wall of the frames around it, in ms."
+                      },
+                      "extra_ms": {
+                        "type": "number",
+                        "description": "How much longer it took than that median, in ms."
+                      },
+                      "times_median": {
+                        "type": "number",
+                        "description": "Its wall over that median, to two places."
+                      }
+                    },
+                    "required": [
+                      "extra_ms",
+                      "frame",
+                      "median_ms",
+                      "times_median",
+                      "wall_ms"
+                    ],
+                    "description": "The hitch that took the most ms over the median of the frames around it; the first, of equals. Null with no hitch."
+                  }
+                },
+                "required": [
+                  "frames",
+                  "hitches",
+                  "per_1000",
+                  "segment_kind",
+                  "time_pct",
+                  "too_few_neighbours",
+                  "worst"
+                ],
+                "description": "One segment kind's hitches."
+              },
+              "description": "Per segment kind with a frame/wall; kinds are never added together."
+            }
+          },
+          "required": [
+            "kinds",
+            "min_ms",
+            "over"
+          ],
+          "description": "The frames much slower than the frames around them, counted as explain finds slow frames (FLED-0058)."
+        },
         "bound_by": {
           "type": "object",
           "properties": {
@@ -490,6 +597,7 @@
               "bound_by",
               "frame_times",
               "generated_frames",
+              "hitches",
               "lows",
               "missing_gpu_frames",
               "pacing",

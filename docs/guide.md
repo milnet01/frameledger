@@ -111,6 +111,10 @@ start, then [Making run files](#making-run-files).
      0.1% low (p99.9)                                          29.940        33.400                 1
      0.1% low (mean of slowest 0.1%)                           29.940        33.400                 1
 
+   Hitches, frames over 1.5 times the median of the frames around them:
+     segments                                     judged  not judged    hitches    in 1000      time
+     view                                              0           3          0          -         -
+
    Worst frames, longest first:
           frame  segment                              wall ms  top pass
               2  view:1                                33.400  gpu/shadows
@@ -614,6 +618,14 @@ shows one. Read it top down:
   of the slowest 1% of walls; the two `0.1% low` rows likewise.
   `frames` is how many frames each rests on. Under 1000 frames, both
   0.1% lows are the slowest frame's, and a warning says so.
+- **Hitches** are the frames that took over 1.5 times the median of the
+  frames around them, the stutters a median hides. The table gives how
+  many, how many in 1000 and their share of the time, and names the worst
+  one, for `explain --frame` to take apart. `not judged` counts frames
+  with fewer than 10 neighbours, as [explain](#reading-an-explain) picks
+  them. `--hitch-over 2` asks for twice the
+  median. Where frames are very short, `--hitch-min-ms 4` leaves out
+  those less than 4 ms longer, which nobody sees.
 - **Worst frames** lists the longest `wall` times, and names the
   costliest pass in each frame as its `top pass`.
 

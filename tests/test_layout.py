@@ -37,6 +37,7 @@ ALLOWED = {
     "kit": {"ledger"},
     "quiet": {"ledger"},
     "explain": {"floor_check", "run_report", "stats", "ledger"},
+    "hitches": {"explain", "run_report", "ledger"},
     "schemas": {"ledger"},
     "strict": {"ledger", "stats", "quoting"},
     "render": set(),

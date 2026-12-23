@@ -31,6 +31,7 @@ import compare
 import expect
 import floor_check
 import generated
+import hitches
 import kit
 import explain
 import ledger
@@ -127,6 +128,11 @@ def _parser() -> _Parser:
                         "an earlier page at PAGE is replaced, and anything else there is refused")
     report.add_argument("--fps", action="append", type=_as_typed, metavar="N",
                         help="with --html: draw a budget line at 1000/N ms")
+    report.add_argument("--hitch-over", type=_above_one, default=hitches.DEFAULT_OVER, metavar="K",
+                        help="count a frame as a hitch when it takes over K times the median of the frames around "
+                        f"it (default {hitches.DEFAULT_OVER}, as explain's slow frames)")
+    report.add_argument("--hitch-min-ms", type=_bounded, default=hitches.NO_MIN_MS, metavar="M",
+                        help="and at least M ms more than that median (default 0)")
     _add_warmup(report)
     _add_all_frames(report)
     _add_output_flags(report)
@@ -480,6 +486,14 @@ def _positive(text: str) -> Decimal:
     value = _number(text)
     if value <= 0:
         raise argparse.ArgumentTypeError(f"'{text}' must be above zero")
+    return value
+
+
+def _above_one(text: str) -> Decimal:
+    """--hitch-over's K: at 1 or less, half of a steady run would be hitches."""
+    value = _bounded(text)
+    if value <= 1:
+        raise argparse.ArgumentTypeError(f"'{text}' must be above 1")
     return value
 
 
@@ -854,7 +868,8 @@ def _report(args: argparse.Namespace) -> dict:
         run = warmup.read(args.file, args.all_frames, _warmup_us(args.warmup_s))
         built = run_report.report(run)
         built = {**built, "summary": warmup.report_sentences(run) + built["summary"],
-                 "result": {**built["result"], "warmup_s": _warmup_us(args.warmup_s) / floor_check.SECOND}}
+                 "result": {**built["result"], "warmup_s": _warmup_us(args.warmup_s) / floor_check.SECOND,
+                            "hitches": hitches.hitches(run, hitches.Limits(args.hitch_over, args.hitch_min_ms))}}
         built = _say_generated(built, run, args.all_frames)
     except ledger.LedgerError as error:
         return _file_error("report", error)

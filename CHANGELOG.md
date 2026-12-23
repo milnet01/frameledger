@@ -21,8 +21,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   needs 8 scenes or more, and says nothing of any one scene. A scene that
   could not be compared makes the answer inconclusive. `--pair-by order`
   pairs repeats in the order given, and the new warning `same_side_first`
-  says when the runs took turns but one build ran first in every pair (FLED-0161, asked by DOOM
-  Ants).
+  says when the runs took turns but one build ran first in every
+  pair (FLED-0161, asked by DOOM Ants).
+- `report` counts hitches: frames that took over 1.5 times the median of
+  the frames around them, as `explain` finds slow frames. For each segment
+  kind it gives how many, how many in 1000, their share of the time, and
+  the worst one, whose number `explain --frame` takes. `--hitch-over K`
+  and `--hitch-min-ms M` change the limits. No verdict changes (FLED-0058,
+  agreed with Vestige, DOOM Ants and UT Ants).
 
 - `floor` says how much of the time the frames over the budget filled,
   in its `Frames:` sentence and as `time_over_budget_pct` in `--json`.

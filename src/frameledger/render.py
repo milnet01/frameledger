@@ -288,11 +288,33 @@ def _report_body(result: dict) -> list[Block]:
                                   for name, fps, ms, frames in LOWS]), ""]
         if shown_known and kind not in shown_lows:
             blocks += [f"No shown data in {_frames_in(kind)}.", ""]
+    blocks += _hitch_blocks(report["hitches"])
     if report["worst_frames"]:
         blocks += [_frame_table("Worst frames, longest first:", report["worst_frames"]), ""]
     if report["static"]:
         blocks += _static_blocks(report["static"])
     return _trimmed(blocks)
+
+
+def _plain(value: float) -> str:
+    """A limit as it was given, `2` for 2.0, with no digit rounded away."""
+    return format(Decimal(repr(value)).normalize(), "f")
+
+
+def _hitch_blocks(hitches: dict) -> list[Block]:
+    """§ 4.8's hitches: a row a segment kind, then each kind's worst."""
+    if not hitches["kinds"]:
+        return []
+    least = f", and {_plain(hitches['min_ms'])} ms more" if hitches["min_ms"] else ""
+    rows = [[_kind_name(k["segment_kind"]), str(k["frames"]), str(k["too_few_neighbours"]), str(k["hitches"]),
+             "-" if k["per_1000"] is None else f"{k['per_1000']:.2f}",
+             "-" if k["time_pct"] is None else f"{k['time_pct']:.2f}%"] for k in hitches["kinds"]]
+    worst = [f"  Worst in {_frames_in(k['segment_kind'])}: frame {w['frame']}, {w['wall_ms']:.3f} ms, "
+             f"{w['extra_ms']:.3f} ms more, {w['times_median']:.2f} times"
+             for k in hitches["kinds"] if (w := k["worst"])]
+    return [Table(f"Hitches, frames over {_plain(hitches['over'])} times the median of the frames around them{least}:",
+                  [Column("segments", 40, fit=_fitter(40)), Column("judged", 9, True), Column("not judged", 10, True),
+                   Column("hitches", 9, True), Column("in 1000", 9, True), Column("time", 8, True)], rows), *worst, ""]
 
 
 def _share(share: float) -> str:

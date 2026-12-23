@@ -47,6 +47,8 @@ Four parts. The format spec is the only thing the other three share.
     be compared, with overrides (S5).
   - `run_report.py` — one run: cost ranking, bound-by, worst frames,
     pacing (S2, S3, S13, S14).
+  - `hitches.py` — `report`'s count of the frames much slower than those
+    around them, on `explain.py`'s rule for neighbours.
   - `floor_check.py` — the floor check (S8) and the timeline it judges.
     `cli.py` runs the `floor` command from it, and `survey.py` gives its
     single-frame check. `budgeting.py` and `picture.py` read its
@@ -203,6 +205,7 @@ tool, not by any one part.
   also imports `variants.py`, for its rule on names. `pairing.py` imports
   `compare.py`, `run_report.py`, `settling.py`, and `scenes.py`, for how it
   reads a scene's files.
+  `hitches.py` imports `explain.py`, `run_report.py` and `ledger.py`.
   `explain.py` imports `floor_check.py`, `run_report.py`, `stats.py` and
   `ledger.py`.
   `floor_check.py` imports `run_report.py`, `trust.py` and `ledger.py`;

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from fractions import Fraction
 from functools import lru_cache
@@ -66,8 +66,7 @@ def explain(run: ledger.Run, top: int | None, frame: int | None, warmup_us: int)
         _refuse_frame(run, frame)
     order = sorted(run.frames)
     segments = {number: ledger.frame_segment(rows) for number, rows in run.frames.items()}
-    every = [_judged(run, order, place, segments) for place, number in enumerate(order)
-             if WALL in run.frames[number]]
+    every = [j for _, j in judged_frames(run, order, segments)]
     judged = [j for j in every if j is not None]
     slow = sorted((j for j in judged if is_slow(j.wall, j.median)), key=lambda j: (-(j.wall - j.median), j.frame))
     too_few = len(every) - len(judged)
@@ -115,6 +114,16 @@ def neighbours(run: ledger.Run, order: list[int], place: int, segments: dict[int
     around = order[max(place - REACH, 0):place] + order[place + 1:place + 1 + REACH]
     return [n for n in around
             if WALL in run.frames[n] and CUT not in run.frames[n] and segments[n] == segment]
+
+
+def judged_frames(run: ledger.Run, order: list[int],
+                  segments: dict[int, str]) -> Iterator[tuple[int, Judged | None]]:
+    """Each frame of `order` with a wall, and how it stands against its
+    neighbours: None when it has too few. hitches.py counts from it too,
+    so `report` and `explain` call the same frames slow."""
+    for place, number in enumerate(order):
+        if WALL in run.frames[number]:
+            yield number, _judged(run, order, place, segments)
 
 
 def _judged(run: ledger.Run, order: list[int], place: int, segments: dict[int, str]) -> Judged | None:
