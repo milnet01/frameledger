@@ -317,7 +317,8 @@ scripts/freeze_schemas.py           writes <version>/
 - **The release cannot forget.** With `cli.VERSION` at 0.8.0 or later,
   the tests fail when `tests/fixtures/schemas/<VERSION>/` is absent,
   and `scripts/check-release.sh` fails when its schema files differ
-  from the tree's. Neither asks it of an earlier version.
+  from the tree's, or when `keys.json` or a file's line in `SHA256SUMS`
+  is missing or wrong. Neither asks it of an earlier version.
 - **Later output is held to every frozen set** (INV-6), three ways.
   Each sample's output validates against its command's frozen file, in
   the open form: a changed type fails. Each sample a frozen

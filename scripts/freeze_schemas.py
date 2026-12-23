@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -150,13 +152,23 @@ def freeze(frozen_root: Path, outputs: dict[str, dict], version: str = cli.VERSI
     contents = {file_name(command): (SCHEMAS / file_name(command)).read_bytes() for command in schemas.COMMANDS}
     keys = json.dumps(sample_keys(outputs, tree_schemas()), indent=1) + "\n"
     contents[KEYS] = keys.encode("utf-8")
-    folder.mkdir(parents=True)
-    sums = read_sums(frozen_root)
-    for name, data in contents.items():
-        (folder / name).write_bytes(data)
-        sums[f"{version}/{name}"] = hashlib.sha256(data).hexdigest()
-    lines = "".join(f"{digest}  {name}\n" for name, digest in sorted(sums.items()))
-    (frozen_root / SUMS).write_bytes(lines.encode("utf-8"))  # bytes: LF on any system
+    # Built beside its place and renamed last, so a write that fails leaves
+    # no part of a set, which the next run would refuse as frozen.
+    partial, new_sums = frozen_root / f".{version}.partial", frozen_root / f"{SUMS}.partial"
+    shutil.rmtree(partial, ignore_errors=True)  # a killed run's
+    partial.mkdir(parents=True)
+    try:
+        sums = read_sums(frozen_root)
+        for name, data in contents.items():
+            (partial / name).write_bytes(data)
+            sums[f"{version}/{name}"] = hashlib.sha256(data).hexdigest()
+        lines = "".join(f"{digest}  {name}\n" for name, digest in sorted(sums.items()))
+        new_sums.write_bytes(lines.encode("utf-8"))  # bytes: LF on any system
+        os.replace(new_sums, frozen_root / SUMS)
+        os.replace(partial, folder)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+        new_sums.unlink(missing_ok=True)
     return sorted(f"{version}/{name}" for name in contents)
 
 

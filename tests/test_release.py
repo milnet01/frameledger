@@ -371,6 +371,10 @@ def tag_ready(tmp_path, version, edit=None):
     frozen.mkdir(parents=True)
     for schema in (tree / "src" / "frameledger" / "schemas").glob("*.schema.json"):
         shutil.copy2(schema, frozen / schema.name)
+    (frozen / "keys.json").write_text("{}\n", encoding="utf-8")
+    (frozen.parent / "SHA256SUMS").write_text("".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {version}/{path.name}\n"
+        for path in sorted(frozen.iterdir())), encoding="utf-8", newline="\n")
     in_tree(tree, "git", "init", "-q")
     in_tree(tree, "git", "add", "-A")
     in_tree(tree, "git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q",
@@ -381,6 +385,9 @@ def tag_ready(tmp_path, version, edit=None):
     sha = built.stdout.split()[-1]
     (tree / "CHANGELOG.md").write_text(f"# Changelog\n\n## [{version}]\n\n- The archive. SHA256 `{sha}`.\n",
                                        encoding="utf-8")
+    in_tree(tree, "git", "add", "CHANGELOG.md")
+    in_tree(tree, "git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q",
+            "--no-verify", "-m", "notes")
     return tree
 
 
@@ -448,6 +455,34 @@ def test_check_release_names_an_uncommitted_launcher(tmp_path):
     done, _ = check_release(tag_ready(tmp_path, "9.9.9", edit), tmp_path)
     assert done.returncode == 0, done.stderr
     assert "launcher/frameledger" in done.stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_names_an_uncommitted_script(tmp_path):
+    """build_release.py makes the archive, so an uncommitted edit to it is named."""
+    def edit(tree):
+        with (tree / "scripts" / "build_release.py").open("a", encoding="utf-8") as script:
+            script.write("# edited\n")
+    done, _ = check_release(tag_ready(tmp_path, "9.9.9", edit), tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert "scripts/build_release.py" in done.stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+@pytest.mark.parametrize("damage", ["no keys.json", "no sums line", "keys.json changed"])
+def test_check_release_wants_the_whole_frozen_set(tmp_path, damage):
+    tree = tag_ready(tmp_path, "9.9.9")
+    schemas = tree / "tests" / "fixtures" / "schemas"
+    if damage == "no keys.json":
+        (schemas / "9.9.9" / "keys.json").unlink()
+    elif damage == "no sums line":
+        lines = (schemas / "SHA256SUMS").read_text(encoding="utf-8").splitlines(keepends=True)
+        (schemas / "SHA256SUMS").write_text("".join(lines[1:]), encoding="utf-8")
+    else:
+        (schemas / "9.9.9" / "keys.json").write_text("[]\n", encoding="utf-8")
+    done, _ = check_release(tree, tmp_path)
+    assert done.returncode == 1
+    assert "freeze_schemas.py" in done.stderr
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")

@@ -36,10 +36,22 @@ if [[ $(printf '%s\n' "$first_frozen" "$version" | sort -V | head -n 1) == "$fir
             exit 1
         fi
     done
+    # keys.json too, and each file's line in SHA256SUMS: a set cut short passes the loop above.
+    if command -v sha256sum >/dev/null; then sum=(sha256sum); else sum=(shasum -a 256); fi
+    for file in "$frozen"/*.schema.json "$frozen/keys.json"; do
+        name=$version/$(basename "$file")
+        if [[ ! -f $file ]] ||
+            ! grep -qxF "$("${sum[@]}" "$file" | cut -d ' ' -f 1)  $name" tests/fixtures/schemas/SHA256SUMS; then
+            echo "check-release: $file is missing, or SHA256SUMS does not hold its hash; the set is not whole, so" \
+                 "delete it and run scripts/freeze_schemas.py" >&2
+            exit 1
+        fi
+    done
     echo "check-release: $frozen holds this tree's result schemas"
 fi
 # The archive is built from the working tree, so name any uncommitted file
-# that went into the hash. At bump time that is the VERSION edit; anything
+# that went into the hash or the checks above. At bump time that is the
+# VERSION edit, the CHANGELOG section and the frozen schemas; anything
 # else will not be in the tag, and release.yml will then fail on it.
-uncommitted=$(git status --short -- src include launcher LICENSE)
+uncommitted=$(git status --short -- src include launcher LICENSE scripts CHANGELOG.md tests/fixtures/schemas)
 [[ -z $uncommitted ]] || printf 'check-release: built from uncommitted files:\n%s\n' "$uncommitted"

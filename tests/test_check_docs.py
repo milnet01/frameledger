@@ -74,3 +74,22 @@ def test_a_percent_encoded_link_is_decoded(check_docs, tmp_path):
     """GitHub decodes %20 in a link, so `my%20notes.md` names `my notes.md`."""
     (tmp_path / "my notes.md").write_text("# Top\n", encoding="utf-8")
     assert check_docs.link_problems(_doc(tmp_path, "[n](my%20notes.md#top)\n")) == []
+
+
+@pytest.mark.parametrize(("text", "line"), [
+    ("[the long\nname](gone.md)\n", 2),
+    ("a `code\nspan` then [b](gone.md) `x`\n", 2),  # the span closes from the line above
+    ("```x``` is inline code\n[a](gone.md)\n", 2),  # not a fence
+])
+def test_a_link_is_read_as_its_paragraph(check_docs, tmp_path, text, line):
+    assert check_docs.link_problems(_doc(tmp_path, text)) == [f"doc.md:{line}: link to gone.md: no such file"]
+
+
+def test_a_stray_backtick_hides_no_link_in_the_next_item(check_docs, tmp_path):
+    doc = _doc(tmp_path, "- a ` stray\n- [b](gone.md) and ` another\n")
+    assert check_docs.link_problems(doc) == ["doc.md:2: link to gone.md: no such file"]
+
+
+def test_a_leading_slash_is_the_repositorys_root(check_docs, tmp_path):
+    (tmp_path / "README.md").write_text("# Top\n", encoding="utf-8")
+    assert check_docs.link_problems(_doc(tmp_path, "[x](/README.md#top)\n")) == []

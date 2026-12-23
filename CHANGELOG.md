@@ -353,6 +353,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   ended but were never collected, as in some containers; runs with standard
   error closed; and fails at once a command that leaves a folder at its
   run's path.
+- The gate's document check reads a link across a line end, a line of
+  inline ``` backticks and a link from the repository's root. A failed
+  freeze of files or schemas leaves nothing half written, and
+  `check-release.sh` wants a whole frozen set and names uncommitted scripts.
 
 ### Changed
 

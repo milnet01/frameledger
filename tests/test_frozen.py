@@ -326,3 +326,31 @@ def test_freeze_refuses_a_changed_frozen_file(tmp_path, damage):
         freeze.freeze(folder)
     assert (folder / freeze.SUMS).read_bytes() == before
     assert not (folder / "run-schema-1-new.json").exists()
+
+
+def unfrozen_run(tmp_path):
+    """A frozen folder with one run file not yet frozen."""
+    folder = copy_of_frozen(tmp_path)
+    shutil.copy(folder / "run-schema-1-c.csv", folder / "run-schema-1-new.csv")
+    return folder
+
+
+def test_freeze_leaves_no_half_written_values(tmp_path, monkeypatch):
+    folder = unfrozen_run(tmp_path)
+    before = (folder / freeze.SUMS).read_bytes()
+    with monkeypatch.context() as patched:
+        patched.setattr(freeze, "values", lambda path: {"name": chr(0xD800)})  # no UTF-8 holds it
+        with pytest.raises(ledger.LedgerError):
+            freeze.freeze(folder)
+    assert (folder / freeze.SUMS).read_bytes() == before
+    assert not list(folder.glob("run-schema-1-new.json*"))
+
+
+@pytest.mark.parametrize("text", ["", "{}"])
+def test_freeze_refuses_stored_values_it_did_not_write(tmp_path, text):
+    folder = unfrozen_run(tmp_path)
+    (folder / "run-schema-1-new.json").write_text(text, encoding="utf-8")
+    before = (folder / freeze.SUMS).read_bytes()
+    with pytest.raises(ledger.LedgerError, match="not the values"):
+        freeze.freeze(folder)
+    assert (folder / freeze.SUMS).read_bytes() == before

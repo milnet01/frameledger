@@ -141,18 +141,48 @@ def freeze(folder: Path = FROZEN) -> list[str]:
         if digest_of(path) != digest:
             raise ledger.LedgerError("differs from its line in SHA256SUMS; a frozen file is never edited", str(path))
 
-    new_values = {path.with_suffix(".json"): values(path) for path in data
-                  if not path.with_suffix(".json").is_file()}
+    # A .json with no line yet must be what this would write, not the remains of a run that stopped.
+    for path in data:
+        stored = path.with_suffix(".json")
+        if stored.is_file() and stored.name not in sums and not _holds_values(stored, values(path)):
+            raise ledger.LedgerError("is not the values of its file, and no line in SHA256SUMS vouches for it; "
+                                     "delete it and run this again", str(stored))
 
-    # newline="\n": the folder is `-text` in .gitattributes, so on Windows a CRLF would be committed (Vestige).
+    # Every text is made bytes before any is written, so a value no UTF-8 holds writes nothing.
+    new_values = {}
+    for path in data:
+        stored = path.with_suffix(".json")
+        if not stored.is_file():
+            try:
+                new_values[stored] = (json.dumps(values(path), indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+            except UnicodeEncodeError as error:
+                raise ledger.LedgerError("holds text that is not UTF-8, so it cannot be frozen", str(path)) from error
     for path, kept in new_values.items():
-        path.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        _write(path, kept)
     added = sorted(path.name for path in folder.iterdir() if path.name != SUMS and path.name not in sums)
     for name in added:
         sums[name] = digest_of(folder / name)
-    (folder / SUMS).write_text("".join(f"{sums[name]}  {name}\n" for name in sorted(sums)), encoding="utf-8",
-                               newline="\n")
+    _write(folder / SUMS, "".join(f"{sums[name]}  {name}\n" for name in sorted(sums)).encode("utf-8"))
     return added
+
+
+def _holds_values(path: Path, read) -> bool:
+    try:
+        return same(read, json.loads(path.read_bytes()))
+    except ValueError:
+        return False
+
+
+def _write(path: Path, data: bytes) -> None:
+    """Write beside `path` and rename, so a write that fails leaves no half a
+    file. Bytes: the folder is `-text` in .gitattributes, so on Windows a
+    CRLF would be committed (Vestige)."""
+    partial = path.with_name(f"{path.name}.partial")
+    try:
+        partial.write_bytes(data)
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def main() -> int:

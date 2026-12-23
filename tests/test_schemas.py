@@ -724,6 +724,23 @@ def test_freeze_refuses_an_existing_folder(tmp_path, outputs):
     assert {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()} == before
 
 
+def test_a_failed_freeze_leaves_nothing_frozen(tmp_path, outputs, monkeypatch):
+    """A write that fails part way leaves no set, so the next freeze is whole."""
+    write = Path.write_bytes
+
+    def full(path, data):
+        if path.name == "keys.json":
+            raise OSError("no space left")
+        return write(path, data)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "write_bytes", full)
+        with pytest.raises(OSError):
+            freeze_schemas.freeze(tmp_path, outputs, "9.9.9")
+    assert list(tmp_path.iterdir()) == []
+    assert freeze_schemas.freeze(tmp_path, outputs, "9.9.9")
+
+
 # ---------------------------------------------------------------- INV-8, INV-9
 
 @pytest.mark.parametrize("name", SAMPLE_IDS)

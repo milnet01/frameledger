@@ -27,9 +27,12 @@ ROOT = Path(__file__).resolve().parent.parent
 # holds nothing after its marker but spaces.
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})\s*")
-CODE_SPAN = re.compile(r"`[^`]*`")
+# A span closes on a run of backticks as long as the one that opened it.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
+# A line that starts a block of its own, which no span or link reaches into.
+BLOCK_START = re.compile(r"\s*(?:[-*+] |[0-9]+[.)] |#{1,6}\s|\|)")
 INLINE_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-REFERENCE_LINK = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)")
+REFERENCE_LINK = re.compile(r"^[ \t]*\[[^\]\n]+\]:[ \t]*(\S+)", re.MULTILINE)
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
 CITED_TEST = re.compile(r"(tests/[\w/.-]+\.py)::(\w+)(?:::(\w+))?")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -49,7 +52,9 @@ def prose_lines(path: Path) -> list[tuple[int, str]]:
     a ``` block is code."""
     lines, opened = [], None
     for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if opened is None and (fence := FENCE.match(text)):
+        fence = FENCE.match(text) if opened is None else None
+        # A backtick fence's opening line holds no other backtick: ```x``` is a code span.
+        if fence and not (fence.group(1)[0] == "`" and "`" in text[fence.end():]):
             opened = fence.group(1)
         elif opened is not None:
             closing = CLOSING_FENCE.fullmatch(text)
@@ -58,6 +63,23 @@ def prose_lines(path: Path) -> list[tuple[int, str]]:
         else:
             lines.append((number, text))
     return lines
+
+
+def paragraphs(path: Path) -> list[tuple[int, str]]:
+    """(first line's number, text) for each run of prose lines read as one
+    block: a code span or a link's text may cross a line end inside it."""
+    blocks: list[tuple[int, list[str]]] = []
+    last, open_block = 0, False
+    for number, text in prose_lines(path):
+        if not text.strip():
+            open_block = False
+        elif open_block and number == last + 1 and not BLOCK_START.match(text):
+            blocks[-1][1].append(text)
+        else:
+            blocks.append((number, [text]))
+            open_block = not HEADING.match(text)
+        last = number
+    return [(number, "\n".join(lines)) for number, lines in blocks]
 
 
 def slug(heading: str) -> str:
@@ -85,13 +107,17 @@ def anchors(path: Path) -> set[str]:
 
 def link_problems(path: Path) -> list[str]:
     problems = []
-    for number, text in prose_lines(path):
-        text = CODE_SPAN.sub("", text)
-        for target in INLINE_LINK.findall(text) + REFERENCE_LINK.findall(text):
+    for first, text in paragraphs(path):
+        # A span goes, its line ends stay, so a line number still counts them.
+        text = CODE_SPAN.sub(lambda span: "\n" * span.group().count("\n"), text)
+        for found in [*INLINE_LINK.finditer(text), *REFERENCE_LINK.finditer(text)]:
+            target, number = found.group(1), first + text.count("\n", 0, found.start(1))
             if "://" in target or target.startswith("mailto:"):
                 continue
             file_part, _, anchor = (urllib.parse.unquote(part) for part in target.partition("#"))
-            linked = (path.parent / file_part).resolve() if file_part else path
+            # A leading / is the repository's root, as GitHub reads it.
+            base = ROOT if file_part.startswith("/") else path.parent
+            linked = (base / file_part.lstrip("/")).resolve() if file_part else path
             where = f"{path.relative_to(ROOT)}:{number}"
             if not linked.exists():
                 problems.append(f"{where}: link to {target}: no such file")

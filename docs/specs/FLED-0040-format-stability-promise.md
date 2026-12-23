@@ -295,7 +295,8 @@ spec that defines the schema.
 reader of the commit it runs in, and adds the new files' lines to
 `SHA256SUMS`. It refuses, writing nothing, when a file already listed
 has changed or is gone, when the folder has stored values and no
-`SHA256SUMS`, or when it holds anything that is not a frozen file.
+`SHA256SUMS`, when it holds anything that is not a frozen file, or when
+a `.json` with no line there is not what it would write.
 Read the new `.json` before committing it, and add the file's name to
 `FROZEN_FILES` in `tests/test_frozen.py`.
 
