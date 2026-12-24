@@ -32,6 +32,7 @@ import functools
 import hashlib
 import io
 import json
+import os
 import pkgutil
 import subprocess
 import sys
@@ -786,3 +787,21 @@ def test_json_holds_no_nan(bad, argv, code, monkeypatch, capsys):
     assert cli.main(argv) == code
     printed = capsys.readouterr()
     assert printed.out == "" and "cannot be written as JSON" in printed.err
+
+
+@pytest.mark.parametrize("sums", [None, "0  0.0.1/a.json\n"])
+def test_a_freeze_that_cannot_place_its_folder_leaves_the_sums(tmp_path, monkeypatch, outputs, sums):
+    if sums is not None:
+        (tmp_path / freeze_schemas.SUMS).write_text(sums, encoding="utf-8")
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    replace = os.replace
+
+    def failing(source, target):
+        if Path(target).name == "9.9.9":
+            raise OSError("no room")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", failing)
+    with pytest.raises(OSError, match="no room"):
+        freeze_schemas.freeze(tmp_path, outputs, "9.9.9")
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before

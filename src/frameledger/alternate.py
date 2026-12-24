@@ -308,9 +308,14 @@ def _only_zombies(group: int) -> bool:
     """Whether Linux's /proc shows the group with no task still running: a
     parent that never collects orphans, as a container's first process may
     not, keeps its dead in the group for good. False where /proc cannot
-    tell, and on other systems."""
-    if sys.platform != "linux":
+    tell, as where it hides other users' processes, and on other systems.
+    Two looks: one can miss a task started since its list was read."""
+    if sys.platform != "linux" or _state_and_group("/proc/1/stat") is None:
         return False
+    return _sees_only_zombies(group) and _sees_only_zombies(group)
+
+
+def _sees_only_zombies(group: int) -> bool:
     seen = False
     try:
         processes = [name for name in os.listdir("/proc") if name.isdigit()]

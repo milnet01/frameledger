@@ -347,7 +347,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   line), and decodes a percent-escape such as `%20` in a link. A cited
   test class is found; a method cited without its class is a problem.
 - `import presentmon` refuses a capture with a quote never closed, which
-  silently lost the rows after it, and a number too large to hold; it reads a
+  silently lost the rows after it, or with text after a closing quote, a
+  row whose fields are all empty, and a number too large to hold; it reads a
   date with a one-digit month, day or hour, says when starts did not read, and
   writes a year below 1000 in four digits.
 - `check --expect` no longer matches two numbers past a double's range, or

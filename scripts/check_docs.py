@@ -31,6 +31,7 @@ CLOSING_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})\s*")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
 # A line that starts a block of its own, which no span or link reaches into.
 BLOCK_START = re.compile(r"\s*(?:[-*+] |[0-9]+[.)] |#{1,6}\s|\|)")
+QUOTE = re.compile(r"(?: {0,3}> ?)+")  # a block quote's marks, at the line's start
 INLINE_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 REFERENCE_LINK = re.compile(r"^[ \t]*\[[^\]\n]+\]:[ \t]*(\S+)", re.MULTILINE)
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
@@ -71,9 +72,10 @@ def paragraphs(path: Path) -> list[tuple[int, str]]:
     blocks: list[tuple[int, list[str]]] = []
     last, open_block = 0, False
     for number, text in prose_lines(path):
-        if not text.strip():
+        unquoted = QUOTE.sub("", text, count=1) if QUOTE.match(text) else text
+        if not unquoted.strip():
             open_block = False
-        elif open_block and number == last + 1 and not BLOCK_START.match(text):
+        elif open_block and number == last + 1 and not BLOCK_START.match(unquoted):
             blocks[-1][1].append(text)
         else:
             blocks.append((number, [text]))

@@ -346,3 +346,17 @@ def test_a_linked_baseline_files_runs_start_at_the_links_folder(tmp_path):
     (tmp_path / "here" / "current.txt").symlink_to(tmp_path / "store" / "v1.txt")
     read = baseline_reader.read(str(tmp_path / "here" / "current.txt"))
     assert all(os.path.samefile(run, tmp_path / "here" / name) for run, name in zip(read, listed, strict=True))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making a symbolic link needs a privilege there")
+def test_a_link_to_the_same_file_elsewhere_is_not_the_baselines_folder(tmp_path, monkeypatch):
+    """link/../own.txt sits in real/, though ./own.txt is the same file."""
+    for folder in ("real", "here"):
+        write_runs(tmp_path / folder, "kept", old(SAME))
+    (tmp_path / "real" / "sub").mkdir()
+    write_baseline(tmp_path / "real" / "own.txt", [f"kept-{i}.csv" for i in (1, 2, 3)])
+    (tmp_path / "here" / "link").symlink_to(tmp_path / "real" / "sub")
+    (tmp_path / "here" / "own.txt").symlink_to(tmp_path / "real" / "own.txt")
+    monkeypatch.chdir(tmp_path / "here")
+    read = baseline_reader.read("link/../own.txt")
+    assert os.path.samefile(read[0], tmp_path / "real" / "kept-1.csv")

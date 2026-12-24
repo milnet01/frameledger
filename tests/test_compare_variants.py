@@ -8,6 +8,7 @@ within a segment, so a measure's per-run value is the value written.
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -573,3 +574,15 @@ def test_an_unread_variant_keeps_the_names_it_has(capsys, tmp_path):
     out = variants.against_base(base, {"a": slow, "b": b}, {}, compare.DEFAULT_FLOORS,
                                 named_measures=("frame/wall", "gpu/x"), unread_is_unjudged=True)
     assert (out["verdict"], variant(out, "a")["verdict"], variant(out, "b")["verdict"]) == ("fail", "fail", "unjudged")
+
+
+def test_one_variant_that_cannot_be_compared_hides_no_other(capsys, tmp_path):
+    """Its must_match key holds a number past a double."""
+    files = Files(tmp_path)
+    odd = side(files, SAME, must_match=["extra.k"], extra={"k": "HUGE"})
+    for path in odd:
+        text = Path(path).read_text(encoding="utf-8")
+        Path(path).write_text(text.replace('"HUGE"', "1e999"), encoding="utf-8")
+    code, out = against_base(capsys, side(files, SAME), {"a": odd, "b": side(files, SLOWER)})
+    assert (code, variant(out, "a")["verdict"], variant(out, "b")["verdict"]) == (1, "unjudged", "fail")
+    assert "extra.k holds a number too large" in variant(out, "a")["reason"]

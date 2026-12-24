@@ -465,3 +465,15 @@ def test_an_older_python_is_told_so(command, code):
     done = subprocess.run([sys.executable, "-I", "-c", pretend], capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (code, "")
     assert done.stderr.startswith("frameledger: Python 3.10 or newer is needed")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell closes the stream")
+@pytest.mark.parametrize("stream", ["2>&-", "2>/dev/full"])
+def test_an_older_python_says_so_by_its_exit_code_alone(stream):
+    """With nowhere to write, still 128: git bisect run reads 1 and 120 as a bad commit."""
+    if "full" in stream and not Path("/dev/full").exists():
+        pytest.skip("no /dev/full here")
+    main = Path(__file__).parent.parent / "src" / "frameledger" / "__main__.py"
+    pretend = (f"import runpy, sys; sys.version_info = (3, 9, 0); sys.argv = ['frameledger', 'bisect']; "
+               f"runpy.run_path({str(main)!r}, run_name='__main__')")
+    assert subprocess.run(["sh", "-c", f'"$0" -I -c "$1" {stream}', sys.executable, pretend]).returncode == 128

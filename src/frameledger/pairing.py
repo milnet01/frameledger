@@ -162,7 +162,7 @@ def _by_scene(old: list[str], new: list[str], all_frames: bool, warmup_us: int) 
 
 
 def _refuse_twice(paths: list[str]) -> None:
-    baseline.refuse_repeats(paths, "--pair-by takes each file once")
+    baseline.refuse_repeats(paths, "--pair-by takes each file once", missing_too=True)
 
 
 def _by_order(old: list[str], new: list[str], _all_frames: bool, _warmup_us: int) -> tuple[list[_Pair], list[dict]]:

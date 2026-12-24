@@ -64,10 +64,19 @@ def test_the_second_look_table_stays_within_the_width():
     assert max(map(len, lines_of([table]))) <= render.WIDTH
 
 
+P99_WALL = {"segment_kind": "view", "category": "frame", "name": "wall", "depth": None, "statistic": "p99"}
+
+
+def test_the_variants_table_with_nothing_judged_still_heads_the_rank_statistic():
+    variant = {"rank": None, "name": "a", "verdict": "unjudged", "measure": None}
+    lines = lines_of(render._variants_body({"variants": [variant], "rank_measure": P99_WALL}))
+    assert any("p99 ms" in line for line in lines), lines
+
+
 def test_the_variants_table_heads_the_rank_statistic_and_words_too_few():
     variant = {"rank": 1, "name": "v" * 32, "verdict": "inconclusive",
                "measure": noisy_p99(verdict="too_few", old_frames=[412], new_frames=[500])}
-    lines = lines_of(render._variants_body({"variants": [variant]}))
+    lines = lines_of(render._variants_body({"variants": [variant], "rank_measure": P99_WALL}))
     assert any("p99 ms" in line for line in lines), lines
     assert not any("median ms" in line or "too_few" in line for line in lines), lines
     assert any("too few, 412 frames" in line for line in lines), lines
@@ -77,3 +86,8 @@ def test_the_variants_table_heads_the_rank_statistic_and_words_too_few():
 def test_an_empty_static_fact_is_still_listed():
     blocks = render._static_blocks({"summary": {"lights": [], "extra": {}, "p": "3"}})
     assert blocks[0].rows == [["summary.lights", "[]"], ["summary.extra", "{}"], ["summary.p", "3"]]
+
+
+def test_an_empty_static_summary_is_listed():
+    [table] = render._static_blocks({"summary": {}})
+    assert table.rows == [["summary", "{}"]]

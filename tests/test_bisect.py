@@ -724,3 +724,10 @@ def test_a_tested_run_under_load_is_named(capsys, tmp_path):
     assert [(w["code"], w["message"]) for w in result["warnings"]] == [
         ("under_load", "tested-2: the run was taken under load, so other work may have slowed it: "
                        "load.peak 0.95, above 0.25")]
+
+
+def test_one_run_alone_needs_no_comparable_value(capsys, tmp_path):
+    odd = run(9.0, must_match=["extra.k"], extra={"k": "HUGE"}).replace('"HUGE"', "1e999")
+    assert bisect(capsys, tmp_path, [odd], *OPAQUE, "--bad-above", "10.000")[0] == 0
+    code, out = bisect(capsys, tmp_path, [run(9.0)], *OPAQUE, "--bad-above", "10.000", "--override", "device=moved")
+    assert code == 0 and [w["code"] for w in out["warnings"]] == ["override_unused"]

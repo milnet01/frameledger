@@ -22,13 +22,14 @@ WINDOWS_DRIVE = re.compile(r"[A-Za-z]:")
 
 def absolute(path: str) -> str:
     """`path` from the root, each `..` folded only where that names the
-    same file: Windows folds one by text itself, but POSIX follows a link
-    first (FLED-0090)."""
+    same file in the same folder: Windows folds one by text itself, but
+    POSIX follows a link first (FLED-0090)."""
     folded, whole = os.path.abspath(path), os.path.join(os.getcwd(), path)
     if os.name == "nt":
         return folded
     try:
-        return folded if identity(folded) == identity(whole) else whole
+        same = all(identity(name(folded)) == identity(name(whole)) for name in (str, os.path.dirname))
+        return folded if same else whole
     except OSError:  # one of them is not there
         return whole
 
@@ -77,13 +78,19 @@ def identity(run: str) -> object:
     return (status.st_dev, status.st_ino) if status.st_ino else os.path.normcase(os.path.realpath(run))
 
 
-def refuse_repeats(paths: list[str], refused: str) -> None:
+def refuse_repeats(paths: list[str], refused: str, missing_too: bool = False) -> None:
     """Raise LedgerError, opening with `refused`, when two of `paths` are
     one file: one run counted twice narrows the spread (§ 4.10). A path
-    with no file is left for whoever reads it to refuse."""
+    with no file is left for whoever reads it to refuse, but with
+    `missing_too` it counts, for a command that goes on without one."""
     seen: dict[object, str] = {}
-    for path in filter(os.path.exists, paths):
-        same = identity(path)
+    for path in paths:
+        if os.path.exists(path):
+            same = identity(path)
+        elif missing_too:
+            same = os.path.normcase(os.path.realpath(path))
+        else:
+            continue
         if same in seen:
             again = "given twice" if path == seen[same] else f"{seen[same]} again"
             raise ledger.LedgerError(f"{refused}: {path} is {again}")

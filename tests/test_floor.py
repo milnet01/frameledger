@@ -478,8 +478,10 @@ def test_bad_options_are_exit_3(capsys):
     # The window check needs 1000/N ms in range; the frame check alone does not.
     assert cli.main(["floor", path, "--fps", "1e7", "--budget-ms", "16", "--no-windows"]) == 0
     # Vestige's second review: even an --fps beyond decimal range.
-    assert cli.main(["floor", path, "--fps", "1e-999999", "--budget-ms", "16", "--no-windows"]) == 0
     capsys.readouterr()
+    for given, shown in (("1e-999999", "1E-999999"), ("1e999999", "1E+999999"), ("1e9", "1000000000")):
+        assert cli.main(["floor", path, "--fps", given, "--budget-ms", "16", "--no-windows"]) == 0
+        assert f"passes the {shown} FPS floor" in capsys.readouterr().out
 
 
 def test_huge_warmup_is_exit_3(capsys):
@@ -525,8 +527,8 @@ def test_only_the_stops_own_warning_is_left_to_it(capsys, tmp_path):
     assert out.count("frame 10") == 0
 
 
-def test_a_frame_rate_too_large_to_print(capsys, tmp_path):
+def test_a_frame_rate_decimal_cannot_shorten(capsys, tmp_path):
     path = tmp_path / "run.csv"
     path.write_text(run_text([16.0] * 10), encoding="utf-8")
-    assert cli.main(["floor", str(path), "--fps", "1e1000000", "--budget-ms", "16.667", "--no-windows"]) == 3
-    assert "must be below" in capsys.readouterr().err
+    assert cli.main(["floor", str(path), "--fps", "1e1000000", "--budget-ms", "16.667", "--no-windows"]) == 2
+    assert "Traceback" not in "".join(capsys.readouterr())

@@ -111,3 +111,17 @@ def test_a_failed_rename_leaves_no_claim(tmp_path, monkeypatch):
     with pytest.raises(atomic.ledger.LedgerError):
         atomic.write(str(tmp_path / "out.txt"), "text")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_ctrl_c_at_the_rename_leaves_no_claim(tmp_path, monkeypatch):
+    def fail(*_):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    def interrupt(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "link", fail)
+    monkeypatch.setattr(os, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        atomic.write(str(tmp_path / "out.txt"), "text")
+    assert list(tmp_path.iterdir()) == []

@@ -159,13 +159,24 @@ def freeze(frozen_root: Path, outputs: dict[str, dict], version: str = cli.VERSI
     partial.mkdir(parents=True)
     try:
         sums = read_sums(frozen_root)
+        sums_there = (frozen_root / SUMS).is_file()
         for name, data in contents.items():
             (partial / name).write_bytes(data)
             sums[f"{version}/{name}"] = hashlib.sha256(data).hexdigest()
         lines = "".join(f"{digest}  {name}\n" for name, digest in sorted(sums.items()))
         new_sums.write_bytes(lines.encode("utf-8"))  # bytes: LF on any system
+        # The lines first: a run killed between the two is put right by the
+        # next, where a folder with no lines would be refused as frozen.
+        before = (frozen_root / SUMS).read_bytes() if sums_there else None
         os.replace(new_sums, frozen_root / SUMS)
-        os.replace(partial, folder)
+        try:
+            os.replace(partial, folder)
+        except BaseException:
+            if before is None:
+                (frozen_root / SUMS).unlink()
+            else:
+                (frozen_root / SUMS).write_bytes(before)
+            raise
     finally:
         shutil.rmtree(partial, ignore_errors=True)
         new_sums.unlink(missing_ok=True)

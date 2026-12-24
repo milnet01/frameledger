@@ -230,6 +230,9 @@ def test_order_pairs_the_runs_as_given(capsys, tmp_path):
     assert "8 old and 7 new" in compare.stderr
     assert compare(capsys, [*old[1:], old[1]], new, by="order") == (3, None)  # one measurement is not two pairs
     assert "takes each file once" in compare.stderr and "is given twice" in compare.stderr
+    gone = str(tmp_path / "gone.csv")
+    assert compare(capsys, [*old, gone, gone], [*new, *new[:2]], by="order") == (3, None)
+    assert "gone.csv is given twice" in compare.stderr
 
 
 # --------------------------------------------------------------- left out

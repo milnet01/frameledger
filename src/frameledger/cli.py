@@ -958,8 +958,6 @@ def _floor(args: argparse.Namespace) -> dict:
     # must be in range only when one of those is used.
     frame_us = (_frame_time_us(args.fps, "; to judge frames alone, pass --budget-ms and --no-windows")
                 if args.budget_ms is None or not args.no_windows else None)
-    if args.fps >= FLAG_LIMIT:  # with --no-windows nothing else bounds it, and sentences print it
-        raise ledger.LedgerError(f"--fps {args.fps} must be below {FLAG_LIMIT}")
     budget_us = frame_us if args.budget_ms is None else _budget_us(args.budget_ms)
     try:
         run = generated.read(args.file, args.all_frames)

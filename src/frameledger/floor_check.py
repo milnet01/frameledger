@@ -52,7 +52,7 @@ NO_SHOWN_ROW = "has neither frame/shown_interval nor event/not_displayed"
 NOT_ABOVE_ZERO = "has a frame/shown_interval of zero or less"
 NO_FIRST_SHOWN = "has the lowest frame/shown_interval, and no frame below it is the first shown frame"
 GENERATED_UNKNOWN = ("has no frame/shown_interval once the event/generated frames before it are added in: "
-                     "one of them has neither shown row")
+                     "one of them has no shown interval above zero and is not marked as never shown")
 SHOWN_ROWS_STOPS = (NO_SHOWN_ROW, NOT_ABOVE_ZERO, NO_FIRST_SHOWN)
 
 

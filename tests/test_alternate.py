@@ -718,3 +718,16 @@ def test_a_folder_at_the_runs_path_is_no_run_file(tmp_path):
     path = str(tmp_path / "run.csv")
     command = command_line([sys.executable, "-c", "import os, sys; os.mkdir(sys.argv[1])", path])
     assert alternate._run_one(command, path, []) == (None, f"the command wrote no file at {path}")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="a zombie is read from /proc")
+def test_a_group_is_not_called_ended_on_less_than_proc_can_show(monkeypatch):
+    """/proc hiding other users' processes may hide a live one; and a
+    second look finds a process the first look's list was too old for."""
+    looks = iter([True, False])
+    monkeypatch.setattr(alternate, "_sees_only_zombies", lambda _: next(looks))
+    assert not alternate._only_zombies(1234)
+    monkeypatch.setattr(alternate, "_sees_only_zombies", lambda _: True)
+    assert alternate._only_zombies(1234)
+    monkeypatch.setattr(alternate, "_state_and_group", lambda path: None)
+    assert not alternate._only_zombies(1234)

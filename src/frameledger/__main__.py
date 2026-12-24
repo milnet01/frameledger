@@ -17,7 +17,11 @@ if _HERE not in sys.path:
 # reads as a regression, or to git bisect run as a bad commit. This file is
 # all such a Python runs, so it must stay plain enough for it to parse.
 if sys.version_info < (3, 10):  # noqa: UP036 - the package's floor binds pip alone
-    sys.stderr.write(f"frameledger: Python 3.10 or newer is needed; this is {sys.version.split()[0]}\n")
+    try:  # no f-string: Python 3.5 cannot parse one
+        sys.stderr.write("frameledger: Python 3.10 or newer is needed; this is %s\n" % sys.version.split()[0])  # noqa: UP031
+        sys.stderr.flush()
+    except Exception:  # closed or full: the exit code below still says it, and exiting must not flush again
+        sys.stderr = None
     # The command is the first argument without a dash, as cli._command finds it.
     sys.exit(128 if next((arg for arg in sys.argv[1:] if arg[:1] != "-"), None) == "bisect" else 3)
 

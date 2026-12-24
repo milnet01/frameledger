@@ -443,6 +443,9 @@ def counted(n: int, noun: str) -> str:
 
 
 def num(value: Decimal) -> str:
+    """In plain digits, but for a size no reader counts: 1E-999999."""
+    if value and abs(value.adjusted()) > 20:  # normalize() overflows on some of these
+        return str(value)
     return format(value.normalize(), "f")
 
 

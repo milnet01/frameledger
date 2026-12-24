@@ -369,7 +369,8 @@ def _tested_notices(refs: list[_Run], tested_runs: list[_Run], overrides: dict[s
 
 
 def _unused_overrides(runs: list[_Run], overrides: dict[str, str]) -> list[ledger.Notice]:
-    _, unused = compare.refusals(runs, overrides)
+    # One run alone is compared with nothing, so no override did anything.
+    unused = compare.refusals(runs, overrides)[1] if len(runs) > 1 else list(overrides)
     return compare.unused_override_notices(unused)
 
 

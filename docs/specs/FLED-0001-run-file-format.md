@@ -435,7 +435,9 @@ letters, digits, points, hyphens or underscores. The key is one of
 - **Values match as § 4.10's do**, numbers by value; `1` and `"1"`
   differ. An absent key matches only an absent one, and `null` counts as
   absent. A value holding a number past a double, or nested too deep to
-  walk, cannot be compared, which is exit 3.
+  walk, cannot be compared, which is exit 3. Under `--by-scene`,
+  `--variant` and `--pair-by` it leaves that scene, variant or pair
+  unjudged, and the others go on.
 - **Name what makes times incomparable**, such as how a span is timed or
   which content was baked (UT Ants). Not what an A/B run sets apart, such
   as a seed or a quality dial (ExperiRays).
@@ -916,7 +918,8 @@ rounded up to three places (16.667 at 60, 6.945 at 144),
     source's
     wake jitter would otherwise fail a frame held one refresh: 17.2 ms
     against 16.667. So a file without `refresh_hz` is inconclusive,
-    its summary naming the field;
+    its summary naming the field, and so is one whose refresh period
+    is 1000000000 ms or more;
   - the timeline sums those intervals from the first shown frame, which
     ends at 0, so a frame ends when it reaches the screen, and the
     warm-up counts from that 0;
@@ -1597,7 +1600,7 @@ weighs one `slower` among them.
   result and is not judged. A run under the limit was calm; that does
   not show the machine is (UT Ants).
 - `min_far_below_median` — a run's value of a `:min` entry is under
-  half its own median of the measure there, as when a repeat skipped
+  half its own median of the measure there, that median being above 0, as when a repeat skipped
   its work (Vestige, FLED-0137). Each run and kind has its own
   sentence, and under § 4.16 a base run's is given once.
 - `load_differs` — the two sets' medians of `load.start` differ by more
@@ -1713,7 +1716,7 @@ of `spread` and `floor`, or null when `verdict` is `too_few`.
 `old_medians` and `new_medians`, on a `min` entry only, give each run's
 median of the measure, in run order.
 `statistic` is `median`, `p99` or `min`; `unit` is `ms` or `MB`, as under
-§ 4.11; `old` and `new` list the runs' values in run order; `change_pct` is the change over the old centre,
+§ 4.11; `old` and `new` list the runs' values in run order; `change_pct` is the change over the old centre's size,
 in percent to two places, or null when the old centre is 0; `values`
 maps run names to values. Measures are ranked by segment kind, then
 `frame` measures in § 4.8's `frame_times` order, then `cpu`, then
@@ -2293,7 +2296,8 @@ counts as judged.
 **Text** opens with the overrides sentence, as § 4.10; then one
 sentence per failing scene, in rank order: "e1m2 is slower: the
 gpu/opaque median in view rose from 3.100 to 3.512 ms, most in
-view:3." Then one per inconclusive scene with § 4.10's reason, one per
+view:3." Then one per inconclusive scene with § 4.10's reason, each run
+taken under load in § 4.10's words, one per
 unjudged scene with its reason, one per unread file with its path and
 reason, and each scene's warnings, opening with the scene's name.
 Then one sentence counting what was judged: "Judged 8 scenes and 412
@@ -2547,7 +2551,8 @@ read when it is judged and let go after.
   variant unjudged, naming the file and its reason, with `compare`
   null, and the others go on. Such a base file is still exit 3 (DOOM
   Ants).
-- **A variant that refuses is unjudged, and the others go on**, as a
+- **A variant that refuses, or that § 4.2's rule for `must_match`
+  values cannot compare, is unjudged, and the others go on**, as a
   scene does under § 4.14. Its reason names each field, as § 4.10's
   refusal sentence does.
 - **`--measure`** keeps the same measures in every variant. A named
@@ -2834,7 +2839,8 @@ engines).
 **What it reads.** PresentMon 2's CSV with its default metrics. The
 capture is UTF-8 CSV, LF or CRLF, a byte-order mark at its start
 skipped, with a column line first. A line with no field, or one blank
-field, is skipped; a quote never closed is exit 3. Columns are found by name, so their
+field, is skipped; a quote never closed, or text after a closing quote,
+is exit 3, and so is a row whose fields are all empty. Columns are found by name, so their
 order and any extra columns do not matter. It needs `Application`,
 `ProcessID`, `SwapChainAddress`, `MsBetweenPresents` and `MsCPUBusy`.
 `MsGPUBusy`, `DisplayedTime`, `PresentRuntime`, `SyncInterval`,
@@ -7187,7 +7193,8 @@ it on each release they pin.
 | 6, a run with no frames is judged as nothing, never a traceback | `tests/test_generated_frames.py::test_an_empty_run` |
 | 4.10 and 4.11, a file or a flag given twice | `tests/test_compare.py::test_a_file_given_twice_in_one_set_is_refused`, `tests/test_compare.py::test_a_set_given_twice_is_refused`, `tests/test_bisect.py::test_a_run_given_twice_stops` |
 | 4.10, the percent floor of a centre below 0 | `tests/test_compare.py::test_a_negative_centre_has_the_same_floor` |
-| 4.11, a Python too old | `tests/test_cli.py::test_an_older_python_is_told_so` |
+| 4.11, a Python too old | `tests/test_cli.py::test_an_older_python_is_told_so`, `tests/test_cli.py::test_an_older_python_says_so_by_its_exit_code_alone` |
+| 4.16, a variant that cannot be compared hides no other | `tests/test_compare_variants.py::test_one_variant_that_cannot_be_compared_hides_no_other` |
 | 4.11 and 4.12, `under_load` | `tests/test_bisect.py::test_a_tested_run_under_load_is_named`, `tests/test_budget.py::test_a_run_under_load_warns` |
 | 4.18, a file made during an import, with no hard links | `tests/test_atomic.py::test_without_hard_links_a_file_made_meanwhile_is_kept`, `tests/test_atomic.py::test_a_failed_rename_leaves_no_claim` |
 | 4.14, a scene that cannot be compared hides no other | `tests/test_compare_scenes.py::test_one_scene_that_cannot_be_compared_hides_no_other`, `tests/test_compare_scenes.py::test_an_unjudged_scene_keeps_the_names_it_has` |

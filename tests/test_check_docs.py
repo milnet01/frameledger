@@ -93,3 +93,9 @@ def test_a_stray_backtick_hides_no_link_in_the_next_item(check_docs, tmp_path):
 def test_a_leading_slash_is_the_repositorys_root(check_docs, tmp_path):
     (tmp_path / "README.md").write_text("# Top\n", encoding="utf-8")
     assert check_docs.link_problems(_doc(tmp_path, "[x](/README.md#top)\n")) == []
+
+
+def test_a_stray_backtick_hides_no_link_in_the_next_quoted_paragraph(check_docs, tmp_path):
+    for between in (">", "> - an item"):
+        doc = _doc(tmp_path, f"> a ` stray\n{between}\n> [b](gone.md) and ` another\n")
+        assert check_docs.link_problems(doc) == ["doc.md:3: link to gone.md: no such file"], between

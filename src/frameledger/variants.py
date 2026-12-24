@@ -157,8 +157,6 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
         for path in paths:
             runs.append(warmup.read(path, all_frames, warmup_us))
             run_report.refuse_breaches(runs[-1])
-        built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
-                                baseline=baseline, all_frames=all_frames, keys=keys)
     except ledger.LedgerError as error:  # cannot be read, or breaks the format
         if not unread_is_unjudged:
             raise
@@ -167,9 +165,16 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
         read = [run for path in paths if (run := _read_or_none(path, all_frames, warmup_us)) is not None]
         absent = set(compare.absent_names(base_runs + read, named_measures)) if read else None
         return _Judged(entry, [], [], None, absent, False, all_read=len(read) == len(paths))
+    said = tuple(compare.generated_sentences(compare.named_set("new", name, runs), all_frames))
+    try:
+        built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
+                                baseline=baseline, all_frames=all_frames, keys=keys)
+    except ledger.LedgerError as error:  # a must_match value that cannot be compared
+        entry["reason"] = str(error)
+        return _Judged(entry, [], [], None, set(compare.absent_names(base_runs + runs, named_measures)), False,
+                       generated=said)
     entry["compare"] = built["result"]
     unused = set(built["unused"])
-    said = tuple(compare.generated_sentences(compare.named_set("new", name, runs), all_frames))
     if built["verdict"] == "error":  # refused, so its compare looked for no measure
         entry["reason"] = built["reason"]
         return _Judged(entry, [], [], unused, set(compare.absent_names(base_runs + runs, named_measures)), False,

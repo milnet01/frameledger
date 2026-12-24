@@ -606,7 +606,7 @@ def _static_blocks(static: dict) -> list[Block]:
     first STATIC_LINES facts. The rest are counted and left to --json."""
     facts = _flatten(static)
     if isinstance(static.get("summary"), dict):
-        shown = [f for f in facts if f[0].startswith("summary.")]
+        shown = [f for f in facts if f[0] == "summary" or f[0].startswith("summary.")]
     else:
         shown = facts[:STATIC_LINES]
     blocks: list[Block] = [Table("Static facts, as the engine wrote them:", [Column("fact"), Column("value")],
@@ -722,10 +722,9 @@ def _variants_body(compared: dict) -> list[Block]:
     """Every variant, the largest saving first, within 100 columns in the
     text (§ 4.16). The figures are the rank measure's; its unit is the
     same in every row."""
-    units = {v["measure"]["unit"] for v in compared["variants"] if v["measure"]}
-    unit = units.pop() if units else "ms"
-    statistics = {v["measure"]["statistic"] for v in compared["variants"] if v["measure"]}
-    statistic = statistics.pop() if len(statistics) == 1 else "median"
+    ranked = compared["rank_measure"]
+    unit = "MB" if ranked and ranked["category"] == "mem" else "ms"
+    statistic = ranked["statistic"] if ranked else "median"
     rows = []
     for v in compared["variants"]:
         m = v["measure"]
