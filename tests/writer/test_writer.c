@@ -155,6 +155,42 @@ static void test_name_limit(void)
            "a space in a name is refused");
 }
 
+/* § 4.4: a run_id of 64 bytes, and a category and either half of a
+   segment of 32, are taken, one byte more of each is refused, and so is a
+   segment with no colon. */
+static void test_part_limits(void)
+{
+    static char buf[4096];
+    char part[FLED_PART_MAX + 2], id[FLED_RUN_ID_MAX + 2], text[2 * FLED_PART_MAX + 4];
+    fled_writer w;
+    memset(id, 'a', FLED_RUN_ID_MAX + 1);
+    id[FLED_RUN_ID_MAX + 1] = '\0';
+    expect(fled_open(&w, buf, sizeof buf, id, HEADER, NULL) == FLED_BAD_ARG, "test_part_limits",
+           "a 65-byte run_id is refused");
+    id[FLED_RUN_ID_MAX] = '\0';
+    expect(fled_open(&w, buf, sizeof buf, id, HEADER, NULL) == FLED_OK, "test_part_limits",
+           "a 64-byte run_id is taken");
+    memset(part, 'a', FLED_PART_MAX + 1);
+    part[FLED_PART_MAX + 1] = '\0';
+    snprintf(text, sizeof text, "%s:a", part);
+    expect(fled_row(&w, text, 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG, "test_part_limits",
+           "a 33-byte segment kind is refused");
+    snprintf(text, sizeof text, "a:%s", part);
+    expect(fled_row(&w, text, 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG, "test_part_limits",
+           "a 33-byte segment id is refused");
+    expect(fled_row(&w, "view", 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG, "test_part_limits",
+           "a segment with no colon is refused");
+    snprintf(text, sizeof text, "ext.%.*s", FLED_PART_MAX - 3, part);
+    expect(fled_row(&w, "", 0, text, "a", 0, 1.0) == FLED_BAD_ARG, "test_part_limits",
+           "a 33-byte category is refused");
+    part[FLED_PART_MAX] = '\0';
+    snprintf(text, sizeof text, "%s:%s", part, part);
+    expect(fled_row(&w, text, 0, "cpu", "a", 0, 1.0) == FLED_OK, "test_part_limits",
+           "a segment of two 32-byte halves is taken");
+    snprintf(text, sizeof text, "ext.%.*s", FLED_PART_MAX - 4, part);
+    expect(fled_row(&w, "", 0, text, "a", 0, 1.0) == FLED_OK, "test_part_limits", "a 32-byte category is taken");
+}
+
 /* INV-19: ties go away from zero. 0.0625 and -0.0625 are exact in binary,
    so the tie is real. */
 static void test_rounding(void)
@@ -244,9 +280,9 @@ static void test_escape_opens(void)
     fled_writer w;
     const char *bytes;
     size_t n;
-    n = fled_json_escape(escaped, sizeof escaped, "GPU\x7f\x01\n\"name\"\xc2\x85\xc2\xa0");
-    expect(n < sizeof escaped && strcmp(escaped, "GPU\\u007f\\u0001\\n\\\"name\\\"\\u0085\xc2\xa0") == 0,
-           "test_escape_opens", "DEL and control characters are escaped, U+0085 too, and U+00A0 is not");
+    n = fled_json_escape(escaped, sizeof escaped, "GPU\x7f\x01\n\"name\"\xc2\x85\xc2\xa0 maps\\new");
+    expect(n < sizeof escaped && strcmp(escaped, "GPU\\u007f\\u0001\\n\\\"name\\\"\\u0085\xc2\xa0 maps\\\\new") == 0,
+           "test_escape_opens", "DEL, control characters and a backslash are escaped, U+0085 too, and U+00A0 is not");
     snprintf(header, sizeof header, "{\"device\":\"%s\"}", escaped);
     expect(fled_open(&w, buf, sizeof buf, "w1", header, NULL) == FLED_OK, "test_escape_opens",
            "an escaped header opens");
@@ -376,33 +412,35 @@ static void test_refused_names_the_parameter(void)
            "test_refused_names_the_parameter", "a closed writer");
 }
 
-/* INV-135: fled_open refuses a control character from U+0080 to U+009F
-   in run_id and both JSON texts, fled_row in a segment. Each is the
-   two bytes C2 80 to C2 9F; the bytes 0x80 to 0x9F alone continue
+/* INV-135: fled_open refuses a control character, U+0000 to U+001F and
+   U+007F to U+009F, in run_id and both JSON texts, fled_row in a segment.
+   Each past U+007F is two bytes, C2 80 to C2 9F; the bytes 0x80 to 0x9F
+   alone continue
    other characters, so a segment holding the euro sign, E2 82 AC, is
    taken, as are U+00A0 just past the range, U+00C0 (C3 80) and U+1F3AE
    (F0 9F 8E AE). */
 static void test_control_characters(void)
 {
-    static const char *const c1[] = {"\xc2\x80", "\xc2\x85", "\xc2\x9f"};
+    static const char *const controls[] = {"\n",       "\x01",     "\x1f",    "\x7f",
+                                           "\xc2\x80", "\xc2\x85", "\xc2\x9f"};
     static char buf[4096];
     char text[64];
     fled_writer w;
     size_t i, before;
-    for (i = 0; i < sizeof c1 / sizeof c1[0]; i++) {
-        snprintf(text, sizeof text, "a%s", c1[i]);
+    for (i = 0; i < sizeof controls / sizeof controls[0]; i++) {
+        snprintf(text, sizeof text, "a%s", controls[i]);
         expect(fled_open(&w, buf, sizeof buf, text, HEADER, NULL) == FLED_BAD_ARG && refused(&w, "run_id"),
-               "test_control_characters", "a run_id holding U+0080 to U+009F is refused");
-        snprintf(text, sizeof text, "{\"device\":\"%s\"}", c1[i]);
+               "test_control_characters", "a run_id holding a control character is refused");
+        snprintf(text, sizeof text, "{\"device\":\"%s\"}", controls[i]);
         expect(fled_open(&w, buf, sizeof buf, "w1", text, NULL) == FLED_BAD_ARG && refused(&w, "header_json"),
-               "test_control_characters", "a header holding U+0080 to U+009F is refused");
+               "test_control_characters", "a header holding a control character is refused");
         expect(fled_open(&w, buf, sizeof buf, "w1", HEADER, text) == FLED_BAD_ARG && refused(&w, "static_json"),
-               "test_control_characters", "a static line holding U+0080 to U+009F is refused");
+               "test_control_characters", "a static line holding a control character is refused");
         fled_open(&w, buf, sizeof buf, "w1", HEADER, NULL);
         before = w.len;
-        snprintf(text, sizeof text, "spot:a%s", c1[i]);
+        snprintf(text, sizeof text, "spot:a%s", controls[i]);
         expect(fled_row(&w, text, 0, "cpu", "a", 0, 1.0) == FLED_BAD_ARG && refused(&w, "segment") && w.len == before,
-               "test_control_characters", "a segment holding U+0080 to U+009F is refused and writes nothing");
+               "test_control_characters", "a segment holding a control character is refused and writes nothing");
     }
     expect(fled_open(&w, buf, sizeof buf, "w\xe2\x82\xac\xc2\xa0", HEADER,
                      "{\"scene\":\"\xe2\x82\xac\xc2\xa0\"}") == FLED_OK,
@@ -422,6 +460,7 @@ int main(int argc, char **argv)
     test_drops();
     test_output_conforms(argc > 1 ? argv[1] : NULL);
     test_name_limit();
+    test_part_limits();
     test_rounding();
     test_bad_values();
     test_consume_reuses();

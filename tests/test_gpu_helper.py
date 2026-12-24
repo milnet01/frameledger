@@ -190,17 +190,79 @@ def test_only_close_reads_own_time(tmp_path):
 
 def test_device_and_highest_window(tmp_path):
     """INV-152: the run's clients have more GPU time on CARD, so its busy
-    file is read, not OTHER_CARD's, which sorts first and reads 0; of two
-    windows, 60 and then 20, the highest is kept."""
+    file is read, not OTHER_CARD's, which sorts first and reads 0; of three
+    windows, 20, 60 and 30, the highest is kept."""
     tree = Tree(tmp_path)
     tree.process(100, 1, "engine")
     tree.client(100, 3, fdinfo(1, 5, card=OTHER_CARD))
     tree.client(100, 4, fdinfo(2, 50))
     tree.busy(0, OTHER_CARD)
-    busy = tree.busy(60)
-    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 1100), f"set:{busy}=20",
-              *ticks(1100, 2200), f"finish:{2200 * MS}")
+    busy = tree.busy(20)
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 1100), f"set:{busy}=60",
+              *ticks(1100, 2100), f"set:{busy}=30", *ticks(2100, 3100), f"finish:{3100 * MS}")
     assert finished(out)[:2] == (1, 60.0)
+
+
+def test_a_windows_peak_is_its_mean(tmp_path):
+    """INV-152: the second window reads 0 nine times and then 100, so its
+    mean is 10; its last reading alone would be 100."""
+    tree, files = busiest_tree(tmp_path)
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 2000), f"set:{files['busy']}=100",
+              f"tick:{2000 * MS}", f"finish:{2000 * MS}")
+    assert finished(out)[:2] == (1, 10.0)
+
+
+def test_own_time_is_taken_off_one_window_at_a_time(tmp_path):
+    """INV-152: the run keeps the GPU 50% busy in each of three windows, and
+    another program adds 40 in the third."""
+    tree, files = busiest_tree(tmp_path)
+    tree.busy(50)
+    steps = [*ticks(0, 1000), f"set:{files['own']}={fdinfo(1, 500)}", f"tick:{1000 * MS}",
+             *ticks(1100, 2000), f"set:{files['own']}={fdinfo(1, 1000)}", f"tick:{2000 * MS}",
+             f"set:{files['busy']}=90", *ticks(2100, 3000), f"set:{files['own']}={fdinfo(1, 1500)}",
+             f"tick:{3000 * MS}"]
+    out = run(build(tmp_path, tree), "start:0:100", *steps, f"finish:{3000 * MS}")
+    assert finished(out)[:2] == (1, 40.0)
+
+
+@pytest.mark.parametrize("closed", [0, 1])
+def test_a_client_is_followed_past_a_closed_file(tmp_path, closed):
+    """INV-152: the run holds one client in two files and closes one, either
+    of them. Its 600 ms of work are still read, through the other."""
+    tree = Tree(tmp_path)
+    tree.process(100, 1, "engine")
+    held = [tree.client(100, fd, fdinfo(1, 0)) for fd in (3, 4)]
+    tree.busy(60)
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 500), f"set:{held[closed]}=",
+              f"set:{held[1 - closed]}={fdinfo(1, 600)}", *ticks(500, 1100), f"finish:{1100 * MS}")
+    assert finished(out)[:2] == (1, 0.0)
+
+
+def test_another_programs_clients_are_summed(tmp_path):
+    """INV-153: the compositor holds two clients, one of them open twice. It
+    grew 60 and 50 ms, so it is busier than the program that grew 80."""
+    tree, files = busiest_tree(tmp_path)
+    again = tree.client(200, 4, fdinfo(3, 1000))
+    second = tree.client(200, 5, fdinfo(6, 1000))
+    grown = [f"set:{files['a']}={fdinfo(3, 1060)}", f"set:{again}={fdinfo(3, 1060)}",
+             f"set:{second}={fdinfo(6, 1050)}", f"set:{files['b']}={fdinfo(4, 1080)}"]
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 1100), *grown, f"finish:{1100 * MS}")
+    assert finished(out)[2:] == ("kwin_wayland", 110.0)
+
+
+def test_more_clients_than_the_start_list_holds(tmp_path):
+    """INV-153: with 513 other clients one is not in the 512 places of the
+    start list, so its hour of GPU time is not growth. Two close before the
+    finish, one of them inside the list, so the finish reaches that one."""
+    tree = Tree(tmp_path)
+    tree.process(100, 1, "engine")
+    tree.client(100, 3, fdinfo(1, 0))
+    tree.process(200, 1, "kwin_wayland")
+    held = [tree.client(200, 3 + number, fdinfo(10 + number, 3_600_000)) for number in range(513)]
+    tree.busy(0)
+    out = run(build(tmp_path, tree), "start:0:100", *ticks(0, 1100), f"set:{held[0]}=", f"set:{held[1]}=",
+              f"finish:{1100 * MS}")
+    assert out[-1] == "finish 1 0.000 - -1.000"
 
 
 def test_own_client_closing(tmp_path):
