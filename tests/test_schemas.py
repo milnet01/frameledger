@@ -43,8 +43,10 @@ import jsonschema
 import pytest
 
 import cli
+import ledger
 import schema_samples
 import schemas
+import selftest
 from script_modules import load_script
 
 ROOT = Path(__file__).parent.parent
@@ -177,6 +179,18 @@ def subschemas(node, under=()):
 
 
 # ---------------------------------------------------------------- INV-1, INV-11
+
+
+def test_a_failed_selftest_meets_its_schema(capsys, monkeypatch):
+    """INV-1 for verdict fail, which no sample of a working copy gives."""
+    def broken(data):
+        raise ledger.LedgerError("a reader fault")
+
+    monkeypatch.setattr(selftest, "_report", broken)
+    assert cli.main(["--selftest", "--json"]) == 1
+    output = json.loads(capsys.readouterr().out)
+    assert output["verdict"] == "fail"
+    assert errors(strict(TREE["selftest"]), output) == []
 
 @pytest.mark.parametrize("name", SAMPLE_IDS)
 def test_output_matches_its_schema(name, ran, outputs):

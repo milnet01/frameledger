@@ -110,6 +110,7 @@ def test_min_is_the_best_repeat(capsys, tmp_path):
     assert shadow["suffixed"]  # named with a suffix (§ 4.10)
     assert (shadow["old"], shadow["old_centre"], shadow["verdict"]) == ([5000.0, 5001.0, 5002.0], 5001.0, "faster")
     assert shadow["old_medians"] == [5100.0, 5101.02, 5102.04]  # each run's median, 1.02 times its best
+    assert shadow["new_medians"] == [4590.0, 4590.918, 4591.836]  # the new set's, at 0.9
     assert entry(out, "lighting")["verdict"] == "unchanged"
     assert statistics(out) == {"min"}
 
@@ -147,7 +148,7 @@ def test_min_in_every_mode(capsys, tmp_path):
     code, out = run(capsys, *bisect, "--statistic", "min", "--tested", *good)
     assert code == 0
     assert out["result"]["measure"]["statistic"] == "min"
-    assert run(capsys, *bisect, "--tested", *bad)[0] != 1  # the median cannot tell them apart
+    assert run(capsys, *bisect, "--tested", *bad)[0] == 128  # the median cannot tell them apart
 
 
 def test_min_refusals(capsys, tmp_path):

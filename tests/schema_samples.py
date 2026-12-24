@@ -369,10 +369,20 @@ def _explain_slow(f: Folder) -> list[str]:
     return ["explain", f.put("slow.csv", text), "--warmup-s", "0"]
 
 
+def _explain_outside_unknown(f: Folder) -> list[str]:
+    """A slow frame lacking the wait its neighbours record, in a run that
+    dropped rows, so outside_ms cannot be known."""
+    plain = rows(5.0, frame__fence_wait=1.0)
+    text = run_text([(VIEW, plain, 40), (VIEW, rows(11.0, wall=30.0), 1), (VIEW, plain, 40)], dropped=1)
+    return ["explain", f.put("dropped.csv", text), "--warmup-s", "0"]
+
+
 EXPLAINS = [
     Sample("explain-slow", "explain", "judged", "a frame's rows with a parent, ext_rows, gpu_before, events and "
            "events_before; common, a wait with GPU work before it",
            _explain_slow),
+    Sample("explain-outside-unknown", "explain", "judged", "a slow frame's outside_ms null",
+           _explain_outside_unknown),
     Sample("explain-frame", "explain", "judged", "--frame: top null, frame set; all_frames true",
            lambda f: ["explain", f.put("generated.csv", _generated_run()), "--frame", "50", "--all-frames"]),
     Sample("explain-file-unread", "explain", "file_unread", "verdict error, result {}",
