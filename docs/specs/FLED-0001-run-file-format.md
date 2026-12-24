@@ -3225,7 +3225,10 @@ not whether 60 reached the screen (Vestige, UT Ants, DOOM Ants).
   the run's first frame, as § 4.7 says. They are counted with the
   rest in the sentence below (Vestige, UT Ants).
 - **Holes are found over every frame number**, generated or not, as
-  § 4.4 says.
+  § 4.4 says. One after the last application frame makes a run
+  inconclusive under § 4.7 too: the missing frame may have been the
+  application's (Vestige, UT Ants, DOOM Ants). On the shown timeline
+  a hole past the last frame shown is in flight, as § 4.7 says.
 - **A run whose every frame is generated** has no application frame
   to judge. It is a file error, as an unreadable file is, and the
   sentence names `--all-frames`: exit 3 where the command has it;
@@ -5760,13 +5763,17 @@ breaks.
   tested `bisect` run and a stop as a reference. With `--all-frames`,
   `floor` judges it. Application frame 0, generated 1, frame 2
   missing, generated 3 and application frame 4: frame 0 has no wall.
+  Frames 0 to 400 with 400 generated and 399 missing: `floor` is
+  inconclusive, naming frame 399.
   *Test:* `tests/test_generated_frames.py::test_a_missing_generated_wall`,
   `tests/test_generated_frames.py::test_the_mark_is_one`,
   `tests/test_generated_frames.py::test_no_application_frame`,
   `tests/test_generated_frames.py::test_every_command_refuses_no_application_frame`,
-  `tests/test_generated_frames.py::test_a_hole_among_generated_frames`.
+  `tests/test_generated_frames.py::test_a_hole_among_generated_frames`,
+  `tests/test_generated_frames.py::test_a_hole_after_the_last_application_frame`.
   *Breaks when:* the application frame keeps its own wall alone, or a
-  wall summed across a missing frame, any value marks a frame, or a run
+  wall summed across a missing frame, a hole after the last application
+  frame passes, any value marks a frame, or a run
   with no application frame is judged over nothing.
 
 - **INV-122** — `:p99` judges a measure's 99th percentile. Old and new
@@ -6262,7 +6269,8 @@ breaks.
   31. Then: frame 0 an application frame not shown and frame 1 a
   generated first shown frame, passes; frame 1 generated with a 36.0 ms
   interval, 240 frames judged after the warm-up; frame 1 generated
-  with neither row, exit 2; frame 400 holding both rows passes; every
+  with neither row, exit 2; frame 400 holding both rows passes; frame
+  599 generated and 598 missing, exit 2, naming 598; every
   application frame not shown, no "no shown data".
   *Breaks when:* any of those differs.
 - **INV-146** — `compare --measure CATEGORY/NAME:min` judges each
@@ -7120,7 +7128,7 @@ it on each release they pin.
 | INV-118 | `tests/test_strict.py` |
 | INV-119 | `tests/test_generated_frames.py::test_import_marks_generated_frames` |
 | INV-120 | `tests/test_generated_frames.py::test_application_frames_are_judged`, `tests/test_generated_frames.py::test_all_frames_counts_every_frame`, `tests/test_generated_frames.py::test_generated_frames_before_the_first`, `tests/test_generated_frames.py::test_generated_rows_are_not_read`, `tests/test_generated_frames.py::test_all_frames_by_scene_and_by_variant`, `tests/test_generated_frames.py::test_every_generated_frames_wall_is_added` |
-| INV-121 | `tests/test_generated_frames.py::test_a_missing_generated_wall`, `tests/test_generated_frames.py::test_the_mark_is_one`, `tests/test_generated_frames.py::test_no_application_frame`, `tests/test_generated_frames.py::test_every_command_refuses_no_application_frame`, `tests/test_generated_frames.py::test_a_hole_among_generated_frames` |
+| INV-121 | `tests/test_generated_frames.py::test_a_missing_generated_wall`, `tests/test_generated_frames.py::test_the_mark_is_one`, `tests/test_generated_frames.py::test_no_application_frame`, `tests/test_generated_frames.py::test_every_command_refuses_no_application_frame`, `tests/test_generated_frames.py::test_a_hole_among_generated_frames`, `tests/test_generated_frames.py::test_a_hole_after_the_last_application_frame` |
 | INV-122 | `tests/test_measure_p99.py::test_p99_of_a_pass`, `tests/test_measure_p99.py::test_suffix_refusals`, `tests/test_measure_p99.py::test_variants_rank_by_the_suffix` |
 | INV-123 | `tests/test_measure_p99.py::test_too_few_frames`, `tests/test_measure_p99.py::test_nothing_judged_never_passes` |
 | INV-124 | `tests/test_measure_p99.py::test_bisect_p99` |

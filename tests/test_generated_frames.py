@@ -11,9 +11,11 @@ import json
 import pytest
 
 import cli
+import floor_check
 import generated
 import ledger
 import run_files
+import warmup
 from floor_runs import HEADER
 from alternate_bench import Bench, analyser, without_added
 from variant_bench import VariantBench, variant
@@ -266,6 +268,33 @@ def test_a_hole_among_generated_frames(capsys, tmp_path):
     run = generated.read(str(path), all_frames=False)
     assert ("frame", "wall") not in run.frames[0]  # never 10.000 or 15.000
     assert run.frames[4][("frame", "wall")].thousandths == 5000
+
+
+def test_a_hole_after_the_last_application_frame(capsys, tmp_path):
+    """Frame 400 is generated, frame 399 is missing and may have been the
+    slow one, so the run cannot pass. With frame 399 there it does."""
+    lines = [HEADER, ledger.COLUMNS]
+    for frame in range(401):
+        lines.append(f"f1,,{frame},frame,cpu_span,0,1.000")
+        if frame != 400:
+            lines.append(f"f1,,{frame},frame,wall,0,8.000")
+        if frame >= 399:
+            lines.append(f"f1,,{frame},event,generated,0,1.000")
+    whole = tmp_path / "whole.csv"
+    whole.write_text("\n".join([*lines, '# frameledger-close {"rows_dropped":0,"frames":401}']) + "\n")
+    holed = tmp_path / "holed.csv"
+    kept = [line for line in lines if not line.startswith("f1,,399,")]
+    holed.write_text("\n".join([*kept, '# frameledger-close {"rows_dropped":0,"frames":400}']) + "\n")
+    assert command(capsys, "floor", str(whole), "--fps", "60", "--warmup-s", "1")[0] == 0
+    code, out = command(capsys, "floor", str(holed), "--fps", "60", "--warmup-s", "1")
+    assert code == 2
+    assert any(s.startswith("Frame 399 is missing") for s in out["summary"]), out["summary"]
+    # The last application frame, left out with the warm-up as it has no wall, is no hole.
+    kept_run = warmup.without(generated.read(str(whole), all_frames=False), 1_000_000)
+    assert max(kept_run.frames) == 397 and floor_check.timeline(kept_run)[2] is None
+    # Frame 399 still is one, past frame 398, which the warm-up left out.
+    kept_run = warmup.without(generated.read(str(holed), all_frames=False), 1_000_000)
+    assert floor_check.timeline(kept_run)[2] == ledger.Stop(399, ledger.MISSING)
 
 
 def leading_run(tmp_path, name: str, missing_wall: int | None = None) -> str:

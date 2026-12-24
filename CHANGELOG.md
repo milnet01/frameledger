@@ -166,6 +166,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- `floor` no longer passes a run with a frame number missing after its
+  last application frame, before a last generated one. The missing frame
+  may have been the application's, so the answer is inconclusive, exit 2,
+  also under `--measure frame/shown_interval` (FLED-0171, agreed with
+  Vestige, UT Ants and DOOM Ants).
 - `floor --measure frame/shown_interval` no longer passes a run whose last
   application frames have no known interval: generated frames with neither
   shown row, or an interval of zero or less, made them look still in flight.

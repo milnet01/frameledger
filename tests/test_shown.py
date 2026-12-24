@@ -509,6 +509,12 @@ def test_generated_shown(capsys, tmp_path):
     both = floor_out(capsys, tmp_path, generated_lines({400: {"shown": 50.0, "not_displayed": 1.0}}),
                      "--fps", "30", *SHOWN)
     assert both["exit_code"] == 0, both["summary"]
+    # Frame 598 is missing between the last application frame and the last frame shown.
+    late = generated_lines({599: {"generated": True}})
+    assert floor_out(capsys, tmp_path, late, "--fps", "30", *SHOWN)["exit_code"] == 0
+    holed = floor_out(capsys, tmp_path, [line for line in late if ",598," not in line], "--fps", "30", *SHOWN)
+    assert holed["exit_code"] == 2, holed["summary"]
+    assert any(s.startswith("Frame 598 is missing") for s in holed["summary"]), holed["summary"]
     # Every application frame unshown: the written frames still hold shown data.
     unshown_all = floor_out(capsys, tmp_path,
                             generated_lines({n: {"shown": None, "not_displayed": 1.0} for n in range(1, 600, 2)}),

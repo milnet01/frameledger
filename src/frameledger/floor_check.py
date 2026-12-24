@@ -377,8 +377,9 @@ def timeline(run: ledger.Run) -> tuple[list[Timed], list[tuple[int, int]], ledge
     missing frame number or a frame other than the last with no wall, or
     None; and the time it stops. Past a stop the ends are too early by the
     missing time: they still place a frame after the warm-up, never
-    before. Generated frames left out are no hole, and those before the
-    first frame kept start the timeline late (§ 4.20)."""
+    before. Generated frames left out are no hole, though a number missing
+    between the last frame kept and a later one left out is. Those before
+    the first frame kept start the timeline late (§ 4.20)."""
     order = sorted(run.frames)
     timed, cuts, now = [], [], run.start_us
     stop, stopped_at = run.start_unknown, run.start_us if run.start_unknown else None
@@ -395,7 +396,20 @@ def timeline(run: ledger.Run) -> tuple[list[Timed], list[tuple[int, int]], ledge
             cuts.append((now, now + wall.thousandths))
         now += wall.thousandths
         timed.append(Timed(frame, rows, now, wall.thousandths))
+    if stop is None and order:
+        written = run.frames if run.written_frames is None else run.written_frames
+        stop, stopped_at = _missing_after(run, order[-1], max(written)), now
     return timed, cuts, stop, now if stopped_at is None else stopped_at
+
+
+def _missing_after(run: ledger.Run, last: int, end: int) -> ledger.Stop | None:
+    """A stop at the first frame number missing between `last`, the last frame
+    read, and `end`, a later one left out as generated: the missing frame
+    may have been the application's (§ 4.20). Looked for among the frames
+    as written, so one left out with the warm-up is no hole."""
+    written = run.frames if run.written_frames is None else run.written_frames
+    missing = next((frame for frame in range(last + 1, end) if frame not in written), None)
+    return None if missing is None else ledger.Stop(missing, ledger.MISSING)
 
 
 def shown_timeline(run: ledger.Run, refresh_hz: float) -> tuple[list[Timed], list[tuple[int, int]],
@@ -450,6 +464,8 @@ def shown_timeline(run: ledger.Run, refresh_hz: float) -> tuple[list[Timed], lis
             cut_waiting = False
         now += shown
         timed.append(Timed(frame, rows, now, shown))
+    if stop is None:
+        stop, stopped_at = _missing_after(run, previous, last_held), now
     return timed, cuts, stop, now if stopped_at is None else stopped_at
 
 
