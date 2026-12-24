@@ -9,6 +9,7 @@ function of its index k, due k × 100 ms after the start.
 import contextlib
 import io
 import itertools
+import json
 import os
 import sys
 from decimal import Decimal
@@ -161,6 +162,25 @@ def test_wait(machines):
     assert len(m.read_at) == 40
 
 
+def test_a_wait_goes_on_while_any_device_is_busy(machines):
+    """INV-154: the second device, busy for two seconds, holds the wait."""
+    def second_busy(pdev, k):
+        return 50 if pdev == CARD and k < 20 else 0
+    built = judge(machines(second_busy, cards=(OTHER_CARD, CARD))[1], seconds=2, wait_s=10)
+    assert built["verdict"] == "pass"
+    assert built["result"]["waited_s"] == 2
+
+
+def test_the_busy_file_as_the_machine_reads_it(tmp_path):
+    """§ 4.22: a whole number from 0 to 100; anything else is a failed read."""
+    tree = Tree(tmp_path)
+    machine = quiet.Machine(str(tree.proc), str(tree.sys))
+    for written, read in ((0, 0), (100, 100), (101, None), (-1, None), ("junk", None)):
+        tree.busy(written)
+        assert machine.busy(CARD) == read, written
+    assert machine.busy(OTHER_CARD) is None  # no file
+
+
 def test_processes(machines):
     tree, _ = machines(lambda pdev, k: 0)
     for pid, name in ((100, "kwin_wayland"), (150, "same_id"), (200, "game"), (300, "other"), (400, "shrinks"),
@@ -174,12 +194,14 @@ def test_processes(machines):
         400: tree.client(400, 5, fdinfo(4, 50)),
         500: tree.client(500, 5, fdinfo(5, 100)),
     }
+    second = tree.client(200, 6, fdinfo(6, 0))  # game holds two clients
 
     def change(k):
         if k != 1:
             return
         files[100].write_text(fdinfo(1, 30), encoding="ascii")  # +20 ms
         files[200].write_text(fdinfo(2, 400, compute_ms=100), encoding="ascii")  # +500 ms
+        second.write_text(fdinfo(6, 30), encoding="ascii")  # +30 ms, summed with it
         files[300].write_text(fdinfo(3, 900, card=OTHER_CARD), encoding="ascii")  # another device
         files[400].write_text(fdinfo(4, 40), encoding="ascii")  # shrank
         os.remove(tree.proc / "500" / "fd" / "5")  # client 5 handed to pid 600 at 300 ms
@@ -190,12 +212,12 @@ def test_processes(machines):
     m = FakeMachine(tree, lambda pdev, k: 50, change)
     built = judge(m, seconds=1)
     assert device(built)["processes"] == [
-        {"pid": 200, "name": "game", "gpu_ms": 500.0},
+        {"pid": 200, "name": "game", "gpu_ms": 530.0},
         {"pid": 600, "name": "child", "gpu_ms": 200.0},
         {"pid": 100, "name": "kwin_wayland", "gpu_ms": 20.0},
         {"pid": 700, "name": "new", "gpu_ms": 5.0},
     ]
-    assert ("Its GPU time since the first reading grew most in: game (pid 200) 500.000 ms, "
+    assert ("Its GPU time since the first reading grew most in: game (pid 200) 530.000 ms, "
             "child (pid 600) 200.000 ms") in said(built)
 
 
@@ -264,6 +286,16 @@ def test_no_device_through_the_cli(machines, monkeypatch):
     assert out.getvalue() == ""
 
 
+def test_the_commands_own_defaults(machines, monkeypatch, capsys):
+    """INV-154: 15 seconds, a limit of 10 and no wait, when no flag says."""
+    _, m = machines(lambda pdev, k: 10)
+    monkeypatch.setattr(quiet, "Machine", lambda: m)
+    assert cli.main(["quiet", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)["result"]
+    assert (result["seconds"], result["max_gpu_busy"], result["wait_s"]) == (15, 10, 0)
+    assert len(m.read_at) == 150
+
+
 def test_suspended_device_is_idle(machines):
     """amdgpu refuses to read a device the kernel has powered down, which
     is idle: such a failed read is 0. Any other failed read is none."""
@@ -282,6 +314,24 @@ def test_suspended_device_is_idle(machines):
     assert device(judge(machines(lambda pdev, k: None)[1], seconds=1))["windows"] == [None]
 
 
+def test_a_device_suspended_during_a_read_is_idle(machines):
+    """The kernel can power a device down between the check and the read."""
+    tree, m = machines(lambda pdev, k: None)
+    status = tree.sys / "bus" / "pci" / "devices" / CARD / "power" / "runtime_status"
+    status.parent.mkdir()
+    # Awake at each check, and powered down by the time the busy file is read.
+    wait = m.sleep_until
+
+    def wake(ns):
+        wait(ns)
+        status.write_text("active\n", encoding="ascii")
+    m.sleep_until = wake
+    m.on_read = lambda k: status.write_text("suspended\n", encoding="ascii")
+    built = judge(m, seconds=1)
+    assert device(built)["windows"] == [0.0]
+    assert built["verdict"] == "pass"
+
+
 def test_sentences(machines):
     """The limit as a plain number, values rounded half up, and a window
     above the limit and one with no reading counted apart."""
@@ -296,10 +346,12 @@ def test_sentences(machines):
 @pytest.mark.parametrize("flags", [["--seconds", "0"], ["--seconds", "3601"], ["--wait-s", "-1"],
                                    ["--wait-s", "86401"], ["--max-gpu-busy", "101"], ["--seconds", "1.5"],
                                    ["--device", "no-such-device"]])
-def test_refusals_print_nothing(flags):
+def test_refusals_print_nothing(flags, machines, monkeypatch):
     """A bad flag, and a --device naming none, are exit 3 with nothing on
-    standard output: no device of this machine is called no-such-device,
-    and one without amdgpu has none at all."""
+    standard output, on a machine with one idle device, so only the flag
+    can be refused."""
+    _, m = machines(lambda pdev, k: 0)
+    monkeypatch.setattr(quiet, "Machine", lambda: m)
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         assert cli.main(["quiet", "--seconds", "1", *flags, "--json"]) == cli.ERROR
