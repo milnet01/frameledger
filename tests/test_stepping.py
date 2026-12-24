@@ -308,7 +308,11 @@ def test_a_pass_the_first_step_lacks(capsys, tmp_path):
     assert (eight["centre"], eight["from_previous"], eight["from_first"]) == (5.01, None, None)
     assert (sixteen["from_previous"]["change"], sixteen["from_first"]) == (1.0, None)
     cli.main(["compare", *flags("lights", steps), *GPU])
-    assert re.search(r"^ +8 .* not judged$", capsys.readouterr().out, re.M)
+    text = capsys.readouterr().out
+    assert re.search(r"^ +8 .* not judged$", text, re.M)
+    assert eight["spread"] != eight["centre"]
+    row = re.search(r"^ +8 .*$", text, re.M).group().split()
+    assert row[:3] == ["8", "5.010", f"{eight['spread']:.3f}"]
 
 
 # --------------------------------------------------------------------- INV-173

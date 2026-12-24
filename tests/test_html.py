@@ -177,6 +177,14 @@ def test_page_beside_the_output(capsys, tmp_path, form):
     assert first.index(f"<p>{summary[-1]}</p>") < graph < first.index("</svg>") < tables
     assert "Worst frames, longest first:" in first[tables:]
 
+    # Each table holds the Markdown's cells, column for column.
+    assert cli.main(["report", str(run), "--markdown"]) == 0
+    markdown = capsys.readouterr().out.replace("\xa0", " ").replace("\\", "")
+    of_markdown = [[cell.strip() for cell in line.strip("|").split("|")] for line in markdown.splitlines()
+                   if line.startswith("|") and not set(line) <= set("|-: ")]
+    of_page = [["".join(cell.itertext()).strip() for cell in row] for row in ET.fromstring(first).iter("tr")]
+    assert of_page == of_markdown
+
     for banned in ("<script", "<object", "<embed", "<iframe", "@import"):
         assert banned not in first
     assert not re.search(r"\son\w*\s*=", first)

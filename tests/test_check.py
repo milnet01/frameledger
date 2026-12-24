@@ -849,6 +849,8 @@ def test_expect_names_an_empty_key_as_a_key(capsys, tmp_path):
     assert code == 1
     assert [d["where"] for d in out["result"]["expect"]["differences"]] == ["static."]
     assert any("the static line's ''" in s for s in out["summary"]), out["summary"]
+    assert cli.main(["check", "--expect", *map(str, paths)]) == 1
+    assert '  static.: expected "1", found "2"' in capsys.readouterr().out.splitlines()
 
 
 @pytest.mark.parametrize("gzipped", [False, True])

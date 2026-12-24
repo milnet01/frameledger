@@ -245,6 +245,9 @@ def test_rank_and_segment(capsys, tmp_path):
     assert (c["measure"]["name"], c["measure"]["verdict"], c["measure"]["change"]) == ("gpu_mb", "larger", 100.0)
     assert out["summary"][0] == ("b is slower: the gpu/opaque median in view rose from 2.000 to 2.900 ms, "
                                  "most in view:2.")
+    cli.main(["compare", "--by-scene", "--old", *old, "--new", *new])
+    row = next(line.split() for line in capsys.readouterr().out.splitlines() if line.split()[:2] == ["1", "b"])
+    assert row[2] == "fail" and row[-3:] == ["+0.900", "ms", "view:2"]
 
     # Two segments rising alike: the one first as text is named, wherever it lies in the file.
     tie = tmp_path / "tie"

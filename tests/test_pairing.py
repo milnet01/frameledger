@@ -453,6 +453,7 @@ def test_the_text_lists_what_moved_most(capsys, tmp_path):
     lines = capsys.readouterr().out.splitlines()
     top = next(i for i, line in enumerate(lines) if "the scenes that moved most, not judged one by one:" in line)
     assert [line.split()[0] for line in lines[top + 2:top + 12]] == [f"map{i:02d}" for i in range(11, 1, -1)]
+    assert lines[top + 2].split() == ["map11", "24.000", "26.880", "+2.880", "+12.00%"]
     assert lines[top + 12].strip() == "2 more: see --json."
     assert max(len(line) for line in lines[top:]) <= 100
 

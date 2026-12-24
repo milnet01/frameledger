@@ -315,6 +315,21 @@ def test_huge_warmup_is_exit_3(capsys, tmp_path):
     assert (code, out["result"]["warmup_s"]) == (2, 999999999.999)
 
 
+def test_each_table_row_is_the_budgets(capsys, tmp_path):
+    """§ 4.12: the text table gives each budget's limit, value, excess,
+    frames and verdict as the JSON does, one over and one holding."""
+    run = run_text([frame(a=2.5, b=1.0)] * 101)
+    lines = budget_text("gpu,a,view,,median,2.000", "gpu,b,view,,median,1.500")
+    _, out = budget(capsys, tmp_path, run, lines)
+    assert cli.main(["budget", str(tmp_path / "run.csv"), "--budgets", str(tmp_path / "budgets.csv")]) == 1
+    rows = {line.split()[1]: line.split()[2:] for line in capsys.readouterr().out.splitlines()
+            if line.startswith("  view:")}
+    assert rows == {f"gpu/{b['name']}": [f"{b['limit_ms']:.3f}", f"{b['value_ms']:.3f}", f"{b['over_ms']:+.3f}",
+                                        str(b["frames"]), "over" if b["over"] else "holds"]
+                    for b in out["result"]["budgets"]}
+    assert [b["over"] for b in out["result"]["budgets"]] == [True, False]
+
+
 def test_text_and_errors(capsys, tmp_path):
     """The text form gives the table; a missing budget file and a negative
     --warmup-s are exit 3."""

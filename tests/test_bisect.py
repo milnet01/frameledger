@@ -688,6 +688,16 @@ def test_a_run_given_twice_stops(capsys, tmp_path):
     assert code == 128 and "--good takes each file once" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("command, flag, code", [
+    ("bisect", "--tested", 128), ("bisect", "--good", 128), ("bisect", "--bad", 128), ("compare", "--new", 3),
+])
+def test_a_run_list_given_twice_stops(capsys, command, flag, code):
+    """argparse would keep the last list alone, and the first would go
+    unjudged, unsaid."""
+    assert cli.main([command, flag, "a.csv", flag, "b.csv"]) == code
+    assert f"{flag}: is given twice" in capsys.readouterr().err
+
+
 def test_one_run_is_compared_with_nothing(capsys, tmp_path):
     assert bisect(capsys, tmp_path, [run(9.0, inputs=[])], *OPAQUE, "--bad-above", "10.000")[0] == 0
 

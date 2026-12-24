@@ -162,6 +162,19 @@ def test_flag_names_its_frame(capsys, tmp_path):
     assert any("…" in line and "e1m2.csv" in line for line in table)
 
 
+def test_a_table_row_is_the_runs_figures(capsys, tmp_path):
+    """§ 4.13: the text's row holds the JSON's figures, each in its column."""
+    path = write(tmp_path, "run.csv", steady(200, 10.0) + steady(5, 30.0))
+    _, out = survey(capsys, [path], "--fps", "60")
+    entry = out["result"]["runs"][0]
+    assert entry["median_ms"] != entry["p99_ms"]
+    cli.main(["survey", str(path), "--fps", "60"])
+    row = next(line.split() for line in capsys.readouterr().out.splitlines() if line.split()[:1] == ["1"])
+    assert row[1].endswith("run.csv")  # the path, cut from the left to fit
+    assert row[2:] == [entry["worst_segment"], f"{entry['median_ms']:.3f}", f"{entry['p99_ms']:.3f}",
+                   str(entry["frames_over_budget"]), entry["verdict"]]
+
+
 def table_of(capsys, paths, *flags) -> tuple[str, list[str]]:
     """The survey table's heading and the file each row shows: (heading,
     files). The text table by default; pass --markdown for that one."""

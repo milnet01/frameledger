@@ -276,10 +276,9 @@ def faulty(*args):
     (["floor", "--fps", "0", "x.csv"], None, 3),  # a setup error and its usage, two lines
     (BISECT, ("_bisect", refused), 128),
     (BISECT, ("_bisect", bisect_stops), 128),  # "frameledger: stopped (2)"
-    (["check", "x.csv"], ("_dispatch", faulty), 3),  # a fault's traceback
-    (BISECT, ("_bisect", faulty), 128),
+    pytest.param(["check", "x.csv"], ("_dispatch", faulty), 3, marks=pytest.mark.fault),  # a fault's traceback
+    pytest.param(BISECT, ("_bisect", faulty), 128, marks=pytest.mark.fault),
 ], ids=["setup error", "bisect setup error", "bisect stopped", "fault", "bisect fault"])
-@pytest.mark.fault
 def test_a_dead_standard_error_keeps_the_exit_code(monkeypatch, argv, patch, code):
     """FLED-0106: a line on standard error that cannot be written is
     dropped, and the exit stays frameledger's own, never Python's 1."""
