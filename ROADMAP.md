@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=170 -->
+<!-- ants-roadmap-id-high-water: FLED=171 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3460,6 +3460,17 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: enhancement.
   Source: vestige and doom-ants, 2026-12-24.
   Priority: 4 — Vestige and DOOM Ants would welcome it; neither waits on it.
+
+- 📋 [FLED-0171] **floor passes a run missing a generated frame after its last application frame.**
+  With frames 0 to 400, 400 generated and 399 absent, the last
+  application frame loses its frame/wall and, as the last, is let off.
+  § 4.7 calls a hole in the numbers inconclusive; § 4.20 gives the
+  generated frames no say. Recommended: § 4.7 wins, exit 2. To ask the
+  three engines with the next batch of questions.
+  **Layman:** A recording with a gap at its very end should be reported as unsure, not as a pass.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 3 — A rare false pass, and the run already warns frame_missing.
 
 ## After 1.0 — plugins and more
 
