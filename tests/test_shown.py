@@ -209,6 +209,19 @@ def test_shown_figures(capsys, tmp_path):
     assert not any(line.startswith("Shown lows in move") for line in text)
 
 
+def test_shown_pacing_is_not_across_a_cut(capsys, tmp_path):
+    """§ 4.8: a 500 ms interval on a cut frame forms no pair with the frame
+    on either side of it."""
+    lines = []
+    for n in range(101):
+        cut = n == 50
+        lines += rows(n, wall=25.0 if n < 100 else None, shown=(500.0 if cut else 16.667) if n else None, cut=cut)
+    out = run_json(capsys, "report", write(tmp_path, run_text(header(), lines)))
+    pacing = by_kind(out["result"]["shown_pacing"])["view"]
+    # 100 intervals give 99 neighbouring pairs, two of them holding the cut frame.
+    assert (pacing["p99_ms"], pacing["pairs"]) == (0.0, 97)
+
+
 def test_no_shown_data(capsys, tmp_path):
     """INV-141: test_shown_figures' file without shown_clock, refresh_hz,
     any interval or any event/not_displayed reports as the analyser before
@@ -381,6 +394,10 @@ def test_floor_shown(capsys, tmp_path):
     assert plain["result"]["measure"] == "frame/wall"
 
     assert floor_out(capsys, tmp_path, jittered_lines(), "--fps", "60", *SHOWN)["exit_code"] == 0
+    # An interval under half a refresh is still one refresh: 16.667 and 33.333 ms, a mean of 25,
+    # which misses 60 fps, though no one frame misses the 40 ms budget.
+    short = jittered_lines({n: {"shown": 5.0 if n % 2 else 28.333} for n in range(1, 600)})
+    assert floor_out(capsys, tmp_path, short, "--fps", "60", "--budget-ms", "40", *SHOWN)["exit_code"] == 1
 
     stalled = jittered_lines({300: {"wall": 500.0, "shown": None, "not_displayed": 1.0, "cut": True},
                                 301: {"shown": 516.667}})
@@ -392,6 +409,9 @@ def test_floor_shown(capsys, tmp_path):
     # 31000/60 ms rounded once: 516.667 ms.
     assert any(w["start_s"] == (299 * 16667 + 516667) / 1_000_000 for w in out["result"]["windows"])
 
+    absent = [line for line in jittered_lines() if line.split(",")[2] != "200"]
+    gone = floor_out(capsys, tmp_path, absent, "--fps", "60", *SHOWN)
+    assert gone["exit_code"] == 2 and any("200" in s for s in gone["summary"]), gone["summary"]
     hole = floor_out(capsys, tmp_path, jittered_lines({200: {"shown": None}}), "--fps", "60", *SHOWN)
     assert hole["exit_code"] == 2, hole["summary"]
     # The stop says frame 200 once, so its shown_rows sentence is not said again.

@@ -201,6 +201,15 @@ def test_ext_rows_apart(tmp_path, capsys):
     assert not any(name.startswith("ext.") or name == "gpu/opaque" for name in rows_of(out))
 
 
+def test_a_remainder_takes_off_depth_0_rows_only(tmp_path, capsys):
+    """INV-160: a remainder is the span less its depth-0 rows: a nested row
+    is part of its parent, not time of its own."""
+    slow = frame(40.0, {("frame", "cpu_span"): 30.0, ("cpu", "sim"): 8.0, ("cpu", "path", 1): 7.0})
+    code, out = explained(capsys, put(tmp_path, steady(61, f30=slow)), "--frame", "30")
+    # 30 - 8 = 22, against 8 - 5 = 3.
+    assert rows_of(out)["cpu/cpu_remainder"]["growth"] == 19.0
+
+
 # ------------------------------------------------------------------ INV-161
 
 def test_of_which_chain(tmp_path, capsys):
@@ -276,8 +285,8 @@ def test_frame_and_top_refusals(tmp_path, capsys, flags):
 
 def test_generated_frame_and_unread_file(tmp_path, capsys):
     """INV-162: --frame naming a generated frame is refused unless
-    --all-frames reads it; a file that cannot be read is § 4.8's error
-    result, as report's."""
+    --all-frames reads it; a file that cannot be read, or one that breaks
+    the format, is § 4.8's error result, as report's."""
     frames = steady(61, f30=frame(30.0), f5=frame(extra={("event", "generated"): 1.0}))
     path = put(tmp_path, frames)
     assert cli.main(["explain", path, "--frame", "5", "--json"]) == cli.ERROR
@@ -286,6 +295,11 @@ def test_generated_frame_and_unread_file(tmp_path, capsys):
     code, out = explained(capsys, path, "--frame", "5", "--all-frames")
     assert (code, out["result"]["frame"], out["result"]["all_frames"]) == (0, 5, True)
     code, out = explained(capsys, str(tmp_path / "missing.csv"))
+    assert (code, out["verdict"], out["result"]) == (3, "error", {})
+    broken = tmp_path / "broken.csv"
+    broken.write_text((tmp_path / "run.csv").read_text(encoding="utf-8").replace("8.000", "nope", 1),
+                      encoding="utf-8")
+    code, out = explained(capsys, str(broken))
     assert (code, out["verdict"], out["result"]) == (3, "error", {})
 
 
@@ -487,6 +501,14 @@ def test_time_outside_cpu_span_and_the_waits(tmp_path, capsys, extra, lost):
     assert (said in text(capsys, path)) == (lost >= 0.1)
 
 
+def test_a_wait_that_shrank_gives_nothing_back(tmp_path, capsys):
+    """INV-167: no growth counts below 0, a wait's as a span's."""
+    around = [frame(extra={("frame", "fence_wait"): 4.0}) for _ in range(62)]
+    around[30] = frame(50.0, {("frame", "fence_wait"): 0.0})
+    code, out = explained(capsys, put(tmp_path, around))
+    assert by_frame(out)[30]["outside_ms"] == 34.0
+
+
 @pytest.mark.parametrize("waits, where", [
     ([], "cpu_span, and the frame records no wait"), (["present_wait"], "cpu_span and present_wait"),
     (["fence_wait"], "cpu_span and fence_wait"),
@@ -580,6 +602,8 @@ WAIT_KEPT = {("frame", "fence_wait"): 0.0}
     ({("frame", "fence_wait"): None, ("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, WAIT_KEPT, OUTSIDE),
     ({("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0}, WAIT_KEPT, OUTSIDE),
     ({}, None, OUTSIDE),
+    # Passes in step holding half or less of the excess name nothing.
+    ({("frame", "cpu_span"): 9.0, ("cpu", "sim"): 5.5, ("cpu", "ai"): 3.5}, {("cpu", "ai"): 3.0}, OUTSIDE),
     ({("gpu", "decals", 1): 14.0}, None, OUTSIDE),  # no depth-0 row holds it
     ({("frame", "fence_wait"): 18.0}, WAIT_KEPT, ("row", "frame", "fence_wait")),
     ({("frame", "fence_wait"): 1.0, ("frame", "present_wait"): 17.0}, WAIT_KEPT, ("row", "frame", "present_wait")),
@@ -595,6 +619,22 @@ WAIT_KEPT = {("frame", "fence_wait"): 0.0}
 def test_the_cause_of_a_slow_frame(tmp_path, capsys, extra, around, found):
     """INV-169: the one cause that holds over half a slow frame's excess."""
     assert the_cause(capsys, tmp_path, 36.0, extra, around) == found
+
+
+def test_a_cause_is_found_where_a_wait_may_be_dropped(tmp_path, capsys):
+    """INV-169 with INV-167: a wait its neighbours have and it lacks may be
+    among the dropped rows, so the GPU pass that holds the excess is named."""
+    frames = [frame(extra=WAIT_KEPT) for _ in range(62)]
+    frames[30] = frame(36.0, {("frame", "gpu_span"): 30.0, ("gpu", "opaque"): 28.0})
+    code, out = explained(capsys, put(tmp_path, frames, dropped=1))
+    assert causes_of(out["result"]["common"]["causes"]) == [("row", "gpu", "opaque", 1)]
+
+
+def test_a_remainder_is_the_cause_of_a_run_with_no_passes(tmp_path, capsys):
+    """INV-169: an imported run has spans and no pass rows, and each
+    remainder is then its whole span (§ 4.23)."""
+    bare = {("cpu", "sim"): None, ("gpu", "opaque"): None}
+    assert the_cause(capsys, tmp_path, 36.0, {("frame", "cpu_span"): 28.0}, bare) == ("row", "cpu", "cpu_remainder")
 
 
 def test_a_cause_grew_enough_to_be_listed(tmp_path, capsys):

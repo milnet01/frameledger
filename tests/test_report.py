@@ -57,6 +57,16 @@ def test_bound_by_not_pipelined(capsys, tmp_path):
     assert not any("GPU-bound" in s and "%" in s for s in out["summary"])
 
 
+def test_equal_spans_are_cpu_bound(capsys, tmp_path):
+    """INV-10: a frame is GPU-bound only when gpu_span is over cpu_span."""
+    tied = tmp_path / "tied.csv"
+    text = (FIXTURES / "pipelined.csv").read_bytes()
+    assert text.count(b"cpu_span,0,14.000") == 1
+    tied.write_bytes(text.replace(b"cpu_span,0,14.000", b"cpu_span,0,12.000"))
+    code, out = run_report(capsys, tied)
+    assert out["result"]["bound_by"] == {"cpu": 0.25, "gpu": 0.75, "applies": True}
+
+
 def test_remainder(capsys):
     """INV-11: the remainder subtracts depth-0 rows only."""
     code, out = run_report(capsys, FIXTURES / "nested.csv")
