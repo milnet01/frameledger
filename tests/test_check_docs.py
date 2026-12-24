@@ -3,11 +3,13 @@ links read as a reader of the document would (FLED-0097)."""
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from script_modules import load_script
+from test_hooks import clean_env
 
 TESTS = '''
 async def test_waits():
@@ -93,6 +95,24 @@ def test_a_stray_backtick_hides_no_link_in_the_next_item(check_docs, tmp_path):
 def test_a_leading_slash_is_the_repositorys_root(check_docs, tmp_path):
     (tmp_path / "README.md").write_text("# Top\n", encoding="utf-8")
     assert check_docs.link_problems(_doc(tmp_path, "[x](/README.md#top)\n")) == []
+
+
+def test_a_missing_anchor_is_named(check_docs, tmp_path):
+    """A repeated heading is linked to as -1, and no heading gives -2 here."""
+    (tmp_path / "notes.md").write_text("# Top\n\n# Top\n", encoding="utf-8")
+    doc = _doc(tmp_path, "[a](notes.md#top) [b](notes.md#top-1)\n[c](notes.md#top-2)\n")
+    assert check_docs.link_problems(doc) == ["doc.md:2: link to notes.md#top-2: no heading with that anchor"]
+
+
+def test_every_tracked_documents_problems_count(check_docs, tmp_path, capsys):
+    """main reads each tracked document, and one broken link in the first
+    of them fails the run."""
+    (tmp_path / "a.md").write_text("[gone](gone.md)\n", encoding="utf-8")
+    (tmp_path / "b.md").write_text("Nothing to link.\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "a.md", "b.md"]):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, env=clean_env())
+    assert check_docs.main() == 1
+    assert "a.md:1: link to gone.md: no such file" in capsys.readouterr().out
 
 
 def test_a_stray_backtick_hides_no_link_in_the_next_quoted_paragraph(check_docs, tmp_path):

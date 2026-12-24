@@ -45,6 +45,19 @@ def test_a_failed_driver_says_how(returncode, stderr, message):
     assert make_kit.driver_failed("basic", done) == message
 
 
+def test_a_failed_driver_writes_nothing(tmp_path, monkeypatch):
+    """A killed driver stops the run, and its part of a file never reaches
+    OUTDIR."""
+    def killed(command, **options):
+        return subprocess.CompletedProcess(command, -11 if len(command) == 1 else 0, b"run_id", b"")
+
+    monkeypatch.setattr(make_kit.subprocess, "run", killed)
+    with pytest.raises(SystemExit) as stopped:
+        make_kit.main([str(tmp_path / "out")])
+    assert "was killed by signal 11" in stopped.value.code
+    assert not (tmp_path / "out").exists()
+
+
 @pytest.mark.skipif(not Path("/dev/full").exists() or shutil.which("cc") is None,
                     reason="needs /dev/full and a C compiler named cc")
 @pytest.mark.parametrize("name", ["basic", "static-no-summary"])

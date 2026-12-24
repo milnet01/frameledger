@@ -344,6 +344,15 @@ def test_what_the_link_check_skips_on_purpose_passes(tmp_path, name, text):
     assert done.returncode == 0, done.stderr
 
 
+def test_a_dated_line_excuses_no_other_line(tmp_path):
+    """A broken link on an undated line blocks, though a dated line names
+    the same missing file."""
+    repo(tmp_path)
+    stage(tmp_path, {"both.md": "2026-11-29: [x](gone.md)\n[x](gone.md)\n"})
+    done = hook(tmp_path)
+    assert done.returncode == 1, done.stderr
+
+
 def test_deleting_a_whole_document_is_not_a_survivor(tmp_path):
     repo(tmp_path)
     commit(tmp_path, {"one.md": RULE + "\n", "two.md": RULE + "\n"})

@@ -18,6 +18,7 @@ import pytest
 
 from release_build import ROOT, SCRIPT, build
 from script_modules import load_script
+from test_hooks import clean_env
 
 
 release_notes = load_script("release_notes")
@@ -356,8 +357,8 @@ TO_TAG = ["scripts/check-release.sh", "scripts/release-build.sh", "scripts/build
 
 
 def git_env(**extra):
-    """The environment without git's own variables, which a hook calling pytest would pass on."""
-    return {**{key: value for key, value in os.environ.items() if not key.startswith("GIT_")}, **extra}
+    """test_hooks.clean_env: without git's own variables and the user's settings."""
+    return clean_env(**extra)
 
 
 def in_tree(tree, *command):
@@ -493,6 +494,16 @@ def test_check_release_wants_the_whole_frozen_set(tmp_path, damage):
     done, _ = check_release(tree, tmp_path)
     assert done.returncode == 1
     assert "freeze_schemas.py" in done.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
+def test_check_release_refuses_a_schema_edited_after_the_freeze(tmp_path):
+    def edit(tree):
+        with next((tree / "src" / "frameledger" / "schemas").glob("*.schema.json")).open("a") as schema:
+            schema.write("\n")
+    done, _ = check_release(tag_ready(tmp_path, "9.9.9", edit), tmp_path)
+    assert done.returncode == 1
+    assert "is not the tree's" in done.stderr
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="check-release.sh runs at bump time, on POSIX")
