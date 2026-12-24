@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=171 -->
+<!-- ants-roadmap-id-high-water: FLED=172 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3471,6 +3471,16 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: fix.
   Source: review-code-2026-12-24.
   Priority: 3 — A rare false pass, and the run already warns frame_missing.
+
+- 📋 [FLED-0172] **Read the whole codebase for how easily a stranger could change it.**
+  review-readability, not started. It uses much of the weekly allowance.
+  Recommended: yes, once this week's fixes are pushed.
+  Waiting-on: user (run the readability review, or leave it?,
+  2026-12-24).
+  **Layman:** A check of how easy the code is to follow and change, once you say so.
+  Kind: investigate.
+  Source: claude-config, 2026-12-24.
+  Priority: 4 — It finds no wrong verdict; the bug and test reviews are done.
 
 ## After 1.0 — plugins and more
 
