@@ -586,3 +586,12 @@ def test_one_variant_that_cannot_be_compared_hides_no_other(capsys, tmp_path):
     code, out = against_base(capsys, side(files, SAME), {"a": odd, "b": side(files, SLOWER)})
     assert (code, variant(out, "a")["verdict"], variant(out, "b")["verdict"]) == (1, "unjudged", "fail")
     assert "extra.k holds a number too large" in variant(out, "a")["reason"]
+
+
+def test_too_many_runs_to_settle_is_the_commands_error(capsys, tmp_path):
+    files = Files(tmp_path)
+    base, few = side(files, SAME), side(files, SAME)
+    many = side(files, [5.0] * 101, started_utc="2026-10-24T12:00:00Z")
+    code = cli.main(["compare", *flags(base, {"a": many, "b": few}), "--settle"])
+    said = "".join(capsys.readouterr())
+    assert code == 3 and "--settle takes at most 100 runs a set" in said

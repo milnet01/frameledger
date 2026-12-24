@@ -172,6 +172,8 @@ def freeze(frozen_root: Path, outputs: dict[str, dict], version: str = cli.VERSI
         try:
             os.replace(partial, folder)
         except BaseException:
+            if not partial.exists():  # Ctrl-C just after the rename: the set is whole
+                raise
             if before is None:
                 (frozen_root / SUMS).unlink()
             else:

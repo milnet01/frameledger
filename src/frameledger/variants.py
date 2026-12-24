@@ -166,6 +166,8 @@ def _judge(name: str, base_runs: list[ledger.Run], paths: list[str], overrides: 
         absent = set(compare.absent_names(base_runs + read, named_measures)) if read else None
         return _Judged(entry, [], [], None, absent, False, all_read=len(read) == len(paths))
     said = tuple(compare.generated_sentences(compare.named_set("new", name, runs), all_frames))
+    if floors.settle:  # the command's error, not one variant's
+        compare.refuse_too_many_to_settle(max(len(base_runs), len(runs)))
     try:
         built = compare.compare(base_runs, runs, overrides, floors, limits, named_measures, sides=(BASE, name),
                                 baseline=baseline, all_frames=all_frames, keys=keys)

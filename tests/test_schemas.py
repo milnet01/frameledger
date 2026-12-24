@@ -805,3 +805,17 @@ def test_a_freeze_that_cannot_place_its_folder_leaves_the_sums(tmp_path, monkeyp
     with pytest.raises(OSError, match="no room"):
         freeze_schemas.freeze(tmp_path, outputs, "9.9.9")
     assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_a_freeze_stopped_just_after_its_folder_is_placed_keeps_the_sums(tmp_path, monkeypatch, outputs):
+    replace = os.replace
+
+    def replace_then_interrupt(source, target):
+        replace(source, target)
+        if Path(target).name == "9.9.9":
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "replace", replace_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        freeze_schemas.freeze(tmp_path, outputs, "9.9.9")
+    assert "9.9.9/check.schema.json" in (tmp_path / freeze_schemas.SUMS).read_text(encoding="utf-8")

@@ -125,3 +125,20 @@ def test_ctrl_c_at_the_rename_leaves_no_claim(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         atomic.write(str(tmp_path / "out.txt"), "text")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_ctrl_c_just_after_the_rename_keeps_the_file(tmp_path, monkeypatch):
+    replace = os.replace
+
+    def fail(*_):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    def replace_then_interrupt(*args):
+        replace(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "link", fail)
+    monkeypatch.setattr(os, "replace", replace_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        atomic.write(str(tmp_path / "out.txt"), "text")
+    assert [path.read_text(encoding="utf-8") for path in tmp_path.iterdir()] == ["text"]

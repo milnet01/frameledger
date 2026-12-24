@@ -71,8 +71,9 @@ def _link(temporary: str, path: str) -> None:
             raise Exists(path) from None
         try:
             os.replace(temporary, path)
-        except BaseException:  # Ctrl-C too
-            os.unlink(path)  # the claim
+        except BaseException:  # Ctrl-C too, which can come just after the rename
+            if os.path.lexists(temporary):
+                os.unlink(path)  # the claim
             raise
 
 
