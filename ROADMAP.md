@@ -3412,6 +3412,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   id-token: write also installs uv through repository code. An import to
   a file system without hard links can overwrite a file made at that
   moment (atomic.py).
+  2026-12-24: the two taskkill points and the overwrite without hard links
+  are fixed on branch review-fixes; GitHub's Windows run is their first
+  real test. The py.bat point and the rest stay open.
   **Layman:** A few possible problems can only be checked on Windows or on GitHub itself.
   Kind: investigate.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
@@ -3427,7 +3430,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
   Priority: 4 — About 1.8 KB a row; an ordinary capture fits easily.
 
-- 📋 [FLED-0168] **bisect and budget say when a run was taken under load.**
+- 🚧 [FLED-0168] **bisect and budget say when a run was taken under load.**
   Today a tested run with load.peak 0.95 is judged bad with no mention of
   the load; compare refuses to judge one. Recommended: a warning, no
   change of verdict. Also decide whether bisect warns facts_unknown for a
@@ -3438,7 +3441,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
   Priority: 3 — A loaded run can mark a good commit bad with nothing said.
 
-- 📋 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
+- 🚧 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
   Mostly one-sided cases: a short run, a clock tick or a short set tried
   only among the old runs; a slower scene never beside an inconclusive
   one; --max-load never given with --by-scene or --variant; nothing below
