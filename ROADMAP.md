@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FLED=170 -->
+<!-- ants-roadmap-id-high-water: FLED=171 -->
 # frameledger — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -3412,6 +3412,9 @@ Every sign in docs/discovery.md met, measured and reviewed.
   id-token: write also installs uv through repository code. An import to
   a file system without hard links can overwrite a file made at that
   moment (atomic.py).
+  2026-12-24: the two taskkill points and the overwrite without hard links
+  are fixed on branch review-fixes; GitHub's Windows run is their first
+  real test. The py.bat point and the rest stay open.
   **Layman:** A few possible problems can only be checked on Windows or on GitHub itself.
   Kind: investigate.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
@@ -3427,7 +3430,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
   Priority: 4 — About 1.8 KB a row; an ordinary capture fits easily.
 
-- 📋 [FLED-0168] **bisect and budget say when a run was taken under load.**
+- 🚧 [FLED-0168] **bisect and budget say when a run was taken under load.**
   Today a tested run with load.peak 0.95 is judged bad with no mention of
   the load; compare refuses to judge one. Recommended: a warning, no
   change of verdict. Also decide whether bisect warns facts_unknown for a
@@ -3438,7 +3441,7 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Source: review-code-2026-12-23 (whole codebase at fbeb6ff).
   Priority: 3 — A loaded run can mark a good commit bad with nothing said.
 
-- 📋 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
+- 🚧 [FLED-0169] **Tests for 51 rules a fault could break with every test green.**
   Mostly one-sided cases: a short run, a clock tick or a short set tried
   only among the old runs; a slower scene never beside an inconclusive
   one; --max-load never given with --by-scene or --variant; nothing below
@@ -3457,6 +3460,17 @@ Every sign in docs/discovery.md met, measured and reviewed.
   Kind: enhancement.
   Source: vestige and doom-ants, 2026-12-24.
   Priority: 4 — Vestige and DOOM Ants would welcome it; neither waits on it.
+
+- 📋 [FLED-0171] **floor passes a run missing a generated frame after its last application frame.**
+  With frames 0 to 400, 400 generated and 399 absent, the last
+  application frame loses its frame/wall and, as the last, is let off.
+  § 4.7 calls a hole in the numbers inconclusive; § 4.20 gives the
+  generated frames no say. Recommended: § 4.7 wins, exit 2. To ask the
+  three engines with the next batch of questions.
+  **Layman:** A recording with a gap at its very end should be reported as unsure, not as a pass.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 3 — A rare false pass, and the run already warns frame_missing.
 
 ## After 1.0 — plugins and more
 
